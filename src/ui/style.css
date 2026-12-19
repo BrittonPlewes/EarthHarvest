@@ -230,12 +230,12 @@ button {
 }
 .stick-zone {
   position: absolute;
-  inset: 25% 45% 0 0;
+  inset: 25% 0 0 45%;
   touch-action: none;
 }
 .stick {
   position: absolute;
-  left: calc(var(--safe-l) + 76px);
+  left: calc(100% - var(--safe-r) - 76px);
   top: calc(100% - var(--safe-b) - 84px);
   width: 124px;
   height: 124px;
@@ -256,7 +256,7 @@ button {
 }
 .beam-button {
   position: absolute;
-  right: calc(var(--safe-r) + 14px);
+  left: calc(var(--safe-l) + 14px);
   bottom: calc(var(--safe-b) + 26px);
   width: 108px;
   height: 108px;
@@ -496,7 +496,7 @@ button {
 
 .drop-button {
   position: absolute;
-  right: calc(var(--safe-r) + 134px);
+  left: calc(var(--safe-l) + 134px);
   bottom: calc(var(--safe-b) + 26px);
   display: none;
   width: 70px;

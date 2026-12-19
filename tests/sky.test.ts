@@ -21,13 +21,13 @@ describe('the sky', () => {
   });
 
   it('has a moon that crosses the sky in between', () => {
-    expect(height(moon, 0.15)).toBeLessThan(0);
+    expect(height(moon, 0.12)).toBeLessThan(0);
     expect(height(moon, 0.5)).toBeGreaterThan(1);
     expect(height(moon, 0.85)).toBeLessThan(0);
   });
 
   it('sets ahead on the left and rises ahead on the right', () => {
-    for (const [body, t, side] of [[sun, 0.14, -1], [sun, 0.86, 1], [moon, 0.18, 1], [moon, 0.82, -1]] as const) {
+    for (const [body, t, side] of [[sun, 0.14, -1], [sun, 0.86, 1], [moon, 0.14, 1], [moon, 0.82, -1]] as const) {
       expect(Math.abs(height(body, t))).toBeLessThan(0.02);
       expect(seen(body, t).ahead).toBeGreaterThan(0.5);
       expect(seen(body, t).right * side).toBeGreaterThan(0.5);

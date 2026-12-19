@@ -4,7 +4,7 @@ import { createPress, type InputSource } from './InputState';
 const STICK_RANGE_PX = 52;
 const DEAD_ZONE = 0.12;
 
-/** Floating joypad (appears under the left thumb) and beam and drop buttons for the right thumb. */
+/** Floating joypad (appears under the right thumb) and beam and drop buttons for the left thumb. */
 export function createTouchInput(root: HTMLElement): InputSource {
   root.innerHTML = `
     <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>

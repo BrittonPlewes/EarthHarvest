@@ -17,7 +17,7 @@ const HOW_TO_PLAY = `
     <li><kbd>X</kbd> drop a crate on something</li>
   </ul>
   <ul class="touch-only">
-    <li><kbd>Left thumb</kbd> drag to fly</li>
+    <li><kbd>Right thumb</kbd> drag to fly</li>
     <li><kbd>Beam button</kbd> hold for the tractor beam</li>
     <li><kbd>Drop button</kbd> drop a crate on something</li>
   </ul>

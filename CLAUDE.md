@@ -41,8 +41,8 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 
 | Action | PC | Mobile |
 |---|---|---|
-| Move ship | Arrow keys | On-screen virtual joypad (left thumb) |
-| Tractor beam | Trigger button (hold), default Space | On-screen beam button (right thumb) |
+| Move ship | Arrow keys | On-screen virtual joypad (right thumb) |
+| Tractor beam | Trigger button (hold), default Space | On-screen beam button (left thumb) |
 | Drop a crate from the hold | X | On-screen drop button (only while carrying crates) |
 | Disguise (later) | Key TBD | On-screen button |
 

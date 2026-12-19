@@ -79,8 +79,8 @@ export const SKY_BODIES: readonly SkyBody[] = [
     glowStrength: [0.9, 0.75],
   },
   {
-    // The moon: up in between.
-    path: [{ t: 0.18, turn: -127 * DEG }, { t: 0.82, turn: 127 * DEG }],
+    // The moon: comes up just as the sun goes under, so the dark in between is short.
+    path: [{ t: 0.14, turn: -127 * DEG }, { t: 0.82, turn: 127 * DEG }],
     color: [0xa9a4f0, 0x7f9cff],
     intensity: 1.6,
     glow: [0x9aa8ff, 0x7f9cff],
