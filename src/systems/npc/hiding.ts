@@ -1,5 +1,6 @@
 import { AWARENESS } from '../../config/awareness';
 import { HEAT } from '../../config/heat';
+import { getArchetype } from '../../config/npcs';
 import type { PersonEntity } from '../../entities/liftable';
 import { isSafe } from './awareness';
 import type { NpcWorld, Shelter } from './npcWorld';
@@ -22,7 +23,7 @@ export function stepHidden(p: PersonEntity, world: NpcWorld, dt: number): void {
   const { npc } = p;
   if (npc.callingSec !== null) {
     npc.callingSec += dt;
-    if (npc.callingSec < HEAT.callSec) return;
+    if (npc.callingSec < (getArchetype(npc.archetype).callSec ?? HEAT.callSec)) return;
     npc.callingSec = null;
     world.reportCall(p.pos);
     world.emit({ type: 'called', name: p.name });

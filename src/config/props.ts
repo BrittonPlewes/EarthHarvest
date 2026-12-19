@@ -25,12 +25,31 @@ export const OBSTACLES = {
   tent: { radius: 1.8, halfHeight: 1 },
   campfire: { radius: 0.7, halfHeight: 0.2 },
   camperVan: { halfWidth: 1.15, halfHeight: 1.2, halfLength: 2.4 },
+  flowerVan: { halfWidth: 1.15, halfHeight: 1.2, halfLength: 2.4 },
+  tepee: { radius: 1.8, halfHeight: 1.9 },
+  truck: { halfWidth: 1.3, halfHeight: 1.9, halfLength: 6.5 },
+  diner: { halfWidth: 5, halfHeight: 1.8, halfLength: 2.8 },
+  fuelPump: { halfWidth: 0.45, halfHeight: 0.9, halfLength: 0.35 },
+  donutSign: { radius: 0.3, halfHeight: 3 },
 } as const satisfies Record<string, ObstacleShape>;
 
 export type SceneryKind = keyof typeof OBSTACLES;
 
+export interface ShelterDef {
+  name: string;
+  capacity: number;
+  /** How close to the door someone must get to slip inside. */
+  enterRadius: number;
+  /** How far the door is in front of the middle. */
+  door?: number;
+}
+
 /** Scenery people can hide in. */
-export const SHELTERS: Partial<Record<SceneryKind, { name: string; capacity: number; enterRadius: number }>> = {
+export const SHELTERS: Partial<Record<SceneryKind, ShelterDef>> = {
   tent: { name: 'tent', capacity: 1, enterRadius: 2.7 },
   camperVan: { name: 'camper van', capacity: 3, enterRadius: 3.2 },
+  flowerVan: { name: 'flower van', capacity: 4, enterRadius: 3.2 },
+  tepee: { name: 'tepee', capacity: 2, enterRadius: 2.7 },
+  truck: { name: 'truck', capacity: 2, enterRadius: 2.8, door: 5 },
+  diner: { name: 'diner', capacity: 5, enterRadius: 2.2, door: 2.8 },
 };

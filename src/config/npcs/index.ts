@@ -2,6 +2,8 @@ import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
+export type Headwear = 'policeCap' | 'truckerCap' | 'longHair';
+
 /**
  * A kind of person, described entirely as data.
  * To add one: add an entry here, then list it in a level's roster.
@@ -15,13 +17,15 @@ export interface NpcArchetype {
   /** How far they stray from where they spawned. */
   wanderRadius: number;
   pauseSec: [number, number];
-  /** How strongly each stimulus affects them. 1 = average. */
-  senses: Record<StimulusId, number>;
+  /** How strongly each stimulus, and the worry of people around them, affects them. 1 = average. */
+  senses: Record<StimulusId | 'crowd', number>;
+  /** Seconds they need to call the authorities, if not the usual time. */
+  callSec?: number;
   /** How far they will run to reach a shelter. */
   shelterRange: number;
   /** What they do at each awareness level. The first behavior that applies wins. */
   behaviors: Record<AwarenessLevel, readonly BehaviorId[]>;
-  look: { shirts: readonly number[]; scale: number; policeCap?: boolean };
+  look: { shirts: readonly number[]; scale: number; headwear?: Headwear };
 }
 
 /** Ordinary people: look, worry, back off, then run for cover. */
@@ -30,6 +34,15 @@ const CIVILIAN: NpcArchetype['behaviors'] = {
   curious: ['glance', 'wander'],
   suspicious: ['stare'],
   alarmed: ['retreat', 'stare'],
+  aware: ['hideInShelter', 'fleeShip'],
+};
+
+/** Free spirits: they think the lights are lovely, until they don't. */
+const MELLOW: NpcArchetype['behaviors'] = {
+  relaxed: ['dance', 'wander'],
+  curious: ['greet', 'dance', 'wander'],
+  suspicious: ['greet', 'stare'],
+  alarmed: ['stare'],
   aware: ['hideInShelter', 'fleeShip'],
 };
 
@@ -49,7 +62,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     value: 10,
     walkSpeed: 1.6,
     runSpeed: 4.2,
-    senses: { ship: 0.8, beam: 0.8, witness: 1 },
+    senses: { ship: 0.8, beam: 0.8, witness: 1, crowd: 1 },
     shelterRange: 35,
     wanderRadius: 8,
     pauseSec: [1, 4],
@@ -62,12 +75,39 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     value: 12,
     walkSpeed: 2.6,
     runSpeed: 5.5,
-    senses: { ship: 1.2, beam: 1, witness: 1 },
+    senses: { ship: 1.2, beam: 1, witness: 1, crowd: 1 },
     shelterRange: 30,
     wanderRadius: 22,
     pauseSec: [0.2, 1.5],
     behaviors: CIVILIAN,
     look: { shirts: [0x8bd450, 0xff5d8f], scale: 1.12 },
+  },
+  hippie: {
+    name: 'Hippie',
+    massKg: 65,
+    value: 7,
+    walkSpeed: 1.3,
+    runSpeed: 3.6,
+    senses: { ship: 0.25, beam: 0.2, witness: 0.5, crowd: 0.3 },
+    shelterRange: 30,
+    wanderRadius: 7,
+    pauseSec: [4, 10],
+    behaviors: MELLOW,
+    look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], scale: 1.02, headwear: 'longHair' },
+  },
+  trucker: {
+    name: 'Trucker',
+    massKg: 110,
+    value: 16,
+    walkSpeed: 1.8,
+    runSpeed: 3.8,
+    senses: { ship: 1.1, beam: 1, witness: 1.3, crowd: 1 },
+    callSec: 3, // a radio is quicker than a phone
+    shelterRange: 40,
+    wanderRadius: 7,
+    pauseSec: [2, 5],
+    behaviors: CIVILIAN,
+    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], scale: 1.15, headwear: 'truckerCap' },
   },
   officer: {
     name: 'Police officer',
@@ -75,12 +115,12 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     value: 15,
     walkSpeed: 2,
     runSpeed: 4.6,
-    senses: { ship: 0, beam: 0, witness: 0 },
+    senses: { ship: 0, beam: 0, witness: 0, crowd: 0 },
     shelterRange: 0,
     wanderRadius: 0,
     pauseSec: [0, 0],
     behaviors: ON_DUTY,
-    look: { shirts: [0x2f55c8], scale: 1.08, policeCap: true },
+    look: { shirts: [0x2f55c8], scale: 1.08, headwear: 'policeCap' },
   },
 };
 
@@ -94,7 +134,7 @@ export const NPC_BODY = {
   /** How long someone lies dazed after being dropped. */
   stunSec: 1.6,
   /** Counts as landed after being this still for this long. */
-  landedSpeed: 0.4,
+  landedSpeed: 0.7,
   landedSec: 0.15,
   /** Stops dropped people from rolling away forever. */
   angularDamping: 3,

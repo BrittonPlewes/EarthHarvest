@@ -26,6 +26,8 @@ export interface NpcState {
   /** Set by behaviors each step; the NPC system turns it into motion. */
   wish: Vec2;
   yaw: number;
+  /** What they do with their body while standing still. Set by behaviors each step. */
+  gesture: 'dance' | 'wave' | null;
   wander: { target: Vec2 | null; waitSec: number; walkSec: number };
   /** For officers: where to go and what to look at. Set by the pursuit system. */
   orders: { goal: Vec2 | null; aiming: boolean } | null;

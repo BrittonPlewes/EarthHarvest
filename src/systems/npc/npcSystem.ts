@@ -78,6 +78,14 @@ function avoidObstacles(p: PersonEntity, rng: Rng, dt: number): void {
   };
 }
 
+/** Keeps people who lie on a slope from rolling down it. */
+function slowTumble(p: PersonEntity, { terrain }: NpcWorld, dt: number): void {
+  if (p.pos.y - terrain.surfaceAt(p.pos.x, p.pos.z) >= NPC_BODY.groundDragHeight) return;
+  const v = p.body.linvel();
+  const keep = Math.exp(-NPC_BODY.groundDrag * dt);
+  p.body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
+}
+
 export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number): void {
   const { npc, body } = p;
   const archetype = getArchetype(npc.archetype);
@@ -90,20 +98,19 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
       return;
     case 'falling': {
       const v = body.linvel();
-      if (p.pos.y - world.terrain.surfaceAt(p.pos.x, p.pos.z) < NPC_BODY.groundDragHeight) {
-        const keep = Math.exp(-NPC_BODY.groundDrag * dt);
-        body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
-      }
+      slowTumble(p, world, dt);
       npc.timer = Math.hypot(v.x, v.y, v.z) < NPC_BODY.landedSpeed ? npc.timer + dt : 0;
       if (npc.timer >= NPC_BODY.landedSec) setMode(p, 'dazed');
       return;
     }
     case 'dazed':
+      slowTumble(p, world, dt);
       npc.timer += dt;
       if (npc.timer >= NPC_BODY.stunSec) standUp(p);
       return;
     case 'walking': {
       npc.wish = { x: 0, z: 0 };
+      npc.gesture = null;
       const yawBefore = npc.yaw;
       for (const id of archetype.behaviors[npc.level]) {
         if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;

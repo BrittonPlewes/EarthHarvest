@@ -1,3 +1,4 @@
+import { roadGap } from '../src/world/road';
 import { describe, expect, it } from 'vitest';
 import { AWARENESS } from '../src/config/awareness';
 import { BEAM } from '../src/config/beam';
@@ -139,5 +140,20 @@ describe('level generation', () => {
   it('repeats for the same seed and differs for another', () => {
     expect(generateLevel(PROTOTYPE_LEVEL, 7)).toEqual(generateLevel(PROTOTYPE_LEVEL, 7));
     expect(generateLevel(PROTOTYPE_LEVEL, 7)).not.toEqual(generateLevel(PROTOTYPE_LEVEL, 8));
+  });
+
+  it('always has a clear road, a truck stop, hippies and truckers', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { road, scenery, people, props, mesas, rim } = generateLevel(PROTOTYPE_LEVEL, seed);
+      const count = (kind: string): number => scenery.filter((s) => s.kind === kind).length;
+      expect(count('diner')).toBe(1);
+      expect(count('truck')).toBeGreaterThanOrEqual(3);
+      expect(count('flowerVan')).toBeGreaterThanOrEqual(2);
+      expect(people.filter((p) => p.archetype === 'trucker').length).toBeGreaterThanOrEqual(3);
+      expect(people.filter((p) => p.archetype === 'hippie').length).toBeGreaterThanOrEqual(6);
+      for (const s of [...scenery, ...props]) expect(roadGap(road, s)).toBeGreaterThan(1);
+      for (const m of [...mesas, ...rim]) expect(roadGap(road, m)).toBeGreaterThan(m.radius);
+      expect(roadGap(road, PROTOTYPE_LEVEL.mothership)).toBeGreaterThan(PROTOTYPE_LEVEL.mothership.dockRadius);
+    }
   });
 });

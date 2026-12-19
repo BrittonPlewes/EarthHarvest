@@ -3,11 +3,33 @@ import type { SceneryKind } from '../config/props';
 import { TERRAIN } from '../config/terrain';
 import { createRng } from '../core/rng';
 import type { LevelLayout } from '../world/generateLevel';
+import type { Road } from '../world/road';
 import type { Terrain } from '../world/terrain';
 import { at, instanced, merged, painted, toonMaterial } from './geometry';
 
 const SAND = 0xd9a566;
 const CACTUS = 0x4f9a5b;
+
+const DARK = 0x2b2233;
+const GLASS = 0x2a3554;
+const CHROME = 0xcfd3dc;
+
+const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
+
+/** A camper van, nose toward +z. */
+function vanGeometry(body: number, top: number, extras: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const wheels = [-1.5, 1.5].flatMap((z) =>
+    [-1.05, 1.05].map((x) => painted(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10), DARK, at(x, 0.45, z, 0, 0, Math.PI / 2))),
+  );
+  return merged([
+    painted(box(2.3, 0.9, 4.8), body, at(0, 0.95, 0)),
+    painted(box(2.2, 0.95, 4.5), top, at(0, 1.85, -0.1)),
+    painted(box(2.26, 0.55, 2.9), GLASS, at(0, 1.85, -0.4)), // side windows
+    painted(box(1.9, 0.6, 0.1), GLASS, at(0, 1.8, 2.16)), // windshield
+    ...wheels,
+    ...extras,
+  ]);
+}
 
 const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus: () =>
@@ -29,20 +51,80 @@ const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
       painted(new THREE.CylinderGeometry(0.06, 2.5, 2.2, 4), 0xf0643c, at(0, 1.1, 0, 0, Math.PI / 4)),
       painted(new THREE.CircleGeometry(0.75, 3), 0x3a2440, at(0, 0.55, -1.42, 0.67, Math.PI, Math.PI / 2)),
     ]),
-  camperVan: () => {
-    const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
-    const wheels = [-1.5, 1.5].flatMap((z) =>
-      [-1.05, 1.05].map((x) =>
-        painted(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10), 0x2b2233, at(x, 0.45, z, 0, 0, Math.PI / 2)),
-      ),
+  camperVan: () => vanGeometry(0x37a6a0, 0xf6ead2, [painted(box(1.5, 0.22, 1.9), 0xe8c14a, at(0, 2.42, -0.5))]), // roof box
+  flowerVan: () => {
+    const petals = [0, 1, 2, 3, 4, 5].map((i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return painted(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 8), i % 2 ? 0xfff3d6 : 0xff5fa2, at(Math.cos(a) * 0.6, 2.38, Math.sin(a) * 0.6 - 0.3));
+    });
+    const daisies = [-1.16, 1.16].flatMap((x) =>
+      [-1.5, 0, 1.5].map((z) => painted(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 6), 0xffe14d, at(x, 1, z, 0, 0, Math.PI / 2))),
+    );
+    const middle = painted(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 8), 0xffe14d, at(0, 2.4, -0.3));
+    return vanGeometry(0xf08a3c, 0xb7e3a1, [middle, ...petals, ...daisies]);
+  },
+  tepee: () => {
+    // Stacked rings of one cone, each in its own color.
+    const ring = (from: number, to: number, color: number): THREE.BufferGeometry =>
+      painted(new THREE.CylinderGeometry(1.9 * (1 - to / 4), 1.9 * (1 - from / 4), to - from, 8), color, at(0, (from + to) / 2, 0));
+    const poles = [0, 1, 2].map((i) =>
+      painted(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 4), 0x6b4226, at(0, 3.8, 0, 0.35, (i * Math.PI * 2) / 3)),
     );
     return merged([
-      painted(box(2.3, 0.9, 4.8), 0x37a6a0, at(0, 0.95, 0)),
-      painted(box(2.2, 0.95, 4.5), 0xf6ead2, at(0, 1.85, -0.1)),
-      painted(box(2.26, 0.55, 2.9), 0x2a3554, at(0, 1.85, -0.4)), // side windows
-      painted(box(1.9, 0.6, 0.1), 0x2a3554, at(0, 1.8, 2.16)), // windshield
-      painted(box(1.5, 0.22, 1.9), 0xe8c14a, at(0, 2.42, -0.5)), // roof box
+      ring(0, 1, 0xf3e3c3),
+      ring(1, 1.5, 0x9b6bff),
+      ring(1.5, 2.2, 0xf3e3c3),
+      ring(2.2, 2.7, 0xff5fa2),
+      ring(2.7, 3.6, 0xf3e3c3),
+      ...poles,
+    ]);
+  },
+  truck: () => {
+    const wheels = [-5.6, -4.4, 2.4, 3.4, 5.6].flatMap((z) =>
+      [-1.1, 1.1].map((x) => painted(new THREE.CylinderGeometry(0.52, 0.52, 0.4, 10), DARK, at(x, 0.52, z, 0, 0, Math.PI / 2))),
+    );
+    const exhausts = [-1.1, 1.1].map((x) => painted(new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6), CHROME, at(x, 2.6, 2.85)));
+    return merged([
+      painted(box(2.5, 2.7, 9), 0xe9e4da, at(0, 2.4, -2)), // trailer
+      painted(box(2.54, 0.5, 9.04), 0xd8483e, at(0, 2, -2)), // stripe
+      painted(box(1.5, 0.35, 12.4), DARK, at(0, 0.85, 0)), // frame
+      painted(box(2.4, 2, 1.9), 0xd8483e, at(0, 2, 3.9)), // cab
+      painted(box(2.1, 1, 1.6), 0xd8483e, at(0, 1.5, 5.6)), // hood
+      painted(box(2.1, 0.7, 0.1), GLASS, at(0, 2.5, 4.87)),
+      painted(box(2.46, 0.6, 0.9), GLASS, at(0, 2.5, 4.1)),
+      painted(box(1.3, 0.7, 0.1), CHROME, at(0, 1.45, 6.42)), // grille
+      ...exhausts,
       ...wheels,
+    ]);
+  },
+  diner: () =>
+    merged([
+      painted(box(10, 2.9, 5.6), 0xe7e3ee, at(0, 1.45, 0)),
+      painted(box(10.3, 0.5, 5.9), 0xe0485a, at(0, 3, 0)),
+      painted(box(9.2, 0.25, 4.8), 0xb9b4c6, at(0, 3.3, 0)),
+      painted(box(1.6, 0.6, 1.2), 0x8d8794, at(-2.5, 3.7, -0.8)), // fan
+      painted(box(3.2, 1.1, 0.1), 0xffd98a, at(-2.9, 1.7, 2.8)), // lit windows
+      painted(box(3.2, 1.1, 0.1), 0xffd98a, at(2.9, 1.7, 2.8)),
+      painted(box(1.4, 2.2, 0.1), 0x3f7f86, at(0, 1.1, 2.81)), // door
+      painted(box(9.6, 0.12, 1), 0x4ecdc4, at(0, 2.6, 3.2, 0.2)), // awning
+    ]),
+  fuelPump: () =>
+    merged([
+      painted(box(0.9, 1.5, 0.7), 0xe0485a, at(0, 0.85, 0)),
+      painted(box(0.94, 0.4, 0.74), 0xf6ead2, at(0, 1.3, 0)),
+      painted(box(1.6, 0.2, 1.4), 0xb9b4c6, at(0, 0.1, 0)),
+    ]),
+  donutSign: () => {
+    const sprinkles = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const a = (i / 8) * Math.PI * 2;
+      const color = [0xfff3d6, 0x4ecdc4, 0xffe14d][i % 3]!;
+      return painted(box(0.12, 0.36, 0.12), color, at(Math.cos(a) * 1.2, 7.2 + Math.sin(a) * 1.2, 0.72, 0, 0, a * 2));
+    });
+    return merged([
+      painted(new THREE.CylinderGeometry(0.16, 0.2, 6, 6), CHROME, at(0, 3, 0)),
+      painted(new THREE.TorusGeometry(1.2, 0.6, 8, 16), 0xd69a55, at(0, 7.2, 0)),
+      painted(new THREE.TorusGeometry(1.2, 0.56, 8, 16), 0xff7fb5, at(0, 7.2, 0.14)),
+      ...sprinkles,
     ]);
   },
   campfire: () => {
@@ -99,9 +181,47 @@ function createGround(terrain: Terrain, seed: number): THREE.Mesh {
   return mesh;
 }
 
+/** The road: a ribbon of asphalt with painted lines, laid over the ground. */
+function createRoadMesh({ points, halfWidth }: Road, terrain: Terrain): THREE.Mesh {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const color = new THREE.Color();
+  /** The spot `across` meters from the middle, at point `i`. Strips share these, so curves have no gaps. */
+  const corner = (i: number, across: number, lift: number): [number, number, number] => {
+    const a = points[Math.max(0, i - 1)]!;
+    const b = points[Math.min(points.length - 1, i + 1)]!;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const x = points[i]!.x + ((b.z - a.z) / length) * across;
+    const z = points[i]!.z - ((b.x - a.x) / length) * across;
+    return [x, terrain.heightAt(x, z) + lift, z];
+  };
+  const strip = (i: number, from: number, to: number, shade: number, lift: number): void => {
+    const a = corner(i, from, lift);
+    const b = corner(i, to, lift);
+    const c = corner(i + 1, from, lift);
+    const d = corner(i + 1, to, lift);
+    positions.push(...a, ...c, ...b, ...b, ...c, ...d);
+    color.set(shade);
+    for (let k = 0; k < 6; k++) colors.push(color.r, color.g, color.b);
+  };
+  for (let i = 0; i < points.length - 1; i++) {
+    for (let across = -halfWidth; across < halfWidth; across += 2) strip(i, across, across + 2, 0x5d5566, 0.08);
+    for (const edge of [0.45 - halfWidth, halfWidth - 0.45]) strip(i, edge - 0.1, edge + 0.1, 0xe9e4da, 0.12);
+    if (i % 2 === 0) strip(i, -0.14, 0.14, 0xffd14d, 0.12);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** Everything that never moves, apart from the flicker of the campfires. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number) {
   scene.add(createGround(terrain, seed));
+  if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
   const material = toonMaterial();
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
     const items = layout.scenery.filter((s) => s.kind === kind);

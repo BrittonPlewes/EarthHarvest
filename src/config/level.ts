@@ -1,5 +1,19 @@
 import type { ResponseTier } from './heat';
+import type { SceneryKind } from './props';
+import type { RoadConfig } from './road';
 import type { MesaKind } from './terrain';
+
+export type Roster = readonly { archetype: string; weight: number }[];
+
+/** A group of people around a fire, with places to hide. */
+export interface CampKind {
+  count: number;
+  people: [number, number];
+  radius: number;
+  van: SceneryKind;
+  tent: SceneryKind;
+  roster: Roster;
+}
 
 export interface LevelConfig {
   name: string;
@@ -8,7 +22,9 @@ export interface LevelConfig {
   /** The ship can fly within ±halfSize on both axes. */
   halfSize: number;
   mothership: { x: number; z: number; dockRadius: number; secPerUnload: number };
-  camps: { count: number; people: [number, number]; radius: number };
+  /** Placed in this order, so list the ones that matter most first. */
+  camps: readonly CampKind[];
+  road: RoadConfig | null;
   strays: number;
   crates: { crate: number; cargoBox: number };
   scenery: { cactus: number; rock: number };
@@ -17,7 +33,8 @@ export interface LevelConfig {
   rim: { radius: [number, number]; height: [number, number] };
   /** Nothing spawns closer than this to the mothership. */
   clearRadius: number;
-  roster: readonly { archetype: string; weight: number }[];
+  /** Who the strays are. */
+  roster: Roster;
   /** Who shows up as community heat rises. */
   response: readonly ResponseTier[];
 }
@@ -28,8 +45,30 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
   quota: 100,
   halfSize: 130,
   mothership: { x: -25, z: -25, dockRadius: 7, secPerUnload: 0.3 },
-  camps: { count: 10, people: [3, 4], radius: 9 },
-  strays: 12,
+  camps: [
+    { count: 3, people: [4, 6], radius: 10, van: 'flowerVan', tent: 'tepee', roster: [{ archetype: 'hippie', weight: 1 }] },
+    {
+      count: 6,
+      people: [3, 4],
+      radius: 9,
+      van: 'camperVan',
+      tent: 'tent',
+      roster: [
+        { archetype: 'camper', weight: 3 },
+        { archetype: 'hiker', weight: 1 },
+      ],
+    },
+  ],
+  road: {
+    halfWidth: 4,
+    offset: [15, 60],
+    swing: [5, 12],
+    wavelength: [140, 220],
+    roster: [{ archetype: 'trucker', weight: 1 }],
+    truckStop: { radius: 17, people: [4, 5], cargoBoxes: 2 },
+    layBys: { count: 2, people: [1, 2] },
+  },
+  strays: 10,
   crates: { crate: 20, cargoBox: 10 },
   scenery: { cactus: 110, rock: 70 },
   mesas: [

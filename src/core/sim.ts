@@ -54,8 +54,8 @@ export class GameSim {
     this.level = level;
     this.seed = seed;
     this.layout = generateLevel(level, seed);
-    const { flats, mesas, rim } = this.layout;
-    this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim);
+    const { flats, mesas, rim, road } = this.layout;
+    this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim, road);
     this.world = createWorld(this.terrain);
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
     this.ship = createShip(this.onGround(level.mothership), stats);
@@ -206,7 +206,10 @@ export class GameSim {
     for (const s of this.layout.scenery) {
       addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
       const shelter = SHELTERS[s.kind];
-      if (shelter) this.shelters.push({ ...this.onGround(s), kind: s.kind, occupants: 0, ...shelter });
+      if (!shelter) continue;
+      const { name, capacity, enterRadius, door = 0 } = shelter;
+      const at = this.onGround({ x: s.x + Math.sin(s.yaw) * door, z: s.z + Math.cos(s.yaw) * door });
+      this.shelters.push({ ...at, kind: s.kind, name, capacity, enterRadius, occupants: 0 });
     }
   }
 

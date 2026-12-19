@@ -199,6 +199,59 @@ describe('awareness', () => {
     }
   });
 
+  it('bothers hippies far less than campers', () => {
+    const panicAfter = (archetype: string): number => {
+      sim = new GameSim(OPEN_LEVEL, 1);
+      const p = people().find((x) => x.npc.archetype === archetype)!;
+      sim.items.splice(0, sim.items.length, p);
+      let t = 0;
+      for (; t < 60 && p.npc.level !== 'aware'; t += LOOP.stepSec) {
+        hoverOver(p);
+        sim.ship.pos.x += 6;
+        run(LOOP.stepSec / 2, STILL, false);
+      }
+      return t;
+    };
+    const camper = panicAfter('camper');
+    sim.dispose();
+    const hippie = panicAfter('hippie');
+    console.log(`panic after: camper ${camper.toFixed(1)} s, hippie ${hippie.toFixed(1)} s`);
+    expect(hippie).toBeGreaterThan(camper * 2.5);
+  });
+
+  it('draws curious hippies toward the ship', () => {
+    sim = new GameSim(OPEN_LEVEL, 1);
+    const p = people().find((x) => x.npc.archetype === 'hippie')!;
+    sim.items.splice(0, sim.items.length, p);
+    hoverOver(p);
+    sim.ship.pos.x += 9;
+    p.npc.awareness = 0.25;
+    run(5, STILL, false);
+    expect(dist2d(p.pos, sim.ship.pos)).toBeLessThan(6);
+  });
+
+  it('lets panicking truckers reach a truck or the diner, and call it in', () => {
+    let hid = 0;
+    let total = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      sim = new GameSim(PROTOTYPE_LEVEL, seed);
+      const truckers = people().filter((p) => p.npc.archetype === 'trucker');
+      sim.items.splice(0, sim.items.length, ...truckers);
+      const inside = new Set<number>();
+      for (let t = 0; t < 12; t += LOOP.stepSec) {
+        for (const p of truckers) if (!inside.has(p.id)) Object.assign(p.npc, { awareness: 1, level: 'aware' });
+        run(LOOP.stepSec / 2, STILL, false);
+        for (const p of truckers) if (p.npc.mode === 'hidden') inside.add(p.id);
+      }
+      hid += inside.size;
+      total += truckers.length;
+      expect(sim.pursuit.heat).toBeGreaterThan(0);
+    }
+    console.log(`truckers who made it inside: ${hid} of ${total}`);
+    expect(hid / total).toBeGreaterThan(0.85);
+  });
+
   it('cannot beam up someone in hiding', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 1);
     const van = sim.shelters.find((s) => s.kind === 'camperVan')!;
@@ -231,9 +284,9 @@ describe('police', () => {
 
   it('are called by someone in hiding', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 1);
-    const p = firstPerson();
+    const p = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
     sim.items.splice(0, sim.items.length, p);
-    const tent = sim.shelters[0]!;
+    const tent = sim.shelters.find((s) => s.kind === 'tent')!;
     enterShelter(p, tent, { emit: () => {} } as unknown as NpcWorld); // only `emit` is used here
     run(HEAT.callSec - 0.5, STILL, false);
     expect(sim.pursuit.heat).toBe(0);

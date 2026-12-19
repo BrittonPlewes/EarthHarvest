@@ -1,7 +1,10 @@
-import type { LevelConfig } from '../config/level';
+import type { CampKind, LevelConfig, Roster } from '../config/level';
 import type { PropId, SceneryKind } from '../config/props';
+import type { RoadConfig } from '../config/road';
 import { dist2d, type Vec2 } from '../core/math';
 import { createRng, type Rng } from '../core/rng';
+import { TERRAIN } from '../config/terrain';
+import { createRoad, roadGap, type Road } from './road';
 import type { MesaSpot } from './terrain';
 
 export interface SceneryItem extends Vec2 {
@@ -15,14 +18,17 @@ export interface LevelLayout {
   scenery: SceneryItem[];
   mesas: MesaSpot[];
   rim: MesaSpot[];
+  road: Road | null;
   /** Places that need level ground. */
   flats: (Vec2 & { radius: number })[];
 }
 
 const EDGE = 6;
 const TRIES = 60;
+/** Room left between the road and the things beside it. */
+const ROADSIDE = 1;
 
-function pickWeighted(rng: Rng, roster: LevelConfig['roster']): string {
+function pickWeighted(rng: Rng, roster: Roster): string {
   let roll = rng.next() * roster.reduce((s, r) => s + r.weight, 0);
   for (const r of roster) {
     roll -= r.weight;
@@ -31,8 +37,8 @@ function pickWeighted(rng: Rng, roster: LevelConfig['roster']): string {
   throw new Error('Level roster is empty');
 }
 
-/** A wall of cliffs just outside the playable area, close enough together to leave no gaps. */
-function createRim(config: LevelConfig, rng: Rng): MesaSpot[] {
+/** A wall of cliffs just outside the playable area, close enough together to leave no gaps, except where the road leaves. */
+function createRim(config: LevelConfig, road: Road | null, rng: Rng): MesaSpot[] {
   const rim: MesaSpot[] = [];
   const reach = config.halfSize + config.rim.radius[1];
   const steps = Math.ceil((reach * 2) / (config.rim.radius[0] * 1.5));
@@ -45,18 +51,84 @@ function createRim(config: LevelConfig, rng: Rng): MesaSpot[] {
       rim.push({ x, z, radius, height: rng.range(...config.rim.height), yaw: rng.range(0, Math.PI * 2) });
     }
   }
-  return rim;
+  return rim.filter((r) => roadGap(road, r) > r.radius + ROADSIDE);
+}
+
+/** Long things at a stop are kept clear by a row of circles of this radius. */
+const ROOM = 2.6;
+/** One thing at a stop. Forward is toward the road. `room` places its circles around its middle. */
+interface StopItem {
+  kind: SceneryKind;
+  right: number;
+  forward: number;
+  turn?: number;
+  room: [right: number, forward: number][];
+}
+interface Stop extends Vec2 {
+  yaw: number;
+  radius: number;
+  layout: readonly StopItem[];
+  people: number;
+  cargoBoxes: number;
+  roster: Roster;
+}
+const TRUCK_ROOM: StopItem['room'] = [[0, -4.5], [0, 0], [0, 4.5]];
+const TRUCK_STOP: readonly StopItem[] = [
+  { kind: 'diner', right: 6.5, forward: -6, room: [[-3.5, 0], [0, 0], [3.5, 0]] },
+  { kind: 'fuelPump', right: 4.5, forward: 6, room: [[0, 0]] },
+  { kind: 'fuelPump', right: 8.5, forward: 6, room: [[0, 0]] },
+  { kind: 'donutSign', right: 13.5, forward: 4, room: [[0, 0]] },
+  { kind: 'truck', right: -4, forward: -1, room: TRUCK_ROOM },
+  { kind: 'truck', right: -8.7, forward: -2, room: TRUCK_ROOM },
+  { kind: 'truck', right: -13.4, forward: -1, room: TRUCK_ROOM },
+];
+/** Parked along the road, rather than facing it. */
+const LAY_BY: readonly StopItem[] = [
+  { kind: 'truck', right: 0, forward: 2, turn: Math.PI / 2, room: [[-4.5, 0], [0, 0], [4.5, 0]] },
+];
+const LAY_BY_RADIUS = 8;
+/** Space between one stop and the next. */
+const STOP_GAP = 15;
+
+/** Picks places along the road for a truck stop and some parked trucks. */
+function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng): Stop[] {
+  const stops: Stop[] = [];
+  const add = (radius: number, layout: readonly StopItem[], people: [number, number], cargoBoxes: number): void => {
+    for (let i = 0; i < TRIES; i++) {
+      const n = rng.int(1, road.points.length - 2);
+      const a = road.points[n - 1]!;
+      const on = road.points[n]!;
+      const b = road.points[n + 1]!;
+      const length = dist2d(a, b);
+      const side = rng.next() < 0.5 ? 1 : -1;
+      const toRoad = { x: ((b.z - a.z) / length) * side, z: ((a.x - b.x) / length) * side };
+      const back = road.halfWidth + radius - 4;
+      const at = { x: on.x - toRoad.x * back, z: on.z - toRoad.z * back };
+      const limit = level.halfSize - EDGE - radius;
+      if (Math.abs(at.x) > limit || Math.abs(at.z) > limit) continue;
+      if (dist2d(at, level.mothership) < level.clearRadius + radius) continue;
+      if (stops.some((s) => dist2d(s, at) < s.radius + radius + STOP_GAP)) continue;
+      const yaw = Math.atan2(toRoad.x, toRoad.z);
+      stops.push({ ...at, yaw, radius, layout, people: rng.int(...people), cargoBoxes, roster: config.roster });
+      return;
+    }
+  };
+  add(config.truckStop.radius, TRUCK_STOP, config.truckStop.people, config.truckStop.cargoBoxes);
+  for (let i = 0; i < config.layBys.count; i++) add(LAY_BY_RADIUS, LAY_BY, config.layBys.people, 0);
+  return stops;
 }
 
 /** Lays out a level. The same seed always gives the same level. */
 export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
   const rng = createRng(seed);
+  const road = config.road && createRoad(config.road, config.halfSize + TERRAIN.margin, config.mothership, rng);
   const layout: LevelLayout = {
     people: [],
     props: [],
     scenery: [],
     mesas: [],
-    rim: createRim(config, rng),
+    rim: createRim(config, road, rng),
+    road,
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
   };
   const taken: (Vec2 & { r: number })[] = [{ x: config.mothership.x, z: config.mothership.z, r: config.clearRadius }];
@@ -69,23 +141,28 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
         ? { x: near.x + rng.range(-near.within, near.within), z: near.z + rng.range(-near.within, near.within) }
         : { x: rng.range(-limit, limit), z: rng.range(-limit, limit) };
       if (Math.abs(p.x) > limit || Math.abs(p.z) > limit) continue;
+      if (roadGap(road, p) < r + ROADSIDE) continue;
       if (taken.every((t) => dist2d(t, p) >= t.r + r)) return p;
     }
     return null;
   };
   const claim = (p: Vec2, r: number): void => void taken.push({ x: p.x, z: p.z, r });
-  const addPerson = (p: Vec2): void => {
-    layout.people.push({ ...p, archetype: pickWeighted(rng, config.roster) });
+  const addPerson = (p: Vec2, roster: Roster): void => {
+    layout.people.push({ ...p, archetype: pickWeighted(rng, roster) });
     claim(p, 0.8);
   };
 
   // Place whole camps first, so they keep their distance from each other...
-  const camps: Vec2[] = [];
-  for (let i = 0; i < config.camps.count; i++) {
-    const c = findSpot(config.camps.radius);
-    if (!c) continue;
-    camps.push(c);
-    claim(c, config.camps.radius);
+  const stops = road && config.road ? planStops(config, config.road, road, rng) : [];
+  for (const s of stops) claim(s, s.radius);
+  const camps: (Vec2 & { kind: CampKind })[] = [];
+  for (const kind of config.camps) {
+    for (let i = 0; i < kind.count; i++) {
+      const c = findSpot(kind.radius);
+      if (!c) continue;
+      camps.push({ ...c, kind });
+      claim(c, kind.radius);
+    }
   }
   // ...then the rock formations, around the camps...
   const campClaims = taken.splice(1);
@@ -105,29 +182,51 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
   // ...then free up the camps again and fill them in.
   taken.length = 0;
   taken.push(...occupied);
-  for (const c of camps) {
-    layout.flats.push({ ...c, radius: config.camps.radius });
+  for (const s of stops) {
+    layout.flats.push({ x: s.x, z: s.z, radius: s.radius });
+    const place = (right: number, forward: number): Vec2 => ({
+      x: s.x + Math.cos(s.yaw) * right + Math.sin(s.yaw) * forward,
+      z: s.z - Math.sin(s.yaw) * right + Math.cos(s.yaw) * forward,
+    });
+    for (const { kind, right, forward, turn = 0, room } of s.layout) {
+      layout.scenery.push({ ...place(right, forward), kind, yaw: s.yaw + turn, scale: 1 });
+      for (const [r, f] of room) claim(place(right + r, forward + f), ROOM);
+    }
+    const around = { x: s.x, z: s.z, within: s.radius * 0.7 };
+    for (let i = 0; i < s.cargoBoxes; i++) {
+      const p = findSpot(1.8, around);
+      if (!p) continue;
+      layout.props.push({ ...p, prop: 'cargoBox', yaw: rng.range(0, Math.PI) });
+      claim(p, 1.8);
+    }
+    for (let i = 0; i < s.people; i++) {
+      const p = findSpot(0.8, around);
+      if (p) addPerson(p, s.roster);
+    }
+  }
+  for (const { kind, ...c } of camps) {
+    layout.flats.push({ ...c, radius: kind.radius });
     layout.scenery.push({ ...c, kind: 'campfire', yaw: 0, scale: 1 });
     claim(c, 1);
     const spin = rng.range(0, Math.PI * 2);
     for (const a of [spin, spin + 1.9]) {
       const p = { x: c.x + Math.sin(a) * 5.5, z: c.z + Math.cos(a) * 5.5 };
-      layout.scenery.push({ ...p, kind: 'tent', yaw: a, scale: 1 });
+      layout.scenery.push({ ...p, kind: kind.tent, yaw: a, scale: 1 });
       claim(p, 2.4);
     }
     const v = spin - 1.9;
     const van = { x: c.x + Math.sin(v) * 6.2, z: c.z + Math.cos(v) * 6.2 };
-    layout.scenery.push({ ...van, kind: 'camperVan', yaw: v + Math.PI / 2, scale: 1 }); // side-on to the fire
+    layout.scenery.push({ ...van, kind: kind.van, yaw: v + Math.PI / 2, scale: 1 }); // side-on to the fire
     claim(van, 2.8);
-    const people = rng.int(...config.camps.people);
+    const people = rng.int(...kind.people);
     for (let i = 0; i < people; i++) {
-      const p = findSpot(0.8, { ...c, within: config.camps.radius * 0.8 });
-      if (p) addPerson(p);
+      const p = findSpot(0.8, { ...c, within: kind.radius * 0.8 });
+      if (p) addPerson(p, kind.roster);
     }
   }
   for (let i = 0; i < config.strays; i++) {
     const p = findSpot(2);
-    if (p) addPerson(p);
+    if (p) addPerson(p, config.roster);
   }
   for (const prop of ['cargoBox', 'crate'] as const) {
     for (let i = 0; i < config.crates[prop]; i++) {

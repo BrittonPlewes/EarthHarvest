@@ -8,7 +8,7 @@ export interface Shelter extends Vec3 {
   kind: SceneryKind;
   name: string;
   capacity: number;
-  /** How close to the middle someone must get to slip inside. */
+  /** How close to the door (where the shelter's position is) someone must get to slip inside. */
   enterRadius: number;
   occupants: number;
 }

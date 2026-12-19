@@ -67,8 +67,9 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
     new THREE.CircleGeometry(2.2, 28).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x0a0618, transparent: true, opacity: 0.28, depthWrite: false }),
   );
-  const drapeReticle = createDrape(reticle, terrain, 0.15);
-  const drapeBlob = createDrape(blob, terrain, 0.12);
+  // High enough to clear the road, which lies a little above the ground itself.
+  const drapeReticle = createDrape(reticle, terrain, 0.3);
+  const drapeBlob = createDrape(blob, terrain, 0.26);
   const arc = new THREE.Mesh(
     new THREE.RingGeometry(1.15, 1.5, ARC_SEGMENTS).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, side: THREE.DoubleSide }),

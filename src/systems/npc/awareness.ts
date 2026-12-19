@@ -39,7 +39,7 @@ export function stepAwareness(p: PersonEntity, archetype: NpcArchetype, world: N
       closest = Math.max(closest, closeness);
     }
     gain *= 1 + npc.nerves * AWARENESS.nerves.extraSense;
-    crowd = crowdPull(p, world.people);
+    crowd = crowdPull(p, world.people) * archetype.senses.crowd;
   }
   const ceiling = closest > 0 ? alarmCeiling(closest) : 0;
   if (gain > 0 && npc.awareness < ceiling) npc.awareness = Math.min(ceiling, npc.awareness + gain * dt);

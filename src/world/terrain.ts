@@ -1,6 +1,8 @@
+import { ROAD } from '../config/road';
 import { MESA, TERRAIN } from '../config/terrain';
 import { clamp, clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
+import { nearestOnRoad, type Road } from './road';
 
 export interface MesaSpot extends Vec2 {
   radius: number;
@@ -44,7 +46,7 @@ function createNoise(seed: number, spacing: number): (x: number, z: number) => n
   };
 }
 
-function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { radius: number })[]): HeightGrid {
+function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { radius: number })[], road: Road | null): HeightGrid {
   const hills = createNoise(seed, TERRAIN.hills.spacing);
   const bumps = createNoise(seed ^ 0x5bd1e995, TERRAIN.bumps.spacing);
   const raw = (x: number, z: number): number =>
@@ -58,6 +60,11 @@ function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { rad
     for (let col = 0; col <= tiles; col++) {
       const p = { x: col * TERRAIN.cell - extent, z: row * TERRAIN.cell - extent };
       let y = raw(p.x, p.z);
+      if (road) {
+        const { point, distance } = nearestOnRoad(road, p);
+        const t = clamp01((distance - road.halfWidth - TERRAIN.cell) / ROAD.blend);
+        if (t < 1) y = lerp(raw(point.x, point.z), y, smooth(t));
+      }
       for (const f of levels) {
         // A tile of extra radius makes sure whole tiles are level, not just their corners.
         const t = clamp01((dist2d(p, f) - f.radius - TERRAIN.cell) / TERRAIN.flatBlend);
@@ -112,8 +119,9 @@ export class Terrain {
     flats: readonly (Vec2 & { radius: number })[],
     mesas: readonly MesaSpot[],
     rim: readonly MesaSpot[],
+    road: Road | null = null,
   ) {
-    this.grid = buildGrid(halfSize, seed, flats);
+    this.grid = buildGrid(halfSize, seed, flats, road);
     const settle = (s: MesaSpot): Mesa => {
       const base = this.heightAt(s.x, s.z);
       return { ...s, base, top: base + s.height };
