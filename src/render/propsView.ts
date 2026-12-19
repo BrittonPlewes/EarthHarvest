@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PROPS, type PropId } from '../config/props';
 import type { Liftable } from '../entities/liftable';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { at, instanced, merged, painted } from './geometry';
+import { modelMaterial } from './modelMaterial';
 import { interpolate } from './interpolate';
 
 /** A box of half-size 1 with chunky edges. Instances scale it to their real size. */
@@ -23,7 +24,7 @@ const LOOKS: Record<PropId, { panel: number; trim: number }> = {
 };
 
 export function createPropsView(scene: THREE.Object3D, capacity: number) {
-  const material = toonMaterial();
+  const material = modelMaterial();
   const ids = Object.keys(PROPS) as PropId[];
   const meshes = ids.map((id) => {
     const mesh = instanced(boxGeometry(LOOKS[id].panel, LOOKS[id].trim), material, capacity);

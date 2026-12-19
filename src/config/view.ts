@@ -18,6 +18,8 @@ export const VIEW = {
   /** Phones get the smaller shadow map. */
   shadowMapSize: { desktop: 2048, touch: 1024 },
   shadowExtent: 55,
+  /** People and things further from the ship than this are out of view, so they aren't drawn. */
+  drawDistance: 78,
 } as const;
 
 /** Lighting through the night. `t` is level progress: 0 = sunset, 1 = dawn. */

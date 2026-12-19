@@ -1,144 +1,43 @@
 import * as THREE from 'three';
 import type { SceneryKind } from '../config/props';
-import { createRng } from '../core/rng';
+import { VIEW } from '../config/view';
+import { dist2d, type Vec2 } from '../core/math';
 import { WRECKING } from '../config/structures';
 import type { Structure } from '../entities/structure';
 import type { LevelLayout, SceneryItem } from '../world/generateLevel';
 import type { Terrain } from '../world/terrain';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { at, instanced, merged } from './geometry';
 import { createGround, createRoadMesh } from './groundView';
 import { boulder } from './mesasView';
+import { modelMaterial } from './modelMaterial';
+import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRemains, tent, tepee } from './models/buildings';
+import { loft } from './models/shapes';
+import { camperVan, flowerVan, truck } from './models/vehicles';
 import { rockMaterial } from './surfaces';
 
-const CACTUS = 0x4f9a5b;
-
-const DARK = 0x2b2233;
-const GLASS = 0x2a3554;
-const CHROME = 0xcfd3dc;
-
-const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
-
-/** A camper van, nose toward +z. */
-function vanGeometry(body: number, top: number, extras: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const wheels = [-1.5, 1.5].flatMap((z) =>
-    [-1.05, 1.05].map((x) => painted(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10), DARK, at(x, 0.45, z, 0, 0, Math.PI / 2))),
-  );
-  return merged([
-    painted(box(2.3, 0.9, 4.8), body, at(0, 0.95, 0)),
-    painted(box(2.2, 0.95, 4.5), top, at(0, 1.85, -0.1)),
-    painted(box(2.26, 0.55, 2.9), GLASS, at(0, 1.85, -0.4)), // side windows
-    painted(box(1.9, 0.6, 0.1), GLASS, at(0, 1.8, 2.16)), // windshield
-    ...wheels,
-    ...extras,
-  ]);
-}
+/** Two rounded stones. */
+const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
 
 const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
-  cactus: () =>
-    merged([
-      painted(new THREE.CapsuleGeometry(0.4, 2.1, 4, 12), CACTUS, at(0, 1.35, 0)),
-      painted(new THREE.CapsuleGeometry(0.22, 0.7, 3, 8), CACTUS, at(0.95, 1.9, 0)),
-      painted(new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), CACTUS, at(0.55, 1.45, 0, 0, 0, Math.PI / 2)),
-      painted(new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), CACTUS, at(-0.85, 1.5, 0)),
-      painted(new THREE.CapsuleGeometry(0.18, 0.4, 3, 8), CACTUS, at(-0.5, 1.15, 0, 0, 0, Math.PI / 2)),
-      painted(new THREE.SphereGeometry(0.17, 8, 6), 0xff6fa5, at(0, 2.85, 0)),
-    ]),
-  rock: () => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]),
-  tent: () =>
-    merged([
-      painted(new THREE.CylinderGeometry(0.06, 2.5, 2.2, 4), 0xf0643c, at(0, 1.1, 0, 0, Math.PI / 4)),
-      painted(new THREE.CircleGeometry(0.75, 3), 0x3a2440, at(0, 0.55, -1.42, 0.67, Math.PI, Math.PI / 2)),
-    ]),
-  camperVan: () => vanGeometry(0x37a6a0, 0xf6ead2, [painted(box(1.5, 0.22, 1.9), 0xe8c14a, at(0, 2.42, -0.5))]), // roof box
-  flowerVan: () => {
-    const petals = [0, 1, 2, 3, 4, 5].map((i) => {
-      const a = (i / 6) * Math.PI * 2;
-      return painted(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 8), i % 2 ? 0xfff3d6 : 0xff5fa2, at(Math.cos(a) * 0.6, 2.38, Math.sin(a) * 0.6 - 0.3));
-    });
-    const daisies = [-1.16, 1.16].flatMap((x) =>
-      [-1.5, 0, 1.5].map((z) => painted(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 6), 0xffe14d, at(x, 1, z, 0, 0, Math.PI / 2))),
-    );
-    const middle = painted(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 8), 0xffe14d, at(0, 2.4, -0.3));
-    return vanGeometry(0xf08a3c, 0xb7e3a1, [middle, ...petals, ...daisies]);
-  },
-  tepee: () => {
-    // Stacked rings of one cone, each in its own color.
-    const ring = (from: number, to: number, color: number): THREE.BufferGeometry =>
-      painted(new THREE.CylinderGeometry(1.9 * (1 - to / 4), 1.9 * (1 - from / 4), to - from, 8), color, at(0, (from + to) / 2, 0));
-    const poles = [0, 1, 2].map((i) =>
-      painted(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 4), 0x6b4226, at(0, 3.8, 0, 0.35, (i * Math.PI * 2) / 3)),
-    );
-    return merged([
-      ring(0, 1, 0xf3e3c3),
-      ring(1, 1.5, 0x9b6bff),
-      ring(1.5, 2.2, 0xf3e3c3),
-      ring(2.2, 2.7, 0xff5fa2),
-      ring(2.7, 3.6, 0xf3e3c3),
-      ...poles,
-    ]);
-  },
-  truck: () => {
-    const wheels = [-5.6, -4.4, 2.4, 3.4, 5.6].flatMap((z) =>
-      [-1.1, 1.1].map((x) => painted(new THREE.CylinderGeometry(0.52, 0.52, 0.4, 10), DARK, at(x, 0.52, z, 0, 0, Math.PI / 2))),
-    );
-    const exhausts = [-1.1, 1.1].map((x) => painted(new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6), CHROME, at(x, 2.6, 2.85)));
-    return merged([
-      painted(box(2.5, 2.7, 9), 0xe9e4da, at(0, 2.4, -2)), // trailer
-      painted(box(2.54, 0.5, 9.04), 0xd8483e, at(0, 2, -2)), // stripe
-      painted(box(1.5, 0.35, 12.4), DARK, at(0, 0.85, 0)), // frame
-      painted(box(2.4, 2, 1.9), 0xd8483e, at(0, 2, 3.9)), // cab
-      painted(box(2.1, 1, 1.6), 0xd8483e, at(0, 1.5, 5.6)), // hood
-      painted(box(2.1, 0.7, 0.1), GLASS, at(0, 2.5, 4.87)),
-      painted(box(2.46, 0.6, 0.9), GLASS, at(0, 2.5, 4.1)),
-      painted(box(1.3, 0.7, 0.1), CHROME, at(0, 1.45, 6.42)), // grille
-      ...exhausts,
-      ...wheels,
-    ]);
-  },
-  diner: () =>
-    merged([
-      painted(box(10, 2.9, 5.6), 0xe7e3ee, at(0, 1.45, 0)),
-      painted(box(10.3, 0.5, 5.9), 0xe0485a, at(0, 3, 0)),
-      painted(box(9.2, 0.25, 4.8), 0xb9b4c6, at(0, 3.3, 0)),
-      painted(box(1.6, 0.6, 1.2), 0x8d8794, at(-2.5, 3.7, -0.8)), // fan
-      painted(box(3.2, 1.1, 0.1), 0xffd98a, at(-2.9, 1.7, 2.8)), // lit windows
-      painted(box(3.2, 1.1, 0.1), 0xffd98a, at(2.9, 1.7, 2.8)),
-      painted(box(1.4, 2.2, 0.1), 0x3f7f86, at(0, 1.1, 2.81)), // door
-      painted(box(9.6, 0.12, 1), 0x4ecdc4, at(0, 2.6, 3.2, 0.2)), // awning
-    ]),
-  fuelPump: () =>
-    merged([
-      painted(box(0.9, 1.5, 0.7), 0xe0485a, at(0, 0.85, 0)),
-      painted(box(0.94, 0.4, 0.74), 0xf6ead2, at(0, 1.3, 0)),
-      painted(box(1.6, 0.2, 1.4), 0xb9b4c6, at(0, 0.1, 0)),
-    ]),
-  donutSign: () => {
-    const sprinkles = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-      const a = (i / 8) * Math.PI * 2;
-      const color = [0xfff3d6, 0x4ecdc4, 0xffe14d][i % 3]!;
-      return painted(box(0.12, 0.36, 0.12), color, at(Math.cos(a) * 1.2, 7.2 + Math.sin(a) * 1.2, 0.72, 0, 0, a * 2));
-    });
-    return merged([
-      painted(new THREE.CylinderGeometry(0.16, 0.2, 6, 6), CHROME, at(0, 3, 0)),
-      painted(new THREE.TorusGeometry(1.2, 0.6, 8, 16), 0xd69a55, at(0, 7.2, 0)),
-      painted(new THREE.TorusGeometry(1.2, 0.56, 8, 16), 0xff7fb5, at(0, 7.2, 0.14)),
-      ...sprinkles,
-    ]);
-  },
-  campfire: () => {
-    const logs = [0, 1, 2].map((i) =>
-      painted(new THREE.CylinderGeometry(0.13, 0.13, 1.3, 5), 0x6b4226, at(0, 0.15, 0, Math.PI / 2, 0, (i * Math.PI) / 3)),
-    );
-    const stones = [0, 1, 2, 3, 4, 5, 6].map((i) => {
-      const a = (i / 7) * Math.PI * 2;
-      return painted(new THREE.IcosahedronGeometry(0.2, 0), 0x8d8794, at(Math.cos(a) * 0.85, 0.1, Math.sin(a) * 0.85));
-    });
-    return merged([...logs, ...stones]);
-  },
+  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, campfire,
+};
+/** Kinds that come in several colors. */
+const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
+  tent: [0xf0643c, 0x3fa7a0, 0xf2b63c, 0x6fa04e, 0x5f7fd0],
+  camperVan: [0xffffff, 0xffd9c8, 0xd8e0ff],
 };
 
-const lies = new THREE.Matrix4();
-const GONE = new THREE.Vector3(0.0001, 0.0001, 0.0001);
+/** How far the ship flies before working out again what is near it. */
+const REDRAW_AFTER = 6;
+
+/** Something that stands still: where, and in which color. */
+interface Placed {
+  item: SceneryItem;
+  model: THREE.InstancedMesh;
+  matrix: THREE.Matrix4;
+  tint: THREE.Color;
+}
+
 /** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
 function wreckPose(kind: SceneryKind): THREE.Matrix4 {
   if (kind === 'tent' || kind === 'tepee') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
@@ -146,88 +45,74 @@ function wreckPose(kind: SceneryKind): THREE.Matrix4 {
   return at(0, -0.1, 0, 0, 0, 0.06, 1.06, 0.62, 0.98); // squashed
 }
 
-const CHARRED = 0x3a3138;
-const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = {
-  diner: () => {
-    const rng = createRng(7);
-    const slabs = Array.from({ length: 16 }, (_, i) => {
-      const color = [0xe7e3ee, 0xe0485a, 0xb9b4c6, 0x8d8794, 0x4ecdc4][i % 5]!;
-      const slab = box(rng.range(0.8, 2.6), 0.25, rng.range(0.7, 1.8));
-      return painted(slab, color, at(rng.range(-4, 4), rng.range(0.3, 0.8), rng.range(-2, 2), rng.range(-0.5, 0.5), rng.range(0, 3), rng.range(-0.5, 0.5)));
-    });
-    return merged([
-      painted(box(10, 0.3, 5.6), CHARRED, at(0, 0.15, 0)),
-      painted(box(4.2, 1.9, 0.25), 0xe7e3ee, at(-2.9, 0.95, -2.65)), // what still stands of the walls
-      painted(box(0.25, 1.4, 3), 0xe7e3ee, at(4.85, 0.7, -1.2)),
-      painted(box(1.6, 0.9, 0.25), 0xe7e3ee, at(3.8, 0.45, -2.65)),
-      painted(box(3.4, 0.9, 0.7), 0x3f7f86, at(-1.5, 0.6, -1.2, 0, 0.2, 0.12)), // the counter
-      ...slabs,
-    ]);
-  },
-  fuelPump: () =>
-    merged([
-      painted(new THREE.CylinderGeometry(2.4, 2.7, 0.08, 12), CHARRED, at(0, 0.05, 0)),
-      painted(box(0.8, 0.35, 0.6), 0x6d2a33, at(0, 0.2, 0, 0.1, 0.4, 0.2)),
-    ]),
-};
+const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = { diner: dinerRemains, fuelPump: fuelPumpRemains };
 
 /** Everything that never moves, unless it gets wrecked. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[]) {
   scene.add(createGround(terrain, layout, seed));
   if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
-  const material = toonMaterial();
+  const material = modelMaterial();
   const stone = rockMaterial();
-  const smooth = new THREE.MeshLambertMaterial({ vertexColors: true });
   const place = (s: SceneryItem): THREE.Matrix4 => at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale);
-  const meshes: Partial<Record<SceneryKind, { mesh: THREE.InstancedMesh; items: SceneryItem[] }>> = {};
+  const models = new Set<THREE.InstancedMesh>();
+  const addModel = (geometry: THREE.BufferGeometry, surface: THREE.Material, count: number): THREE.InstancedMesh => {
+    const mesh = instanced(geometry, surface, count);
+    models.add(mesh);
+    scene.add(mesh);
+    return mesh;
+  };
+  const standing = new Map<SceneryItem, Placed>();
   const remains: Partial<Record<SceneryKind, THREE.InstancedMesh>> = {};
   const shown = new Map<Structure, number>();
-  const color = new THREE.Color();
-  for (const s of structures) {
-    if (remains[s.item.kind]) continue;
-    const geometry = REMAINS[s.item.kind]?.();
-    if (!geometry) continue;
-    const mesh = instanced(geometry, material, structures.length);
-    mesh.count = 0;
-    remains[s.item.kind] = mesh;
-    scene.add(mesh);
-  }
-  /** Changes the look of something that was damaged or wrecked. */
-  const showDamage = (s: Structure): void => {
-    const found = meshes[s.item.kind];
-    if (!found) return;
-    const { mesh, items } = found;
-    const i = items.indexOf(s.item);
-    const left = remains[s.item.kind];
-    const battered = !s.wrecked && s.health < s.def.health * WRECKING.batteredShare;
-    lies.copy(place(s.item));
-    if (s.wrecked && left) {
-      left.setMatrixAt(left.count++, lies);
-      left.instanceMatrix.needsUpdate = true;
-      lies.scale(GONE);
-    } else if (s.wrecked) {
-      lies.multiply(wreckPose(s.item.kind));
-    } else if (battered) {
-      lies.multiply(at(0, -0.05, 0, 0.02, 0, 0.04, 1, 0.94, 1));
-    }
-    mesh.setMatrixAt(i, lies);
-    mesh.setColorAt(i, color.setScalar(s.wrecked ? 0.55 : battered ? 0.75 : 0.9));
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  /** Every item keeps its own color, which gets darker as it is damaged. */
+  const tint = (out: THREE.Color, s: SceneryItem, light: number): THREE.Color => {
+    const tints = TINTS[s.kind];
+    return out.set(tints?.[Math.abs(Math.round(s.x * 7 + s.z * 13)) % tints.length] ?? 0xffffff).multiplyScalar(light);
   };
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
     const items = layout.scenery.filter((s) => s.kind === kind);
-    const mesh = instanced(GEOMETRY[kind](), kind === 'rock' ? stone : kind === 'cactus' ? smooth : material, items.length);
-    items.forEach((s, i) => mesh.setMatrixAt(i, place(s)));
-    scene.add(mesh);
-    meshes[kind] = { mesh, items };
+    const model = addModel(GEOMETRY[kind](), kind === 'rock' ? stone : material, items.length);
+    for (const item of items) standing.set(item, { item, model, matrix: place(item), tint: tint(new THREE.Color(), item, 1) });
+    const left = structures.some((s) => s.item.kind === kind) && REMAINS[kind]?.();
+    if (left) remains[kind] = addModel(left, material, items.length);
   }
+  /** Changes the look of something that was damaged or wrecked. */
+  const showDamage = (s: Structure): void => {
+    const placed = standing.get(s.item);
+    if (!placed) return;
+    const left = remains[s.item.kind];
+    const battered = !s.wrecked && s.health < s.def.health * WRECKING.batteredShare;
+    placed.matrix.copy(place(s.item));
+    if (s.wrecked && left) placed.model = left;
+    else if (s.wrecked) placed.matrix.multiply(wreckPose(s.item.kind));
+    else if (battered) placed.matrix.multiply(at(0, -0.05, 0, 0.02, 0, 0.04, 1, 0.94, 1));
+    tint(placed.tint, s.item, s.wrecked ? (left ? 0.7 : 0.45) : battered ? 0.75 : 0.9);
+  };
+  /** Draws only what is near the ship. */
+  const drawnAround = { x: Infinity, z: Infinity };
+  const redraw = (focus: Vec2): void => {
+    drawnAround.x = focus.x;
+    drawnAround.z = focus.z;
+    for (const m of models) m.count = 0;
+    for (const { item, model, matrix, tint: color } of standing.values()) {
+      if (dist2d(item, focus) > VIEW.drawDistance + REDRAW_AFTER) continue;
+      model.setMatrixAt(model.count, matrix);
+      model.setColorAt(model.count++, color);
+    }
+    for (const m of models) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  };
 
   const fires = layout.scenery
     .filter((s) => s.kind === 'campfire')
     .map((f) => ({ ...f, y: terrain.heightAt(f.x, f.z) }));
   const flames = instanced(
-    new THREE.ConeGeometry(0.42, 1.2, 6).translate(0, 0.75, 0),
+    loft([{ at: 0.1, w: 0.2, d: 0.2 }, { at: 0.4, w: 0.4, d: 0.36 }, { at: 0.85, w: 0.22, d: 0.2, x: 0.06 }, { at: 1.4, w: 0.01, d: 0.01, x: 0.12 }], {
+      sides: 10,
+      smooth: 2,
+    }),
     new THREE.MeshBasicMaterial({ color: 0xffa52e }),
     fires.length,
   );
@@ -247,13 +132,16 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
   scene.add(flames, glow);
 
   return {
-    update(time: number): void {
+    update(time: number, focus: Vec2): void {
+      let changed = dist2d(drawnAround, focus) > REDRAW_AFTER;
       for (const s of structures) {
         const look = s.wrecked ? -1 : s.health;
         if ((shown.get(s) ?? s.def.health) === look) continue;
         shown.set(s, look);
         showDamage(s);
+        changed = true;
       }
+      if (changed) redraw(focus);
       fires.forEach((f, i) => {
         const flicker = 1 + Math.sin(time * 11 + i * 2) * 0.12 + Math.sin(time * 17 + i) * 0.08;
         flames.setMatrixAt(i, at(f.x, f.y, f.z, 0, time * 2, 0, 1, flicker, 1));

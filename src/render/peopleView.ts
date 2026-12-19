@@ -1,137 +1,121 @@
 import * as THREE from 'three';
-import { getArchetype, type Headwear } from '../config/npcs';
-import { isReachable, type Liftable } from '../entities/liftable';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { getArchetype, HAIR_COLORS, SKIN_TONES, type Gear, type HairStyle, type Headwear } from '../config/npcs';
+import { VIEW } from '../config/view';
+import { dist2d, type Vec2 } from '../core/math';
+import { isReachable, type Liftable, type PersonEntity } from '../entities/liftable';
+import { instanced } from './geometry';
 import { interpolate } from './interpolate';
+import { modelMaterial } from './modelMaterial';
+import { BODY, GEAR, HAIR, HEADWEAR, JOINTS } from './models/people';
+import { createPose, strike, type PoseId } from './poses';
 
-const SKIN = 0xf2c09a;
-const HAIR = 0x5a3825;
-const JEANS = 0x3d5a94;
-const SHOE = 0x2b2233;
-const WHITE = 0xffffff; // tinted per person with the shirt color
+const X = new THREE.Vector3(1, 0, 0);
+const Y = new THREE.Vector3(0, 1, 0);
 
-const UP = new THREE.Vector3(0, 1, 0);
+/** One of the choices, always the same one for the same person. */
+const pick = <T>(choices: readonly T[], id: number, salt: number): T =>
+  choices[(Math.imul(id + 1, 2654435761) >>> (salt * 4)) % choices.length]!;
 
-interface Limb {
-  mesh: THREE.InstancedMesh;
-  pivot: THREE.Vector3;
-  /** Swing angle for this limb, given the animation phase. */
-  swing: (phase: number, pose: Pose) => number;
+function poseOf({ npc }: PersonEntity): PoseId {
+  if (npc.mode === 'dazed') return 'dazed';
+  if (npc.mode !== 'walking') return 'panic';
+  if (npc.wish.x !== 0 || npc.wish.z !== 0) return npc.level === 'aware' && !npc.orders ? 'run' : 'walk';
+  return npc.orders?.aiming ? 'aim' : (npc.gesture ?? 'idle');
 }
-type Pose = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed';
 
-/** Draws every person with a handful of instanced meshes, one per body part. */
+/** Draws every person with a handful of instanced meshes, one per kind of body part. */
 export function createPeopleView(scene: THREE.Object3D, capacity: number) {
-  const material = toonMaterial();
-  const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
-
-  const head = instanced(
-    merged([
-      painted(new THREE.IcosahedronGeometry(0.33, 1), SKIN, at(0, 0.62, 0)),
-      painted(new THREE.SphereGeometry(0.36, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), HAIR, at(0, 0.66, -0.04, -0.25)),
-      painted(box(0.06, 0.1, 0.04), SHOE, at(0.12, 0.62, 0.31)),
-      painted(box(0.06, 0.1, 0.04), SHOE, at(-0.12, 0.62, 0.31)),
-    ]),
-    material,
-    capacity,
-  );
-  const torso = instanced(painted(new THREE.CylinderGeometry(0.22, 0.33, 0.72, 8), WHITE, at(0, 0.02, 0)), material, capacity);
-
-  // Limb geometry hangs down from its pivot.
-  const armGeo = (): THREE.BufferGeometry => painted(box(0.15, 0.52, 0.16), WHITE, at(0, -0.22, 0));
-  const legGeo = (): THREE.BufferGeometry =>
-    merged([painted(box(0.2, 0.46, 0.22), JEANS, at(0, -0.23, 0)), painted(box(0.22, 0.12, 0.32), SHOE, at(0, -0.5, 0.05))]);
-  const armSwing =
-    (side: number) =>
-    (phase: number, pose: Pose): number =>
-      pose === 'dance' ? -1.9 + Math.sin(phase * 0.5) * 0.9 * side :
-      pose === 'wave' ? (side > 0 ? Math.PI + Math.sin(phase) * 0.45 : 0) :
-      pose === 'aim' ? -2.1 : pose === 'panic' ? Math.PI + Math.sin(phase * 2.2 + side) * 0.8 : pose === 'run' ? Math.PI + Math.sin(phase * 1.6) * 0.5 * side : pose === 'walk' ? Math.sin(phase) * 0.7 * side : 0;
-  const legSwing =
-    (side: number) =>
-    (phase: number, pose: Pose): number =>
-      pose === 'dance' ? Math.sin(phase * 0.5) * 0.35 * side : pose === 'panic' ? Math.sin(phase * 1.8) * 0.9 * side : pose === 'run' ? -Math.sin(phase * 1.6) * 1.1 * side : pose === 'walk' ? -Math.sin(phase) * 0.7 * side : 0;
-  const limbs: Limb[] = [
-    { mesh: instanced(armGeo(), material, capacity), pivot: new THREE.Vector3(0.36, 0.28, 0), swing: armSwing(1) },
-    { mesh: instanced(armGeo(), material, capacity), pivot: new THREE.Vector3(-0.36, 0.28, 0), swing: armSwing(-1) },
-    { mesh: instanced(legGeo(), material, capacity), pivot: new THREE.Vector3(0.14, -0.34, 0), swing: legSwing(1) },
-    { mesh: instanced(legGeo(), material, capacity), pivot: new THREE.Vector3(-0.14, -0.34, 0), swing: legSwing(-1) },
-  ];
-  const hat = (parts: THREE.BufferGeometry[]): THREE.InstancedMesh => instanced(merged(parts), material, capacity);
-  const headwear: Record<Headwear, THREE.InstancedMesh> = {
-    policeCap: hat([
-      painted(new THREE.CylinderGeometry(0.46, 0.38, 0.2, 10), 0x1f2f6e, at(0, 0.98, 0)),
-      painted(new THREE.CylinderGeometry(0.39, 0.39, 0.1, 10), 0x11183a, at(0, 0.85, 0)),
-      painted(box(0.5, 0.05, 0.28), 0x11183a, at(0, 0.82, 0.38)),
-      painted(box(0.13, 0.13, 0.04), 0xffd75e, at(0, 0.98, 0.43)),
-    ]),
-    truckerCap: hat([
-      painted(new THREE.SphereGeometry(0.4, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xf6ead2, at(0, 0.74, -0.02)),
-      painted(box(0.5, 0.26, 0.12), 0x2f9e6e, at(0, 0.92, 0.28, -0.35)),
-      painted(box(0.52, 0.06, 0.36), 0x2f9e6e, at(0, 0.78, 0.46)),
-      painted(box(0.44, 0.2, 0.12), HAIR, at(0, 0.42, 0.28)), // beard
-    ]),
-    huntingCap: hat([
-      painted(new THREE.SphereGeometry(0.41, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xff7a1f, at(0, 0.73, -0.02)),
-      painted(box(0.52, 0.06, 0.36), 0xff7a1f, at(0, 0.78, 0.46)),
-      painted(box(0.12, 0.4, 0.3), 0x7a3f2a, at(0.38, 0.6, 0)), // ear flaps
-      painted(box(0.12, 0.4, 0.3), 0x7a3f2a, at(-0.38, 0.6, 0)),
-      painted(box(0.44, 0.2, 0.12), HAIR, at(0, 0.42, 0.28)), // beard
-    ]),
-    longHair: hat([
-      painted(new THREE.SphereGeometry(0.4, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xb5733a, at(0, 0.67, -0.04, -0.2)),
-      painted(box(0.66, 0.75, 0.16), 0xb5733a, at(0, 0.38, -0.3)),
-      painted(new THREE.CylinderGeometry(0.41, 0.41, 0.09, 10), 0xffe14d, at(0, 0.76, 0)), // headband
-    ]),
+  const material = modelMaterial();
+  const all: THREE.InstancedMesh[] = [];
+  const mesh = (geometry: THREE.BufferGeometry, perPerson = 1): THREE.InstancedMesh => {
+    const m = instanced(geometry, material, capacity * perPerson);
+    m.count = 0;
+    all.push(m);
+    return m;
   };
-  const worn = Object.values(headwear);
-  const all = [head, torso, ...limbs.map((l) => l.mesh)];
-  scene.add(...worn, ...all);
+  const each = <K extends string, V>(made: Record<K, V>, geometry: (v: V) => THREE.BufferGeometry): Record<K, THREE.InstancedMesh> =>
+    Object.fromEntries(Object.entries<V>(made).map(([k, v]) => [k, mesh(geometry(v))])) as Record<K, THREE.InstancedMesh>;
+  const part = {
+    head: mesh(BODY.head()),
+    torso: mesh(BODY.torso()),
+    pelvis: mesh(BODY.pelvis()),
+    upperArm: mesh(BODY.upperArm(), 2),
+    forearm: mesh(BODY.forearm(), 2),
+    thigh: mesh(BODY.thigh(), 2),
+    shin: mesh(BODY.shin(), 2),
+  };
+  const hair: Record<HairStyle, THREE.InstancedMesh> = each(HAIR, (make) => make());
+  const headwear: Record<Headwear, THREE.InstancedMesh> = each(HEADWEAR, (make) => make());
+  const gear: Record<Gear, THREE.InstancedMesh> = each(GEAR, ({ make }) => make());
+  scene.add(...all);
 
   const pos = new THREE.Vector3();
   const rot = new THREE.Quaternion();
+  const turn = new THREE.Quaternion();
   const scale = new THREE.Vector3();
-  const sway = new THREE.Quaternion();
   const body = new THREE.Matrix4();
-  const limbMatrix = new THREE.Matrix4();
-  const color = new THREE.Color();
+  const wide = new THREE.Matrix4();
+  const head = new THREE.Matrix4();
+  const upper = new THREE.Matrix4();
+  const lower = new THREE.Matrix4();
+  const euler = new THREE.Euler();
+  const skin = new THREE.Color();
+  const shirt = new THREE.Color();
+  const pants = new THREE.Color();
+  const locks = new THREE.Color();
+  const pose = createPose();
+
+  const add = (m: THREE.InstancedMesh, place: THREE.Matrix4, color?: THREE.Color): void => {
+    m.setMatrixAt(m.count, place);
+    if (color) m.setColorAt(m.count, color);
+    m.count++;
+  };
+  const joint = (out: THREE.Matrix4, parent: THREE.Matrix4, x: number, y: number, bend: number, spread = 0): THREE.Matrix4 =>
+    out.makeRotationFromEuler(euler.set(bend, 0, spread, 'XZY')).setPosition(x, y, 0).premultiply(parent);
 
   return {
-    update(items: readonly Liftable[], alpha: number, time: number): void {
-      let n = 0;
-      for (const m of worn) m.count = 0;
+    update(items: readonly Liftable[], alpha: number, time: number, focus: Vec2): void {
+      for (const m of all) m.count = 0;
       for (const p of items) {
-        if (p.kind !== 'person' || !isReachable(p) || n >= capacity) continue;
-        const look = getArchetype(p.npc.archetype).look;
+        if (p.kind !== 'person' || !isReachable(p) || part.head.count >= capacity) continue;
+        if (dist2d(p.pos, focus) > VIEW.drawDistance) continue;
+        const { look } = getArchetype(p.npc.archetype);
+        strike(pose, poseOf(p), time * 9 + p.id * 1.7);
         interpolate(p, alpha, pos, rot);
-        const moving = p.npc.wish.x !== 0 || p.npc.wish.z !== 0;
-        const pose: Pose =
-          p.npc.mode === 'walking' ? (moving ? (p.npc.level === 'aware' && !p.npc.orders ? 'run' : 'walk') : p.npc.orders?.aiming ? 'aim' : (p.npc.gesture ?? 'idle')) : p.npc.mode === 'dazed' ? 'dazed' : 'panic';
-        const phase = time * 9 + p.id * 1.7;
-        if (pose === 'walk') pos.y += Math.abs(Math.sin(phase)) * 0.1;
-        if (pose === 'dance') {
-          pos.y += Math.abs(Math.sin(phase * 0.5)) * 0.12;
-          rot.multiply(sway.setFromAxisAngle(UP, Math.sin(phase * 0.25) * 0.8));
-        }
+        pos.y += pose.rise * look.scale;
+        rot.multiply(turn.setFromAxisAngle(Y, pose.twist)).multiply(turn.setFromAxisAngle(X, pose.lean));
         body.compose(pos, rot, scale.setScalar(look.scale));
-        head.setMatrixAt(n, body);
-        torso.setMatrixAt(n, body);
-        if (look.headwear) {
-          const mesh = headwear[look.headwear];
-          mesh.setMatrixAt(mesh.count++, body);
+        wide.copy(body).scale(scale.set(look.build, 1, 1 + (look.build - 1) * 1.6));
+
+        skin.set(pick(SKIN_TONES, p.id, 0));
+        locks.set(pick(HAIR_COLORS, p.id, 1));
+        pants.set(pick(look.pants, p.id, 2));
+        shirt.set(look.shirts[p.shirt] ?? 0xffffff);
+
+        add(part.torso, wide, shirt);
+        add(part.pelvis, wide, pants);
+        // Worried people look up at the sky.
+        const up = p.npc.level === 'relaxed' || p.npc.orders ? 0 : -0.35;
+        joint(head, body, 0, JOINTS.neck, pose.nod + up);
+        add(part.head, head, skin);
+        for (const style of pick(look.hair, p.id, 3)) add(hair[style], head, locks);
+        if (look.headwear) add(headwear[look.headwear], head);
+
+        for (const i of [0, 1] as const) {
+          const side = i === 0 ? 1 : -1;
+          joint(upper, body, JOINTS.shoulder.x * look.build * side, JOINTS.shoulder.y, pose.shoulder[i], pose.spread[i]);
+          add(part.upperArm, upper, shirt);
+          joint(lower, upper, 0, JOINTS.elbow, pose.elbow[i]);
+          add(part.forearm, lower, skin);
+          if (i === 1) for (const g of look.gear ?? []) if (GEAR[g].held) add(gear[g], lower);
+          joint(upper, body, JOINTS.hip.x * look.build * side, JOINTS.hip.y, pose.hip[i]);
+          add(part.thigh, upper, pants);
+          joint(lower, upper, 0, JOINTS.knee, pose.knee[i]);
+          add(part.shin, lower, pants);
         }
-        color.set(look.shirts[p.shirt] ?? WHITE);
-        torso.setColorAt(n, color);
-        limbs.forEach((limb, i) => {
-          limbMatrix.makeRotationX(limb.swing(phase, pose)).setPosition(limb.pivot).premultiply(body);
-          limb.mesh.setMatrixAt(n, limbMatrix);
-          if (i < 2) limb.mesh.setColorAt(n, color); // sleeves match the shirt
-        });
-        n++;
+        for (const g of look.gear ?? []) if (!GEAR[g].held) add(gear[g], wide);
       }
-      for (const m of worn) m.instanceMatrix.needsUpdate = true;
       for (const m of all) {
-        m.count = n;
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }

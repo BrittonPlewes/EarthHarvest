@@ -1,16 +1,34 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MATTE, type Finish } from './modelMaterial';
+
+/** One color, or a color for each triangle, given its middle (before it is moved into place). */
+export type Paint = number | ((x: number, y: number, z: number) => number);
 
 /** Colors a whole geometry and optionally moves it, ready to be merged with others. */
-export function painted(geometry: THREE.BufferGeometry, color: number, place?: THREE.Matrix4): THREE.BufferGeometry {
+export function painted(geometry: THREE.BufferGeometry, paint: Paint, place?: THREE.Matrix4, finish: Finish = MATTE): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
   if (g !== geometry) geometry.dispose();
   g.deleteAttribute('uv');
+  const p = g.getAttribute('position');
+  const colors = new Float32Array(p.count * 3);
+  const look = new Float32Array(p.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i += 3) {
+    if (typeof paint === 'number') c.set(paint);
+    else {
+      const middle = (get: (k: number) => number): number => (get(i) + get(i + 1) + get(i + 2)) / 3;
+      c.set(paint(middle((k) => p.getX(k)), middle((k) => p.getY(k)), middle((k) => p.getZ(k))));
+    }
+    for (let k = i; k < i + 3; k++) {
+      c.toArray(colors, k * 3);
+      look[k * 3] = finish.gloss;
+      look[k * 3 + 1] = finish.glow;
+    }
+  }
   if (place) g.applyMatrix4(place);
-  const c = new THREE.Color(color);
-  const colors = new Float32Array(g.getAttribute('position').count * 3);
-  for (let i = 0; i < colors.length; i += 3) c.toArray(colors, i);
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.setAttribute('aLook', new THREE.BufferAttribute(look, 3));
   return g;
 }
 
@@ -21,6 +39,14 @@ export function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
+/** Covers the lowest part of a finished model in dust, fading out between two heights. */
+export function dusty(model: THREE.BufferGeometry, from: number, to: number, amount = 0.5): THREE.BufferGeometry {
+  const p = model.getAttribute('position');
+  const look = model.getAttribute('aLook');
+  for (let i = 0; i < p.count; i++) look.setZ(i, Math.max(0, (1 - (p.getY(i) - from) / (to - from)) * amount));
+  return model;
+}
+
 export function at(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): THREE.Matrix4 {
   return new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
@@ -28,9 +54,6 @@ export function at(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx =
     new THREE.Vector3(sx, sy, sz),
   );
 }
-
-export const toonMaterial = (): THREE.MeshLambertMaterial =>
-  new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
 export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geometry, material, count);

@@ -6,7 +6,8 @@ import { isReachable } from '../entities/liftable';
 import type { GameSim } from '../core/sim';
 import type { Terrain } from '../world/terrain';
 import { createDrape } from './drape';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { at, instanced, merged, painted } from './geometry';
+import { modelMaterial, PAINT } from './modelMaterial';
 
 const GREEN = 0x7dff9a;
 const RIM_LIGHTS = 10;
@@ -25,15 +26,15 @@ const glowMaterial = (color: number, opacity: number): THREE.MeshBasicMaterial =
 /** The saucer, its beam, the aiming circle on the ground and the stability ring. */
 export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
   const ship = new THREE.Group();
-  const hullMaterial = toonMaterial();
+  const hullMaterial = modelMaterial();
   const hull = new THREE.Mesh(
     merged([
-      painted(new THREE.SphereGeometry(2.7, 18, 8), 0xb9c4dc, at(0, 0, 0, 0, 0, 0, 1, 0.26, 1)),
-      painted(new THREE.CylinderGeometry(2.78, 2.78, 0.2, 18), 0x6c5fc7, at(0, 0, 0)),
-      painted(new THREE.CylinderGeometry(1.2, 0.8, 0.4, 12), 0x4b4370, at(0, -0.75, 0)),
-      painted(new THREE.CylinderGeometry(1.35, 1.5, 0.25, 14), 0x6c5fc7, at(0, 0.62, 0)),
+      painted(new THREE.SphereGeometry(2.7, 48, 16), 0xb9c4dc, at(0, 0, 0, 0, 0, 0, 1, 0.26, 1), PAINT),
+      painted(new THREE.CylinderGeometry(2.78, 2.78, 0.2, 48), 0x6c5fc7, at(0, 0, 0)),
+      painted(new THREE.CylinderGeometry(1.2, 0.8, 0.4, 28), 0x4b4370, at(0, -0.75, 0)),
+      painted(new THREE.CylinderGeometry(1.35, 1.5, 0.25, 32), 0x6c5fc7, at(0, 0.62, 0)),
       // The pilot
-      painted(new THREE.SphereGeometry(0.5, 10, 8), 0x86e06c, at(0, 1.25, 0, 0, 0, 0, 1, 1.05, 0.9)),
+      painted(new THREE.SphereGeometry(0.5, 20, 14), 0x86e06c, at(0, 1.25, 0, 0, 0, 0, 1, 1.05, 0.9)),
       painted(new THREE.SphereGeometry(0.17, 8, 6), 0x1a1530, at(0.06, 1.32, 0.42, 0, 0, 0.4, 1, 1.4, 0.6)),
       painted(new THREE.SphereGeometry(0.17, 8, 6), 0x1a1530, at(0.42, 1.32, 0.06, 0, 0, -0.4, 0.6, 1.4, 1)),
     ]),
@@ -41,7 +42,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
   );
   hull.castShadow = true;
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(1.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.SphereGeometry(1.3, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshLambertMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.35, depthWrite: false }),
   );
   dome.position.y = 0.7;
@@ -79,7 +80,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
 
   const SMOKE = 10;
   const smoke = instanced(
-    new THREE.IcosahedronGeometry(0.6, 0),
+    new THREE.IcosahedronGeometry(0.6, 2),
     new THREE.MeshLambertMaterial({ color: 0x4a4458, transparent: true, opacity: 0.55, depthWrite: false }),
     SMOKE,
   );

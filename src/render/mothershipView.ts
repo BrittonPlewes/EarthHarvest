@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { LevelConfig } from '../config/level';
 import { VIEW } from '../config/view';
 import type { GameSim } from '../core/sim';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { at, instanced, merged, painted } from './geometry';
+import { modelMaterial, PAINT } from './modelMaterial';
 
 const CYAN = 0x6be3ff;
 const LIGHTS = 18;
@@ -13,12 +14,12 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
   const hull = new THREE.Group();
   const body = new THREE.Mesh(
     merged([
-      painted(new THREE.SphereGeometry(13, 28, 8), 0x8d95b8, at(0, 0, 0, 0, 0, 0, 1, 0.2, 1)),
-      painted(new THREE.CylinderGeometry(13.2, 13.2, 0.7, 28), 0x4b4370, at(0, 0, 0)),
-      painted(new THREE.SphereGeometry(6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c5fc7, at(0, 1.8, 0, 0, 0, 0, 1, 0.6, 1)),
-      painted(new THREE.CylinderGeometry(5, 3.5, 1.4, 18), 0x4b4370, at(0, -2.8, 0)),
+      painted(new THREE.SphereGeometry(13, 72, 16), 0x8d95b8, at(0, 0, 0, 0, 0, 0, 1, 0.2, 1), PAINT),
+      painted(new THREE.CylinderGeometry(13.2, 13.2, 0.7, 72), 0x4b4370, at(0, 0, 0)),
+      painted(new THREE.SphereGeometry(6, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c5fc7, at(0, 1.8, 0, 0, 0, 0, 1, 0.6, 1)),
+      painted(new THREE.CylinderGeometry(5, 3.5, 1.4, 40), 0x4b4370, at(0, -2.8, 0)),
     ]),
-    toonMaterial(),
+    modelMaterial(),
   );
   body.castShadow = true;
   const lights = instanced(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), LIGHTS);

@@ -64,9 +64,9 @@ export class GameRenderer {
     this.snap = false;
     this.lighting.update(sim.progress, this.shipPos);
     if (this.level) {
-      this.level.scenery.update(this.time);
+      this.level.scenery.update(this.time, this.shipPos);
       this.level.mesas.update(this.shipPos, dt);
-      this.level.people.update(sim.items, alpha, this.time);
+      this.level.people.update(sim.items, alpha, this.time, this.shipPos);
       this.level.props.update(sim.items, alpha);
       this.level.markers.update(sim, alpha, this.time);
       this.level.ship.update(sim, this.shipPos, this.time, dt);

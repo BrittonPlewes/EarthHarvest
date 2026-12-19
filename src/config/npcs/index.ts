@@ -2,7 +2,14 @@ import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
-export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'longHair';
+export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat';
+export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
+/** Worn on the body, or held in the right hand. */
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle';
+
+/** Colors that people are born with. Each person gets one of each. */
+export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
+export const HAIR_COLORS = [0x3a2620, 0x5a3825, 0x8a5a30, 0xc99548, 0x1f1a20, 0x9a4a28] as const;
 
 /**
  * A kind of person, described entirely as data.
@@ -25,7 +32,17 @@ export interface NpcArchetype {
   shelterRange: number;
   /** What they do at each awareness level. The first behavior that applies wins. */
   behaviors: Record<AwarenessLevel, readonly BehaviorId[]>;
-  look: { shirts: readonly number[]; scale: number; headwear?: Headwear };
+  look: {
+    shirts: readonly number[];
+    pants: readonly number[];
+    scale: number;
+    /** How wide they are. 1 = average. */
+    build: number;
+    /** Each person has one of these. A style can combine several parts. */
+    hair: readonly (readonly HairStyle[])[];
+    headwear?: Headwear;
+    gear?: readonly Gear[];
+  };
 }
 
 /** Ordinary people: look, worry, back off, then run for cover. */
@@ -67,7 +84,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 8,
     pauseSec: [1, 4],
     behaviors: CIVILIAN,
-    look: { shirts: [0xff7a59, 0x4ecdc4, 0xffd166, 0xc792ea], scale: 1 },
+    look: { shirts: [0xff7a59, 0x4ecdc4, 0xffd166, 0xc792ea], pants: [0x3d5a94, 0x6a7a4a, 0x8a6a4a], scale: 1, build: 1, hair: [['short'], ['ponytail'], ['long']] },
   },
   hiker: {
     name: 'Hiker',
@@ -80,7 +97,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 22,
     pauseSec: [0.2, 1.5],
     behaviors: CIVILIAN,
-    look: { shirts: [0x8bd450, 0xff5d8f], scale: 1.12 },
+    look: { shirts: [0x8bd450, 0xff5d8f], pants: [0xa08a5a, 0x5f6a4a], scale: 1.12, build: 0.95, hair: [['short'], ['ponytail']], headwear: 'sunHat', gear: ['backpack'] },
   },
   hippie: {
     name: 'Hippie',
@@ -93,7 +110,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 7,
     pauseSec: [4, 10],
     behaviors: MELLOW,
-    look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], scale: 1.02, headwear: 'longHair' },
+    look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], pants: [0x4a6fb0, 0xc77f4a, 0x7a5aa0], scale: 1.02, build: 0.9, hair: [['long'], ['long', 'beard']], headwear: 'headband' },
   },
   trucker: {
     name: 'Trucker',
@@ -107,7 +124,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 7,
     pauseSec: [2, 5],
     behaviors: CIVILIAN,
-    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], scale: 1.15, headwear: 'truckerCap' },
+    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], pants: [0x33466e, 0x4a4a55], scale: 1.15, build: 1.28, hair: [['short', 'beard'], ['short']], headwear: 'truckerCap' },
   },
   // Truckers who picked up their guns. Same build, so one can turn into the other.
   militia: {
@@ -121,7 +138,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 0,
     pauseSec: [0, 0],
     behaviors: ON_DUTY,
-    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], scale: 1.15, headwear: 'huntingCap' },
+    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], pants: [0x33466e, 0x4a4a55], scale: 1.15, build: 1.28, hair: [['short', 'beard'], ['short']], headwear: 'huntingCap', gear: ['vest', 'rifle'] },
   },
   officer: {
     name: 'Police officer',
@@ -134,7 +151,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 0,
     pauseSec: [0, 0],
     behaviors: ON_DUTY,
-    look: { shirts: [0x2f55c8], scale: 1.08, headwear: 'policeCap' },
+    look: { shirts: [0x3f66c8], pants: [0x1c2748], scale: 1.08, build: 1.05, hair: [['short'], ['ponytail']], headwear: 'policeCap', gear: ['dutyBelt', 'pistol'] },
   },
 };
 

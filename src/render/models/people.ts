@@ -1,0 +1,167 @@
+import * as THREE from 'three';
+import type { Gear, HairStyle, Headwear } from '../../config/npcs';
+import { at, merged, painted } from '../geometry';
+import { CHROME, SATIN } from '../modelMaterial';
+import { ball, bar, hose, loft, roundBox } from './shapes';
+
+type Geo = THREE.BufferGeometry;
+
+const WHITE = 0xffffff; // tinted per person
+const INK = 0x1d1620;
+const SHOE = 0x4a3c40;
+
+/** Where the limbs are attached. The origin is the middle of the body, with the feet 0.9 below it. */
+export const JOINTS = { shoulder: { x: 0.27, y: 0.25 }, elbow: -0.24, hip: { x: 0.115, y: -0.32 }, knee: -0.27, neck: 0.36 } as const;
+
+const dome = (r: number, reach = 0.5): Geo => new THREE.SphereGeometry(r, 14, 7, 0, Math.PI * 2, 0, Math.PI * reach);
+
+/** Everything on the head hangs from the neck, so that it turns along. */
+const onHead = (parts: Geo[]): Geo => merged(parts).translate(0, -JOINTS.neck, 0);
+
+/** Body parts, each drawn once for everybody. The skin, shirt, pants and hair get their color per person. */
+export const BODY = {
+  head: () =>
+    onHead([
+      painted(ball(0.32, 14), WHITE, at(0, 0.62, 0, 0, 0, 0, 0.95, 1.04, 0.97)),
+      painted(new THREE.CylinderGeometry(0.09, 0.11, 0.2, 8), WHITE, at(0, 0.32, 0)),
+      painted(ball(0.065, 6), WHITE, at(0.305, 0.6, 0)),
+      painted(ball(0.065, 6), WHITE, at(-0.305, 0.6, 0)),
+      painted(ball(0.06, 6), 0xffe0d4, at(0, 0.57, 0.32)),
+      painted(ball(0.055, 8), INK, at(0.12, 0.65, 0.275, 0, 0, 0, 0.85, 1.35, 0.6), CHROME),
+      painted(ball(0.055, 8), INK, at(-0.12, 0.65, 0.275, 0, 0, 0, 0.85, 1.35, 0.6), CHROME),
+      hose([[-0.1, 0.49, 0.27], [0, 0.45, 0.285], [0.1, 0.49, 0.27]], 0.016, 0x7a3030, undefined, 4),
+    ]),
+  torso: () =>
+    painted(
+      loft([
+        { at: -0.36, w: 0.2, d: 0.15 },
+        { at: -0.2, w: 0.23, d: 0.175 },
+        { at: 0, w: 0.225, d: 0.17 },
+        { at: 0.18, w: 0.26, d: 0.165 },
+        { at: 0.29, w: 0.22, d: 0.14 },
+        { at: 0.36, w: 0.1, d: 0.09 },
+      ], { sides: 12, square: 2.5, smooth: 1, crease: 1.2 }),
+      WHITE,
+    ),
+  pelvis: () =>
+    painted(loft([{ at: -0.47, w: 0.15, d: 0.11 }, { at: -0.38, w: 0.225, d: 0.165 }, { at: -0.25, w: 0.225, d: 0.17 }], { sides: 12, square: 2.5 }), WHITE),
+  upperArm: () =>
+    painted(loft([{ at: -0.27, w: 0.085, d: 0.085 }, { at: -0.06, w: 0.09, d: 0.095 }, { at: 0.06, w: 0.055, d: 0.065 }], { sides: 8, smooth: 1, crease: 1.2 }), WHITE),
+  forearm: () =>
+    merged([
+      painted(loft([{ at: -0.24, w: 0.045, d: 0.045 }, { at: -0.05, w: 0.065, d: 0.065 }, { at: 0.04, w: 0.05, d: 0.05 }], { sides: 8, crease: 1.2 }), WHITE),
+      painted(ball(0.08, 8), WHITE, at(0, -0.27, 0, 0, 0, 0, 0.8, 1.1, 1)),
+    ]),
+  thigh: () =>
+    painted(loft([{ at: -0.3, w: 0.09, d: 0.095 }, { at: -0.05, w: 0.115, d: 0.125 }, { at: 0.07, w: 0.08, d: 0.09 }], { sides: 8, smooth: 1, crease: 1.2 }), WHITE),
+  shin: () =>
+    merged([
+      painted(loft([{ at: -0.25, w: 0.085, d: 0.09 }, { at: 0.03, w: 0.09, d: 0.095 }], { sides: 8, crease: 1.2 }), WHITE),
+      painted(
+        loft([{ at: -0.11, w: 0.07, d: 0.055 }, { at: -0.06, w: 0.085, d: 0.075 }, { at: 0.08, w: 0.095, d: 0.065 }, { at: 0.2, w: 0.07, d: 0.045 }], { sides: 8, along: 'z', smooth: 1, crease: 1.2 }),
+        SHOE,
+        at(0, -0.245, 0),
+      ),
+    ]),
+} as const;
+
+export const HAIR: Record<HairStyle, () => Geo> = {
+  short: () => onHead([painted(dome(0.345, 0.52), WHITE, at(0, 0.655, -0.035, -0.38, 0, 0, 1, 1.02, 1))]),
+  ponytail: () =>
+    onHead([
+      painted(dome(0.345, 0.52), WHITE, at(0, 0.655, -0.035, -0.38)),
+      painted(ball(0.1, 8), WHITE, at(0, 0.74, -0.36)),
+      painted(loft([{ at: -0.36, w: 0.02, d: 0.02, o: -0.06 }, { at: -0.18, w: 0.1, d: 0.08, o: -0.04 }, { at: 0, w: 0.06, d: 0.06 }], { sides: 8, smooth: 1, crease: 1.2 }), WHITE, at(0, 0.74, -0.4)),
+    ]),
+  long: () =>
+    onHead([
+      painted(dome(0.35, 0.52), WHITE, at(0, 0.65, -0.03, -0.32)),
+      painted(
+        loft([{ at: 0.08, w: 0.22, d: 0.07 }, { at: 0.25, w: 0.33, d: 0.13 }, { at: 0.55, w: 0.345, d: 0.2, o: 0.04 }, { at: 0.75, w: 0.28, d: 0.15, o: 0.04 }], { sides: 12, smooth: 1, crease: 1.2 }),
+        WHITE,
+        at(0, 0, -0.2),
+      ),
+    ]),
+  beard: () =>
+    onHead([
+      painted(ball(0.24, 10), WHITE, at(0, 0.45, 0.13, 0, 0, 0, 1.08, 0.75, 0.85)),
+      painted(ball(0.07, 8), WHITE, at(0, 0.52, 0.31, 0, 0, 0, 2, 0.55, 0.7)),
+    ]),
+};
+
+const cap = (crown: number, front: number): Geo[] => [
+  painted(dome(0.375), (_x, _y, z) => (z > 0.1 ? front : crown), at(0, 0.715, -0.02, -0.08, 0, 0, 1, 0.95, 1)),
+  painted(ball(0.2, 10), front, at(0, 0.75, 0.4, 0.12, 0, 0, 1.35, 0.13, 1.1)),
+  painted(ball(0.035, 6), front, at(0, 1.07, -0.02)),
+];
+
+export const HEADWEAR: Record<Headwear, () => Geo> = {
+  policeCap: () =>
+    onHead([
+      painted(loft([{ at: 0, w: 0.355, d: 0.36 }, { at: 0.09, w: 0.36, d: 0.365 }, { at: 0.12, w: 0.36, d: 0.365 }, { at: 0.22, w: 0.46, d: 0.47 }, { at: 0.28, w: 0.4, d: 0.42 }, { at: 0.3, w: 0.2, d: 0.2 }], { sides: 16 }),
+        (_x, y) => (y < 0.1 ? 0x10162f : 0x24367c), at(0, 0.8, -0.01, 0.05)),
+      painted(ball(0.2, 10), 0x10162f, at(0, 0.8, 0.36, 0.3, 0, 0, 1.4, 0.13, 1), CHROME),
+      painted(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 8), 0xffd75e, at(0, 0.99, 0.42, 1.25), CHROME),
+    ]),
+  truckerCap: () => onHead(cap(0xf6ead2, 0x2f9e6e)),
+  huntingCap: () =>
+    onHead([
+      ...cap(0xff7a1f, 0xff7a1f),
+      ...[-1, 1].map((s) => painted(ball(0.16, 8), 0x8a4a30, at(s * 0.33, 0.6, -0.03, 0, 0, 0, 0.4, 1.35, 1))),
+    ]),
+  headband: () => onHead([painted(new THREE.TorusGeometry(0.335, 0.03, 6, 20), 0xffe14d, at(0, 0.78, -0.01, Math.PI / 2 - 0.1, 0, 0, 1, 1, 1.6)), ...[0.3, -0.3].map((a) => bar([0, 0.78, -0.34], [a * 0.4, 0.55, -0.42], 0.025, 0xffe14d))]),
+  sunHat: () =>
+    onHead([
+      painted(
+        loft([{ at: 0, w: 0.56, d: 0.58 }, { at: 0.03, w: 0.55, d: 0.57 }, { at: 0.06, w: 0.36, d: 0.37 }, { at: 0.14, w: 0.345, d: 0.355 }, { at: 0.28, w: 0.28, d: 0.29 }, { at: 0.33, w: 0.12, d: 0.13 }], { sides: 18 }),
+        (_x, y) => (y > 0.05 && y < 0.15 ? 0x7a4a30 : 0xdcc08a),
+        at(0, 0.76, -0.01, -0.06),
+      ),
+    ]),
+};
+
+/** Belongs on the body, except for what's held, which hangs from the right hand. */
+export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
+  backpack: {
+    held: false,
+    make: () =>
+      merged([
+        painted(roundBox(0.4, 0.5, 0.22, 0.09, 2), 0x3f7a6a, at(0, 0.05, -0.28)),
+        painted(roundBox(0.3, 0.2, 0.1, 0.05), 0x2f5c50, at(0, -0.05, -0.41)),
+        painted(new THREE.CylinderGeometry(0.09, 0.09, 0.46, 10), 0xe0a040, at(0, 0.38, -0.27, 0, 0, Math.PI / 2)),
+        ...[-1, 1].map((s) => hose([[s * 0.14, 0.28, -0.18], [s * 0.15, 0.35, 0], [s * 0.15, 0.2, 0.185], [s * 0.17, -0.05, 0.18], [s * 0.2, -0.12, -0.15]], 0.026, 0x2f5c50, undefined, 8)),
+      ]),
+  },
+  dutyBelt: {
+    held: false,
+    make: () =>
+      merged([
+        painted(loft([{ at: -0.31, w: 0.245, d: 0.19 }, { at: -0.23, w: 0.245, d: 0.19 }], { sides: 12, square: 2.5 }), 0x15131c, undefined, SATIN),
+        painted(roundBox(0.09, 0.08, 0.03, 0.01), 0xffd75e, at(0, -0.27, 0.195), CHROME),
+        painted(roundBox(0.08, 0.18, 0.12, 0.03), 0x15131c, at(0.26, -0.34, 0)),
+        painted(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 8), 0xffd75e, at(0.12, 0.14, 0.175, 1.45), CHROME),
+        painted(loft([{ at: 0, w: 0.035, d: 0.02 }, { at: 0.18, w: 0.025, d: 0.02 }]), 0x10162f, at(0, 0.1, 0.17, -0.05)),
+      ]),
+  },
+  vest: {
+    held: false,
+    make: () =>
+      painted(
+        loft([{ at: -0.3, w: 0.245, d: 0.19 }, { at: 0, w: 0.25, d: 0.19 }, { at: 0.18, w: 0.275, d: 0.185 }, { at: 0.31, w: 0.2, d: 0.14 }], { sides: 12, square: 2.5 }),
+        (_x, y, z) => (y > -0.12 && y < -0.02 && z < 0.1 ? 0xffe9a0 : 0xff7a1f),
+      ),
+  },
+  pistol: {
+    held: true,
+    make: () => merged([painted(roundBox(0.05, 0.2, 0.06, 0.02), 0x20202c, at(0, -0.36, 0.07), SATIN), painted(roundBox(0.045, 0.07, 0.12, 0.02), 0x20202c, at(0, -0.28, 0.06), SATIN)]),
+  },
+  rifle: {
+    held: true,
+    make: () =>
+      merged([
+        bar([0, -0.3, 0.06], [0, -0.95, 0.08], 0.022, 0x2a2a36, CHROME),
+        painted(roundBox(0.06, 0.4, 0.07, 0.02), 0x8a5530, at(0, -0.42, 0.05), SATIN),
+        painted(roundBox(0.06, 0.3, 0.12, 0.03), 0x8a5530, at(0, -0.08, 0.02, 0.15), SATIN),
+      ]),
+  },
+};

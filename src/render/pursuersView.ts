@@ -4,8 +4,11 @@ import { getPursuer } from '../config/pursuers';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import { isActive } from '../systems/vehicles';
-import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { at, instanced } from './geometry';
 import { interpolate } from './interpolate';
+import { modelMaterial } from './modelMaterial';
+import { roundBox } from './models/shapes';
+import { patrolCar, pickup } from './models/vehicles';
 
 const MAX_CARS = 16;
 const PUFFS = 4;
@@ -14,49 +17,6 @@ const SMOKE_HEALTH = 70;
 const MAX_BULLETS = 40;
 const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
-
-function patrolCarGeometry(): THREE.BufferGeometry {
-  const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
-  const wheels = [-1.4, 1.4].flatMap((z) =>
-    [-0.95, 0.95].map((x) =>
-      painted(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10), 0x1d1826, at(x, -0.38, z, 0, 0, Math.PI / 2)),
-    ),
-  );
-  return merged([
-    painted(box(2.05, 0.6, 4.4), 0x23263d, at(0, -0.05, 0)),
-    painted(box(2.1, 0.5, 1.6), 0xf4f4fa, at(0, -0.03, -0.1)), // white doors
-    painted(box(1.75, 0.6, 2.1), 0xf4f4fa, at(0, 0.5, -0.25)),
-    painted(box(1.79, 0.36, 1.6), 0x2a3554, at(0, 0.5, -0.25)), // side windows
-    painted(box(1.5, 0.38, 2.14), 0x2a3554, at(0, 0.5, -0.25)), // front and rear glass
-    painted(box(0.4, 0.16, 0.06), 0xfff3b8, at(0.65, 0, 2.21)),
-    painted(box(0.4, 0.16, 0.06), 0xfff3b8, at(-0.65, 0, 2.21)),
-    ...wheels,
-  ]);
-}
-
-function pickupGeometry(): THREE.BufferGeometry {
-  const box = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
-  const body = 0x6fc2b4;
-  const wheels = [-1.65, 1.65].flatMap((z) =>
-    [-0.95, 0.95].map((x) =>
-      painted(new THREE.CylinderGeometry(0.48, 0.48, 0.34, 10), 0x1d1826, at(x, -0.34, z, 0, 0, Math.PI / 2)),
-    ),
-  );
-  return merged([
-    painted(box(2.05, 0.3, 5.2), body, at(0, -0.15, 0)),
-    painted(box(1.95, 0.5, 1.5), body, at(0, 0.2, 1.8)), // hood
-    painted(box(1.9, 1.1, 1.4), body, at(0, 0.5, 0.4)), // cab
-    painted(box(1.94, 0.42, 1.1), 0x2a3554, at(0, 0.72, 0.4)),
-    painted(box(1.6, 0.44, 1.44), 0x2a3554, at(0, 0.72, 0.4)),
-    ...[-0.97, 0.97].map((x) => painted(box(0.12, 0.45, 2.3), body, at(x, 0.2, -1.45))), // sides of the bed
-    painted(box(2.05, 0.45, 0.12), 0xe8dcc0, at(0, 0.2, -2.55)), // tailgate
-    painted(box(1.8, 0.06, 2.2), 0x3a2f35, at(0, 0.03, -1.45)),
-    painted(box(1.5, 0.14, 0.2), 0xffe9a8, at(0, 1.14, 0.75)), // roof lights
-    painted(box(0.36, 0.2, 0.06), 0xfff3b8, at(0.7, 0.2, 2.56)),
-    painted(box(0.36, 0.2, 0.06), 0xfff3b8, at(-0.7, 0.2, 2.56)),
-    ...wheels,
-  ]);
-}
 
 const glow = (opacity: number, color = 0xffffff): THREE.MeshBasicMaterial =>
   new THREE.MeshBasicMaterial({
@@ -70,12 +30,12 @@ const glow = (opacity: number, color = 0xffffff): THREE.MeshBasicMaterial =>
 
 /** Pickups, and police cars with flashing lights and searchlights, plus the bullets they fire. */
 export function createPursuersView(scene: THREE.Object3D) {
-  const paint = toonMaterial();
+  const paint = modelMaterial();
   const bodies = {
-    police: instanced(patrolCarGeometry(), paint, MAX_CARS),
-    militia: instanced(pickupGeometry(), paint, MAX_CARS),
+    police: instanced(patrolCar(), paint, MAX_CARS),
+    militia: instanced(pickup(), paint, MAX_CARS),
   };
-  const beacons = instanced(new THREE.BoxGeometry(0.62, 0.24, 0.36), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
+  const beacons = instanced(roundBox(0.6, 0.2, 0.3, 0.07), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
   const pools = instanced(new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), glow(0.16), MAX_CARS);
   // A cone one unit long with its tip at the origin, opening toward +Z.
   const searchlights = instanced(
@@ -91,7 +51,7 @@ export function createPursuersView(scene: THREE.Object3D) {
   const flat = [beacons, pools, searchlights, bullets];
   for (const m of flat) m.castShadow = m.receiveShadow = false;
   const smoke = instanced(
-    new THREE.IcosahedronGeometry(0.6, 0),
+    new THREE.IcosahedronGeometry(0.6, 2),
     new THREE.MeshLambertMaterial({ color: 0x3a3544, transparent: true, opacity: 0.55, depthWrite: false }),
     MAX_CARS * PUFFS,
   );
