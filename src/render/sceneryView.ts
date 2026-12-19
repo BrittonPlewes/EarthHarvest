@@ -47,6 +47,34 @@ function wreckPose(kind: SceneryKind): THREE.Matrix4 {
 
 const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = { diner: dinerRemains, fuelPump: fuelPumpRemains };
 
+const FIRELIGHT_RADIUS = 8;
+
+/** A soft pool of light on the ground, far cheaper than a real light. */
+const firelight = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(0xff8a2e) } },
+    vertexShader: /* glsl */ `
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      varying vec2 vAt;
+      void main() {
+        float fade = max(1.0 - dot(vAt, vAt), 0.0);
+        // Fades out gently at the rim, and gets brighter close to the fire.
+        gl_FragColor = vec4(color, 0.2 * fade * fade + 0.4 * pow(fade, 8.0));
+        #include <colorspace_fragment>
+        // A little noise keeps the slow fade free of bands.
+        gl_FragColor.a += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0 * fade;
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
 /** Everything that never moves, unless it gets wrecked. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[]) {
   scene.add(createGround(terrain, layout, seed));
@@ -117,18 +145,8 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
     fires.length,
   );
   flames.castShadow = false;
-  const glow = instanced(
-    new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      color: 0xff7a1f,
-      transparent: true,
-      opacity: 0.09,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-    fires.length * 3,
-  );
-  glow.castShadow = false;
+  const glow = instanced(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), firelight(), fires.length);
+  glow.castShadow = glow.receiveShadow = false;
   scene.add(flames, glow);
 
   return {
@@ -145,10 +163,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
       fires.forEach((f, i) => {
         const flicker = 1 + Math.sin(time * 11 + i * 2) * 0.12 + Math.sin(time * 17 + i) * 0.08;
         flames.setMatrixAt(i, at(f.x, f.y, f.z, 0, time * 2, 0, 1, flicker, 1));
-        // Three stacked discs fake a soft pool of light, far cheaper than real lights.
-        [2.2, 3.8, 5.6].forEach((r, ring) =>
-          glow.setMatrixAt(i * 3 + ring, at(f.x, f.y + 0.05 + ring * 0.03, f.z, 0, 0, 0, r * (0.94 + flicker * 0.06))),
-        );
+        glow.setMatrixAt(i, at(f.x, f.y + 0.12, f.z, 0, 0, 0, FIRELIGHT_RADIUS * (0.9 + flicker * 0.1)));
       });
       flames.instanceMatrix.needsUpdate = true;
       glow.instanceMatrix.needsUpdate = true;
