@@ -28,13 +28,17 @@ export function createLighting(scene: THREE.Scene) {
   const offset = new THREE.Vector3();
   /** Middle of the shadow area. */
   const anchor = new THREE.Vector3();
+  const middle = new THREE.Vector3();
+  const { yaw } = VIEW.camera;
+  const ahead = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(VIEW.shadowAhead);
   const a = new THREE.Color();
   const b = new THREE.Color();
   const blend = (out: THREE.Color, from: number, to: number, f: number): THREE.Color =>
     out.copy(a.set(from)).lerp(b.set(to), f);
 
   return {
-    update(progress: number, focus: THREE.Vector3): void {
+    update(progress: number, ship: THREE.Vector3): void {
+      const focus = middle.copy(ship).add(ahead);
       let i = 0;
       while (i < SKY_KEYS.length - 2 && progress > SKY_KEYS[i + 1]!.t) i++;
       const from = SKY_KEYS[i]!;

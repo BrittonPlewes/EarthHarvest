@@ -2,7 +2,8 @@
 export const VIEW = {
   camera: {
     yaw: Math.PI / 4,
-    pitch: 0.9,
+    /** Radians below the horizon. Lower shows more of the distance, so check `drawDistance` and the shadow area too. */
+    pitch: 0.725,
     distance: 50,
     portraitDistance: 66,
     fov: 38,
@@ -17,9 +18,11 @@ export const VIEW = {
   maxPixelRatio: 2,
   /** Phones get the smaller shadow map. */
   shadowMapSize: { desktop: 2048, touch: 1024 },
-  shadowExtent: 55,
+  shadowExtent: 68,
+  /** The shadow area lies this far ahead of the ship, because the camera sees more of what's beyond it. */
+  shadowAhead: 20,
   /** People and things further from the ship than this are out of view, so they aren't drawn. */
-  drawDistance: 78,
+  drawDistance: 100,
 } as const;
 
 /** Lighting through the night. `t` is level progress: 0 = sunset, 1 = dawn. */
