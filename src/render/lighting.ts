@@ -1,32 +1,33 @@
 import * as THREE from 'three';
-import { SKY_KEYS, VIEW } from '../config/view';
+import { SKY_BODIES, SKY_KEYS, VIEW } from '../config/view';
 import { clamp01, lerp } from '../core/math';
 import { createHaze } from './haze';
+import { directionAt, shineAt } from './skyPath';
 
 /** Sun, moon, sky and fog, all driven by how far the night has progressed. */
 export function createLighting(scene: THREE.Scene) {
-  const sun = new THREE.DirectionalLight();
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(
+  // The sun and moon share one light, because they are never up together and shadows are costly.
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true;
+  light.shadow.mapSize.setScalar(
     window.matchMedia('(pointer: coarse)').matches ? VIEW.shadowMapSize.touch : VIEW.shadowMapSize.desktop,
   );
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.05;
-  const cam = sun.shadow.camera;
+  light.shadow.bias = -0.0004;
+  light.shadow.normalBias = 0.05;
+  const cam = light.shadow.camera;
   cam.left = cam.bottom = -VIEW.shadowExtent;
   cam.right = cam.top = VIEW.shadowExtent;
-  cam.near = 10;
-  cam.far = 220;
+  cam.near = 1;
+  cam.far = VIEW.shadowReach + 110;
   const ambient = new THREE.HemisphereLight();
   const sky = new THREE.Color();
-  const glow = new THREE.Color();
-  scene.background = sky;
   const fog = new THREE.Fog(0, 55, 190);
+  const haze = createHaze(SKY_BODIES.length);
+  scene.background = sky;
   scene.fog = fog;
-  const haze = createHaze();
-  scene.add(sun, sun.target, ambient, haze.mesh);
+  scene.add(light, light.target, ambient, haze.mesh);
 
-  const toSun = new THREE.Vector3();
+  const toLight = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
   const offset = new THREE.Vector3();
@@ -35,6 +36,7 @@ export function createLighting(scene: THREE.Scene) {
   const middle = new THREE.Vector3();
   const { yaw } = VIEW.camera;
   const ahead = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(VIEW.shadowAhead);
+  const glow = new THREE.Color();
   const a = new THREE.Color();
   const b = new THREE.Color();
   const blend = (out: THREE.Color, from: number, to: number, f: number): THREE.Color =>
@@ -48,35 +50,36 @@ export function createLighting(scene: THREE.Scene) {
       const from = SKY_KEYS[i]!;
       const to = SKY_KEYS[i + 1]!;
       const f = clamp01((progress - from.t) / (to.t - from.t));
-
       blend(sky, from.sky, to.sky, f);
       fog.color.copy(sky);
       fog.far = lerp(from.hazeFar, to.hazeFar, f);
-      blend(sun.color, from.sun, to.sun, f);
-      sun.intensity = lerp(from.sunIntensity, to.sunIntensity, f);
       blend(ambient.color, from.ambient, to.ambient, f);
       ambient.groundColor.copy(ambient.color).multiplyScalar(0.55);
       ambient.intensity = lerp(from.ambientIntensity, to.ambientIntensity, f);
 
-      const elevation = lerp(from.elevation, to.elevation, f);
-      const azimuth = lerp(from.azimuth, to.azimuth, f);
-      toSun.set(
-        Math.sin(azimuth) * Math.cos(elevation),
-        Math.sin(elevation),
-        Math.cos(azimuth) * Math.cos(elevation),
-      );
-      haze.update(azimuth, blend(glow, from.glow, to.glow, f), lerp(from.glowStrength, to.glowStrength, f));
+      light.intensity = 0;
+      SKY_BODIES.forEach((body, n) => {
+        const toward = directionAt(body, progress);
+        const shine = shineAt(body, Math.asin(toward.y));
+        haze.set(n, toward, blend(glow, body.glow[0], body.glow[1], shine.high), shine.glow);
+        if (shine.light <= light.intensity) return;
+        light.intensity = shine.light;
+        blend(light.color, body.color[0], body.color[1], shine.high);
+        toLight.copy(toward);
+      });
+      if (light.intensity === 0) return; // twilight: nothing casts a shadow
+
       // Move the shadow area by whole shadow pixels, so shadow edges don't shimmer while flying.
-      right.crossVectors(THREE.Object3D.DEFAULT_UP, toSun).normalize();
-      up.crossVectors(toSun, right);
-      const pixel = (VIEW.shadowExtent * 2) / sun.shadow.mapSize.x;
+      right.crossVectors(THREE.Object3D.DEFAULT_UP, toLight).normalize();
+      up.crossVectors(toLight, right);
+      const pixel = (VIEW.shadowExtent * 2) / light.shadow.mapSize.x;
       for (const axis of [right, up]) {
         const gap = offset.subVectors(focus, anchor).dot(axis);
         anchor.addScaledVector(axis, Math.round(gap / pixel) * pixel);
       }
-      anchor.addScaledVector(toSun, offset.subVectors(focus, anchor).dot(toSun));
-      sun.target.position.copy(anchor);
-      sun.position.copy(anchor).addScaledVector(toSun, 100);
+      anchor.addScaledVector(toLight, offset.subVectors(focus, anchor).dot(toLight));
+      light.target.position.copy(anchor);
+      light.position.copy(anchor).addScaledVector(toLight, VIEW.shadowReach);
     },
   };
 }

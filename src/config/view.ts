@@ -21,43 +21,79 @@ export const VIEW = {
   shadowExtent: 68,
   /** The shadow area lies this far ahead of the ship, because the camera sees more of what's beyond it. */
   shadowAhead: 20,
+  /** How far toward the sun or moon things are included that may cast a shadow. Cliffs near sunset reach far. */
+  shadowReach: 170,
   /** People and things further from the ship than this are out of view, so they aren't drawn. */
   drawDistance: 100,
 } as const;
 
-/** Lighting through the night. `t` is level progress: 0 = sunset, 1 = dawn. */
+/** The sky's own color and light through the night. `t` is level progress: 0 = evening, 1 = morning. */
 export interface SkyKey {
   t: number;
   sky: number;
-  sun: number;
-  sunIntensity: number;
+  /** Light from the sky, without the sun or moon. */
   ambient: number;
   ambientIntensity: number;
-  /** Sun or moon height above the horizon, in radians. */
-  elevation: number;
-  /**
-   * Compass angle of the sun or moon. The camera looks toward -2.36 (the same as 3.93), so a low
-   * light stays near there: ahead on the left in the evening, ahead on the right toward dawn.
-   */
-  azimuth: number;
   /** Distance at which things vanish in the haze. Lower is thicker. */
   hazeFar: number;
-  /** Light caught in the haze on the side of the sun or moon. Strongest when that is low. */
-  glow: number;
-  glowStrength: number;
 }
 
 export const SKY_KEYS: readonly SkyKey[] = [
-  // The sun sets...
-  { t: 0, sky: 0xf2885b, sun: 0xffa560, sunIntensity: 2.6, ambient: 0xd9a0b0, ambientIntensity: 1.3, elevation: 0.42, azimuth: -1.6, hazeFar: 165, glow: 0xffa34d, glowStrength: 1 },
-  { t: 0.12, sky: 0x84507f, sun: 0xd88aa0, sunIntensity: 1.4, ambient: 0x9a80bc, ambientIntensity: 1.3, elevation: 0.42, azimuth: -1.55, hazeFar: 165, glow: 0xff6f5c, glowStrength: 0.85 },
-  // ...the moon rises...
-  { t: 0.24, sky: 0x343270, sun: 0x8f98e8, sunIntensity: 1.1, ambient: 0x6468d0, ambientIntensity: 1.6, elevation: 0.5, azimuth: -1.4, hazeFar: 170, glow: 0x8fa8ff, glowStrength: 0.75 },
-  { t: 0.38, sky: 0x141b40, sun: 0x7f9cff, sunIntensity: 1.1, ambient: 0x3d52e0, ambientIntensity: 1.9, elevation: 0.95, azimuth: -0.3, hazeFar: 190, glow: 0x7f9cff, glowStrength: 0.15 },
-  { t: 0.64, sky: 0x182250, sun: 0x7f9cff, sunIntensity: 1.1, ambient: 0x4459e0, ambientIntensity: 1.9, elevation: 0.95, azimuth: 1.85, hazeFar: 190, glow: 0x7f9cff, glowStrength: 0.15 },
-  // ...and sets...
-  { t: 0.77, sky: 0x3f4384, sun: 0xa3a4ec, sunIntensity: 1.1, ambient: 0x7478d4, ambientIntensity: 1.6, elevation: 0.5, azimuth: 2.95, hazeFar: 170, glow: 0x9db0ff, glowStrength: 0.75 },
-  // ...and the sun comes up.
-  { t: 0.89, sky: 0x8a6fa5, sun: 0xffb0a0, sunIntensity: 1.6, ambient: 0xa996cf, ambientIntensity: 1.4, elevation: 0.42, azimuth: 3.05, hazeFar: 160, glow: 0xff8f86, glowStrength: 0.85 },
-  { t: 1, sky: 0xffc98a, sun: 0xffdc9a, sunIntensity: 3, ambient: 0xf0d0c0, ambientIntensity: 1.7, elevation: 0.45, azimuth: 3.1, hazeFar: 155, glow: 0xffd07a, glowStrength: 0.95 },
+  { t: 0, sky: 0xf2885b, ambient: 0xd9a0b0, ambientIntensity: 1.3, hazeFar: 165 },
+  { t: 0.12, sky: 0xa85a72, ambient: 0xb888b8, ambientIntensity: 1.55, hazeFar: 160 },
+  { t: 0.2, sky: 0x4a3a78, ambient: 0x7c74d0, ambientIntensity: 1.65, hazeFar: 165 },
+  { t: 0.38, sky: 0x141b40, ambient: 0x3d52e0, ambientIntensity: 1.9, hazeFar: 190 },
+  { t: 0.62, sky: 0x182250, ambient: 0x4459e0, ambientIntensity: 1.9, hazeFar: 190 },
+  { t: 0.8, sky: 0x4d4488, ambient: 0x847cd4, ambientIntensity: 1.65, hazeFar: 165 },
+  { t: 0.88, sky: 0xb0748e, ambient: 0xc09cc4, ambientIntensity: 1.6, hazeFar: 155 },
+  { t: 1, sky: 0xffc98a, ambient: 0xf0d0c0, ambientIntensity: 1.7, hazeFar: 155 },
 ];
+
+const DEG = Math.PI / 180;
+
+/**
+ * The sun and moon turn around a tilted axis, as in the real sky. The camera faces north on a
+ * summer night far from the equator: they set ahead on the left, and rise ahead on the right.
+ */
+export const SKY_AXIS = { latitude: 50 * DEG, declination: 27 * DEG } as const;
+
+/** Something that crosses the sky and gives light. */
+export interface SkyBody {
+  /** Turn around the axis at moments of the night: 0 is its highest point, and about ±127 degrees is the horizon. */
+  path: readonly { t: number; turn: number }[];
+  /** At the horizon, and high up. */
+  color: readonly [number, number];
+  intensity: number;
+  /** The glow it makes in the haze, at the horizon and high up. */
+  glow: readonly [number, number];
+  glowStrength: readonly [number, number];
+}
+
+export const SKY_BODIES: readonly SkyBody[] = [
+  {
+    // The sun: sets early in the night, passes below the horizon, and comes up again at the end.
+    path: [{ t: 0, turn: 82 * DEG }, { t: 0.14, turn: 127 * DEG }, { t: 0.86, turn: 233 * DEG }, { t: 1, turn: 278 * DEG }],
+    color: [0xff6a3c, 0xffc684],
+    intensity: 3,
+    glow: [0xff7048, 0xffb860],
+    glowStrength: [0.9, 0.75],
+  },
+  {
+    // The moon: up in between.
+    path: [{ t: 0.18, turn: -127 * DEG }, { t: 0.82, turn: 127 * DEG }],
+    color: [0xa9a4f0, 0x7f9cff],
+    intensity: 1.6,
+    glow: [0x9aa8ff, 0x7f9cff],
+    glowStrength: [0.7, 0.1],
+  },
+];
+
+/** How things change with the height of the sun or moon, in radians above the horizon. */
+export const SKY_HEIGHTS = {
+  /** Direct light fades out between these, so that nothing jumps when it goes under. */
+  light: [0.01, 0.14],
+  /** From here on up it has its daytime or midnight color. */
+  high: 0.5,
+  /** The glow lingers until it is this far below. */
+  afterglow: -0.09,
+} as const;
