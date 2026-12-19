@@ -1,3 +1,4 @@
+import { STRUCTURES } from '../config/structures';
 import type { SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
@@ -24,10 +25,14 @@ function messageFor(e: SimEvent): string | null {
       return 'No room aboard. Unload at the mothership';
     case 'too-heavy':
       return `${e.name} is too heavy to keep. Let go to drop it`;
+    case 'structure-damaged':
     case 'vehicle-damaged':
       return `${e.name} damaged`;
     case 'vehicle-wrecked':
       return `${e.name} wrecked!`;
+    case 'structure-wrecked':
+      if (e.name === STRUCTURES.fuelPump?.name) return 'Boom!';
+      return e.people > 0 ? `${e.name} wrecked! Nowhere left to hide for ${e.people} inside` : `${e.name} wrecked!`;
     case 'vehicle-stranded':
       return `${e.name} stranded on a mesa!`;
     case 'hid':
@@ -52,6 +57,7 @@ function messageFor(e: SimEvent): string | null {
       return 'You lost them';
     case 'shot-down':
       return "You've been shot down!";
+    case 'crate-dropped':
     case 'shot-fired':
     case 'ship-hit':
     case 'lift-started':
@@ -67,6 +73,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="bar"><i data-id="quotaBar"></i></div>
       <div class="row"><span>Hold</span><b data-id="hold"></b></div>
       <div class="bar hold"><i data-id="holdBar"></i></div>
+      <div class="row" data-id="crates" hidden><span>Crates <kbd>X</kbd></span><b data-id="crateCount"></b></div>
       <div class="row"><span>Hull</span><b data-id="hull"></b></div>
       <div class="bar hull"><i data-id="hullBar"></i></div>
     </div>
@@ -92,6 +99,8 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     quotaBar: el('quotaBar'),
     hold: el('hold'),
     holdBar: el('holdBar'),
+    crates: el('crates'),
+    crateCount: el('crateCount'),
     hull: el('hull'),
     hullBar: el('hullBar'),
     dots: el('dots'),
@@ -157,6 +166,10 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
+      const crates = sim.cargo.filter((c) => c.prop).length;
+      ui.crates.hidden = crates === 0;
+      text(ui.crateCount, `${crates}`);
+      document.body.classList.toggle('has-crates', crates > 0);
       const hull = sim.ship.hull / sim.ship.stats.hull;
       text(ui.hull, `${Math.ceil(hull * 100)}%`);
       fill(ui.hullBar, hull);

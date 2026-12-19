@@ -4,6 +4,23 @@ import { limitLength, type Vec2 } from '../core/math';
 export interface InputState {
   move: Vec2;
   beam: boolean;
+  /** Drop a crate from the hold. Once per press. */
+  drop?: boolean;
+}
+
+/** Remembers a press until it has been read once, so a quick tap between two steps isn't missed. */
+export function createPress(): { down: () => void; up: () => void; read: () => boolean } {
+  let held = false;
+  let tapped = false;
+  return {
+    down: () => void (held = tapped = true),
+    up: () => void (held = false),
+    read: () => {
+      const on = held || tapped;
+      tapped = false;
+      return on;
+    },
+  };
 }
 
 export interface InputSource {
@@ -14,13 +31,15 @@ export interface InputSource {
 export function combineInputs(sources: readonly InputSource[]): InputState {
   const move = { x: 0, z: 0 };
   let beam = false;
+  let drop = false;
   for (const s of sources) {
     const i = s.read();
     move.x += i.move.x;
     move.z += i.move.z;
     beam ||= i.beam;
+    drop ||= i.drop ?? false;
   }
-  return { move: limitLength(move, 1), beam };
+  return { move: limitLength(move, 1), beam, drop };
 }
 
 /** Converts screen-relative movement into world directions for a camera turned by `yaw`. */

@@ -4,6 +4,8 @@ import { LOOP } from '../config/loop';
 import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
 import type { ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
+import { STRUCTURES } from '../config/structures';
+import { createTown, type Structure, type Town } from '../entities/structure';
 import { initialTransform, syncTransform, type Liftable, type PersonEntity } from '../entities/liftable';
 import { createPerson } from '../entities/person';
 import { avoidRock, createShip, followGround, stepShip, type Ship } from '../entities/ship';
@@ -17,8 +19,9 @@ import { createPursuit, createVehicle, reportCall, stepPursuit, syncPursuers, ty
 import { stepMilitia } from '../systems/militia';
 import { settleInside } from '../systems/npc/hiding';
 import { stepImpacts } from '../systems/impacts';
+import { stepWrecking } from '../systems/wrecking';
 import { loseOfficer } from '../systems/vehicles';
-import { cargoMass, fitsAboard, type CargoItem } from '../systems/payload';
+import { cargoMass, fitsAboard, nextCrate, type CargoItem } from '../systems/payload';
 import { generateLevel, type LevelLayout } from '../world/generateLevel';
 import { Terrain } from '../world/terrain';
 import type { SimEvent } from './events';
@@ -27,6 +30,8 @@ import { createRng, type Rng } from './rng';
 
 /** Height of the ship's middle when it lies on the ground. */
 const WRECK_HEIGHT = 0.8;
+/** Keeps dropped crates' ids apart from everything that was there from the start. */
+const DROPPED_ID_BASE = 100_000;
 
 export type SimStatus = 'playing' | 'won' | 'lost';
 
@@ -40,6 +45,7 @@ export class GameSim {
   readonly pursuit: PursuitState = createPursuit();
   readonly items: Liftable[] = [];
   readonly shelters: Shelter[] = [];
+  readonly town: Town = createTown();
   readonly cargo: CargoItem[] = [];
   readonly delivered: CargoItem[] = [];
   readonly level: LevelConfig;
@@ -51,6 +57,9 @@ export class GameSim {
   private events: SimEvent[] = [];
   private unloadTimer = 0;
   private crashTimer = 0;
+  /** The drop button works once per press. */
+  private dropHeld = false;
+  private nextId = 0;
 
   constructor(level: LevelConfig, seed: number, stats?: ShipStats) {
     this.level = level;
@@ -99,6 +108,9 @@ export class GameSim {
     avoidRock(this.ship, this.terrain);
     if (!this.shotDown) followGround(this.ship, this.terrain, dt);
 
+    if (input.drop && !this.dropHeld && !this.shotDown) this.dropCrate();
+    this.dropHeld = input.drop ?? false;
+
     const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg, this.ship.stats.capacityKg);
     const caught = stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt);
     if (caught) this.takeAboard(caught);
@@ -111,7 +123,9 @@ export class GameSim {
     this.world.step();
     for (const item of this.items) syncTransform(item);
     syncPursuers(this.pursuit);
-    stepImpacts(this.pursuit, pursuit);
+    const wrecking = { ...pursuit, town: this.town, pursuit: this.pursuit, shelters: this.shelters, held: this.beam.target };
+    stepImpacts(wrecking);
+    stepWrecking(wrecking);
 
     if (this.shotDown) {
       this.crash(dt);
@@ -149,6 +163,7 @@ export class GameSim {
       brightness: brightness(this.progress),
       people: this.items.filter((i): i is PersonEntity => i.kind === 'person'),
       shelters: this.shelters,
+      bursts: this.town.bursts,
       terrain: this.terrain,
       halfSize: this.level.halfSize,
       reportCall: (at) => reportCall(this.pursuit, at),
@@ -207,19 +222,26 @@ export class GameSim {
       this.items.push({ kind: 'prop', id: id++, prop: p.prop, name, massKg, value, body, ...initialTransform(body) });
     }
     for (const s of this.layout.scenery) {
-      addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
+      const collider = addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
+      const def = STRUCTURES[s.kind];
+      const structure: Structure | null = def
+        ? { kind: 'structure', item: s, def, pos: this.onGround(s), health: def.health, wrecked: false, fuseSec: null, collider, shelter: null }
+        : null;
+      if (structure) this.town.structures.push(structure);
       const shelter = SHELTERS[s.kind];
       if (!shelter) continue;
       const { name, capacity, enterRadius, door = 0 } = shelter;
       const at = this.onGround({ x: s.x + Math.sin(s.yaw) * door, z: s.z + Math.cos(s.yaw) * door });
-      this.shelters.push({ ...at, kind: s.kind, name, capacity, enterRadius, occupants: 0, entered: null, rallySec: null });
+      const place: Shelter = { ...at, kind: s.kind, name, capacity, enterRadius, occupants: 0, entered: null, rallySec: null };
+      this.shelters.push(place);
+      if (structure) structure.shelter = place;
       const inside = this.layout.indoors.filter((i) => i.scenery === s);
       inside.forEach(({ archetype }, i) => {
         // Where they will stand once they come out: side by side in front of the door.
         const aside = i - (inside.length - 1) / 2;
         const spot = { x: at.x + Math.sin(s.yaw) * 1.8 + Math.cos(s.yaw) * aside, z: at.z + Math.cos(s.yaw) * 1.8 - Math.sin(s.yaw) * aside };
         const person = createPerson(this.world, id++, archetype, this.onGround(spot), this.rng);
-        settleInside(person, this.shelters.at(-1)!);
+        settleInside(person, place);
         this.items.push(person);
       });
     }
@@ -228,12 +250,26 @@ export class GameSim {
     }
   }
 
+  /** Lets a crate fall out of the hold, straight down. */
+  private dropCrate(): void {
+    const i = nextCrate(this.cargo);
+    const crate = this.cargo[i];
+    if (!crate?.prop || this.docked || this.beam.phase !== 'idle') return;
+    this.cargo.splice(i, 1);
+    const { x, y, z } = this.ship.pos;
+    const { half, massKg, name, value } = PROPS[crate.prop];
+    const body = addBoxBody(this.world, { x, y: y - SHIP.hatchDrop - half * 2, z }, 0, half, massKg);
+    this.items.push({ kind: 'prop', id: DROPPED_ID_BASE + this.nextId++, prop: crate.prop, name, massKg, value, body, ...initialTransform(body) });
+    this.beam.needsRelease = true; // a beam that is still on would catch it right away
+    this.emit({ type: 'crate-dropped', name });
+  }
+
   private takeAboard(item: Liftable): void {
     if (item.kind === 'vehicle') return; // never fits
     this.items.splice(this.items.indexOf(item), 1);
     if (item.kind === 'person') loseOfficer(this.pursuit, item);
     this.world.removeRigidBody(item.body);
-    this.cargo.push({ name: item.name, kind: item.kind, massKg: item.massKg, value: item.value });
+    this.cargo.push({ name: item.name, kind: item.kind, massKg: item.massKg, value: item.value, ...(item.kind === 'prop' && { prop: item.prop }) });
     this.emit({ type: 'captured', name: item.name });
   }
 

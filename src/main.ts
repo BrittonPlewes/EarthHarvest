@@ -94,7 +94,7 @@ async function start(): Promise<void> {
   const advance = createFixedStepper(() => {
     if (!playing) return;
     const input = combineInputs(inputs);
-    sim.step({ move: screenToWorld(input.move, VIEW.camera.yaw), beam: input.beam });
+    sim.step({ move: screenToWorld(input.move, VIEW.camera.yaw), beam: input.beam, drop: input.drop });
   });
 
   let last = performance.now();

@@ -1,6 +1,8 @@
 export const SHIP = {
   /** Height above the ground. The ship rises and sinks gently with the hills. */
   altitude: 13,
+  /** Crates leave the hold this far below the ship's middle. */
+  hatchDrop: 1.2,
   altitudeEase: 3.5,
   /** Ground around and ahead of the ship is averaged, so it glides over bumps. */
   groundSampleRadius: 6,

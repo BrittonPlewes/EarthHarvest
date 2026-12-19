@@ -2,6 +2,7 @@ import type { SceneryKind } from '../../config/props';
 import type { SimEvent } from '../../core/events';
 import type { Vec2, Vec3 } from '../../core/math';
 import type { PersonEntity } from '../../entities/liftable';
+import type { Burst } from '../../entities/structure';
 import type { Terrain } from '../../world/terrain';
 
 export interface Shelter extends Vec3 {
@@ -26,6 +27,8 @@ export interface NpcWorld {
   brightness: number;
   people: readonly PersonEntity[];
   shelters: Shelter[];
+  /** Crashes and explosions of the last moments. */
+  bursts: readonly Burst[];
   terrain: Terrain;
   halfSize: number;
   /** Someone got through to the authorities from this spot. */

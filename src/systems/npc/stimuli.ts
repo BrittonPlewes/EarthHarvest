@@ -1,4 +1,5 @@
 import { AWARENESS } from '../../config/awareness';
+import { WRECKING } from '../../config/structures';
 import { clamp01, dist2d, lerp, type Vec3 } from '../../core/math';
 import type { PersonEntity } from '../../entities/liftable';
 import type { NpcWorld } from './npcWorld';
@@ -36,6 +37,15 @@ export const STIMULI = {
     w.victim && w.victim !== p && !hidden(p, w.victim.pos, AWARENESS.witness.radius, w)
       ? { closeness: falloff(dist2d(p.pos, w.victim.pos), AWARENESS.witness.radius), rate: AWARENESS.witness.rate }
       : NOTHING,
+  // Noise goes around corners, so mesas don't block it.
+  crash: (p, w) => {
+    const { sec, rate } = AWARENESS.crash;
+    let closeness = 0;
+    for (const b of w.bursts) {
+      if (b.ageSec < sec) closeness = Math.max(closeness, falloff(dist2d(p.pos, b.pos), WRECKING.noise[b.kind]));
+    }
+    return { closeness, rate };
+  },
 } satisfies Record<string, Stimulus>;
 
 export type StimulusId = keyof typeof STIMULI;

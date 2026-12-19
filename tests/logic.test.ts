@@ -8,7 +8,7 @@ import { PROTOTYPE_LEVEL } from '../src/config/level';
 import { SHIP } from '../src/config/ship';
 import { createFixedStepper } from '../src/core/loop';
 import { createShip, stepShip } from '../src/entities/ship';
-import { combineInputs, screenToWorld } from '../src/input/InputState';
+import { combineInputs, screenToWorld, createPress } from '../src/input/InputState';
 import { liftSpeed, nextStability } from '../src/systems/beamMath';
 import { brightness, clockLabel } from '../src/systems/dayClock';
 import { nextHeat, wantedCount } from '../src/systems/heat';
@@ -133,6 +133,19 @@ describe('heat', () => {
     expect(wantedCount(tier, 0.45, 2)).toBe(2);
     expect(wantedCount(tier, 0.45, 0)).toBe(0);
     expect(wantedCount(tier, 0.5 - HEAT.standDownMargin - 0.01, 2)).toBe(0);
+  });
+});
+
+describe('a press', () => {
+  it('is seen once even if it ends before anyone looks', () => {
+    const p = createPress();
+    p.down();
+    p.up();
+    expect([p.read(), p.read()]).toEqual([true, false]);
+    p.down();
+    expect([p.read(), p.read()]).toEqual([true, true]);
+    p.up();
+    expect(p.read()).toBe(false);
   });
 });
 

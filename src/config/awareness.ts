@@ -14,6 +14,8 @@ export const AWARENESS = {
   beam: { radius: 22, rate: 0.16 },
   /** Watching somebody get abducted. */
   witness: { radius: 26, rate: 0.24 },
+  /** The noise of something getting wrecked. It is heard for a moment, however dark it is. */
+  crash: { sec: 0.5, rate: 1.6 },
   /**
    * Distant sights only worry people so much. At the edge of a radius, awareness
    * can't pass `far`; it can reach full panic once closeness (0..1) hits `panicCloseness`.

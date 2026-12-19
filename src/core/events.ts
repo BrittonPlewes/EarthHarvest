@@ -8,6 +8,9 @@ export type SimEvent =
   | { type: 'vehicle-damaged'; name: string }
   | { type: 'vehicle-wrecked'; name: string }
   | { type: 'vehicle-stranded'; name: string }
+  | { type: 'crate-dropped'; name: string }
+  | { type: 'structure-damaged'; name: string }
+  | { type: 'structure-wrecked'; name: string; people: number }
   | { type: 'hid'; name: string; place: string }
   | { type: 'unloaded'; name: string; value: number }
   | { type: 'quota-met' }

@@ -12,7 +12,8 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Phase 3 (progression and saves) is built: credits, the upgrade shop between nights, harder nights, and versioned saves in `localStorage`. Tuning lives in `src/config/progression.ts`.
 - Phase 4 (desert variety) is built: a road with a truck stop (`src/world/road.ts`, `src/config/road.ts`), hippie camps, and truckers. Camp kinds and their rosters are data in `src/config/level.ts`. Nothing drives on the road yet.
 - A first militia is built (`src/systems/militia.ts`): if someone runs into the diner while at least two truckers are inside and a pickup is parked outside, the truckers arm themselves and drive after the ship. The militia comes instead of the police: nobody in the diner calls, and no new patrol cars set off while it is out. Lifting the pickup away first stops them, and then they call the police after all.
-- Next: Phase 5 (destruction).
+- Phase 5 (destruction) is built: tents, vans, trucks, the diner, fuel pumps and the donut sign have health (`src/config/structures.ts`) and are wrecked by dropping things on them (`src/systems/wrecking.ts`). Wrecked hiding places throw everyone out, fuel pumps explode, and the noise alarms people.
+- Next: Phase 6 (rural biome).
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 
 ## Core loop
@@ -39,6 +40,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 |---|---|---|
 | Move ship | Arrow keys | On-screen virtual joypad (left thumb) |
 | Tractor beam | Trigger button (hold), default Space | On-screen beam button (right thumb) |
+| Drop a crate from the hold | X | On-screen drop button (only while carrying crates) |
 | Disguise (later) | Key TBD | On-screen button |
 
 Keep input behind an abstraction (`InputState` with `move: Vec2`, `beam: boolean`, …) so keyboard, touch and future gamepad all feed the same game logic.

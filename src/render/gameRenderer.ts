@@ -14,6 +14,7 @@ import { createPropsView } from './propsView';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
 import { createShipView } from './shipView';
+import { createWreckingView } from './wreckingView';
 
 /** Room for police on foot, on top of the people who start in the level. */
 const MAX_OFFICERS = 24;
@@ -70,6 +71,7 @@ export class GameRenderer {
       this.level.markers.update(sim, alpha, this.time);
       this.level.ship.update(sim, this.shipPos, this.time, dt);
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
+      this.level.wrecking.update(sim, this.time);
       this.level.mothership.update(sim, this.time);
     }
     this.debug.update(sim.world);
@@ -97,12 +99,13 @@ export class GameRenderer {
     this.scene.add(root);
     return {
       root,
-      scenery: createSceneryView(root, sim.layout, sim.terrain, sim.seed),
+      scenery: createSceneryView(root, sim.layout, sim.terrain, sim.seed, sim.town.structures),
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       props: createPropsView(root, sim.layout.props.length),
       markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
+      wrecking: createWreckingView(root),
       ship: createShipView(root, sim.terrain),
       mothership: createMothershipView(
         root,

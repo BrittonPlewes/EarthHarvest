@@ -1,19 +1,23 @@
 import { limitLength } from '../core/math';
-import type { InputSource } from './InputState';
+import { createPress, type InputSource } from './InputState';
 
 const STICK_RANGE_PX = 52;
 const DEAD_ZONE = 0.12;
 
-/** Floating joypad (appears under the left thumb) and a beam button for the right thumb. */
+/** Floating joypad (appears under the left thumb) and beam and drop buttons for the right thumb. */
 export function createTouchInput(root: HTMLElement): InputSource {
   root.innerHTML = `
     <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
-    <button class="beam-button" type="button" tabindex="-1" aria-label="Tractor beam (hold)">BEAM</button>`;
+    <button class="beam-button" type="button" tabindex="-1" aria-label="Tractor beam (hold)">BEAM</button>
+    <button class="drop-button" type="button" tabindex="-1" aria-label="Drop a crate">DROP</button>`;
   const zone = root.querySelector<HTMLElement>('.stick-zone')!;
   const stick = root.querySelector<HTMLElement>('.stick')!;
   const knob = root.querySelector<HTMLElement>('.knob')!;
   const button = root.querySelector<HTMLElement>('.beam-button')!;
 
+  const dropButton = root.querySelector<HTMLElement>('.drop-button')!;
+
+  const drop = createPress();
   let move = { x: 0, z: 0 };
   let beam = false;
   let stickPointer: number | null = null;
@@ -25,6 +29,11 @@ export function createTouchInput(root: HTMLElement): InputSource {
   window.addEventListener('pointerdown', showTouchUi, { capture: true });
   if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 
+  const setDrop = (on: boolean): void => {
+    if (on) drop.down();
+    else drop.up();
+    dropButton.classList.toggle('active', on);
+  };
   const setBeam = (on: boolean): void => {
     beam = on;
     button.classList.toggle('active', on);
@@ -60,11 +69,16 @@ export function createTouchInput(root: HTMLElement): InputSource {
     button.setPointerCapture(e.pointerId);
     setBeam(true);
   });
+  dropButton.addEventListener('pointerdown', (e) => {
+    dropButton.setPointerCapture(e.pointerId);
+    setDrop(true);
+  });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
     zone.addEventListener(type, releaseStick);
     button.addEventListener(type, () => setBeam(false));
+    dropButton.addEventListener(type, () => setDrop(false));
   }
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  return { read: () => ({ move, beam }) };
+  return { read: () => ({ move, beam, drop: drop.read() }) };
 }

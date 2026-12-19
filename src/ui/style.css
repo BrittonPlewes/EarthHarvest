@@ -493,3 +493,40 @@ button {
 .militia .dots {
   color: #ff9a3d;
 }
+
+.drop-button {
+  position: absolute;
+  right: calc(var(--safe-r) + 134px);
+  bottom: calc(var(--safe-b) + 26px);
+  display: none;
+  width: 70px;
+  height: 70px;
+  border: 3px solid #ffb02e;
+  border-radius: 50%;
+  background: rgb(255 176 46 / 0.2);
+  font-weight: 800;
+  font-size: 14px;
+  touch-action: none;
+}
+/* Only there while there is something to drop. */
+.has-crates .drop-button {
+  display: block;
+}
+.drop-button.active {
+  background: #ffb02e;
+  color: var(--night);
+}
+.stats kbd {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.18);
+  font: inherit;
+  font-size: 0.85em;
+}
+.touch .stats kbd {
+  display: none;
+}
+.stats [data-id='crates'] {
+  margin-bottom: 6px;
+}

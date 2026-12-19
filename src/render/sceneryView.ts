@@ -3,7 +3,9 @@ import type { SceneryKind } from '../config/props';
 import { TERRAIN } from '../config/terrain';
 import { lerp } from '../core/math';
 import { createRng } from '../core/rng';
-import type { LevelLayout } from '../world/generateLevel';
+import { WRECKING } from '../config/structures';
+import type { Structure } from '../entities/structure';
+import type { LevelLayout, SceneryItem } from '../world/generateLevel';
 import type { Road } from '../world/road';
 import type { Terrain } from '../world/terrain';
 import { at, instanced, merged, painted, toonMaterial } from './geometry';
@@ -233,16 +235,88 @@ function createRoadMesh({ points, halfWidth }: Road, terrain: Terrain): THREE.Me
   return mesh;
 }
 
-/** Everything that never moves, apart from the flicker of the campfires. */
-export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number) {
+const lies = new THREE.Matrix4();
+const GONE = new THREE.Vector3(0.0001, 0.0001, 0.0001);
+/** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
+function wreckPose(kind: SceneryKind): THREE.Matrix4 {
+  if (kind === 'tent' || kind === 'tepee') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
+  if (kind === 'donutSign') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
+  return at(0, -0.1, 0, 0, 0, 0.06, 1.06, 0.62, 0.98); // squashed
+}
+
+const CHARRED = 0x3a3138;
+const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = {
+  diner: () => {
+    const rng = createRng(7);
+    const slabs = Array.from({ length: 16 }, (_, i) => {
+      const color = [0xe7e3ee, 0xe0485a, 0xb9b4c6, 0x8d8794, 0x4ecdc4][i % 5]!;
+      const slab = box(rng.range(0.8, 2.6), 0.25, rng.range(0.7, 1.8));
+      return painted(slab, color, at(rng.range(-4, 4), rng.range(0.3, 0.8), rng.range(-2, 2), rng.range(-0.5, 0.5), rng.range(0, 3), rng.range(-0.5, 0.5)));
+    });
+    return merged([
+      painted(box(10, 0.3, 5.6), CHARRED, at(0, 0.15, 0)),
+      painted(box(4.2, 1.9, 0.25), 0xe7e3ee, at(-2.9, 0.95, -2.65)), // what still stands of the walls
+      painted(box(0.25, 1.4, 3), 0xe7e3ee, at(4.85, 0.7, -1.2)),
+      painted(box(1.6, 0.9, 0.25), 0xe7e3ee, at(3.8, 0.45, -2.65)),
+      painted(box(3.4, 0.9, 0.7), 0x3f7f86, at(-1.5, 0.6, -1.2, 0, 0.2, 0.12)), // the counter
+      ...slabs,
+    ]);
+  },
+  fuelPump: () =>
+    merged([
+      painted(new THREE.CylinderGeometry(2.4, 2.7, 0.08, 12), CHARRED, at(0, 0.05, 0)),
+      painted(box(0.8, 0.35, 0.6), 0x6d2a33, at(0, 0.2, 0, 0.1, 0.4, 0.2)),
+    ]),
+};
+
+/** Everything that never moves, unless it gets wrecked. */
+export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[]) {
   scene.add(createGround(terrain, seed));
   if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
   const material = toonMaterial();
+  const place = (s: SceneryItem): THREE.Matrix4 => at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale);
+  const meshes: Partial<Record<SceneryKind, { mesh: THREE.InstancedMesh; items: SceneryItem[] }>> = {};
+  const remains: Partial<Record<SceneryKind, THREE.InstancedMesh>> = {};
+  const shown = new Map<Structure, number>();
+  const color = new THREE.Color();
+  for (const s of structures) {
+    if (remains[s.item.kind]) continue;
+    const geometry = REMAINS[s.item.kind]?.();
+    if (!geometry) continue;
+    const mesh = instanced(geometry, material, structures.length);
+    mesh.count = 0;
+    remains[s.item.kind] = mesh;
+    scene.add(mesh);
+  }
+  /** Changes the look of something that was damaged or wrecked. */
+  const showDamage = (s: Structure): void => {
+    const found = meshes[s.item.kind];
+    if (!found) return;
+    const { mesh, items } = found;
+    const i = items.indexOf(s.item);
+    const left = remains[s.item.kind];
+    const battered = !s.wrecked && s.health < s.def.health * WRECKING.batteredShare;
+    lies.copy(place(s.item));
+    if (s.wrecked && left) {
+      left.setMatrixAt(left.count++, lies);
+      left.instanceMatrix.needsUpdate = true;
+      lies.scale(GONE);
+    } else if (s.wrecked) {
+      lies.multiply(wreckPose(s.item.kind));
+    } else if (battered) {
+      lies.multiply(at(0, -0.05, 0, 0.02, 0, 0.04, 1, 0.94, 1));
+    }
+    mesh.setMatrixAt(i, lies);
+    mesh.setColorAt(i, color.setScalar(s.wrecked ? 0.55 : battered ? 0.75 : 0.9));
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  };
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
     const items = layout.scenery.filter((s) => s.kind === kind);
     const mesh = instanced(GEOMETRY[kind](), material, items.length);
-    items.forEach((s, i) => mesh.setMatrixAt(i, at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale)));
+    items.forEach((s, i) => mesh.setMatrixAt(i, place(s)));
     scene.add(mesh);
+    meshes[kind] = { mesh, items };
   }
 
   const fires = layout.scenery
@@ -270,6 +344,12 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
 
   return {
     update(time: number): void {
+      for (const s of structures) {
+        const look = s.wrecked ? -1 : s.health;
+        if ((shown.get(s) ?? s.def.health) === look) continue;
+        shown.set(s, look);
+        showDamage(s);
+      }
       fires.forEach((f, i) => {
         const flicker = 1 + Math.sin(time * 11 + i * 2) * 0.12 + Math.sin(time * 17 + i) * 0.08;
         flames.setMatrixAt(i, at(f.x, f.y, f.z, 0, time * 2, 0, 1, flicker, 1));

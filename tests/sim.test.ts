@@ -7,6 +7,7 @@ import { GameSim } from '../src/core/sim';
 import { PROPS, type PropId } from '../src/config/props';
 import { initialTransform, isReachable, type Liftable, type PersonEntity } from '../src/entities/liftable';
 import type { Pursuer } from '../src/entities/pursuer';
+import type { Structure } from '../src/entities/structure';
 import { SHIP } from '../src/config/ship';
 import { addBoxBody, initPhysics, rayToGround } from '../src/physics/physics';
 import { enterShelter } from '../src/systems/npc/hiding';
@@ -461,6 +462,22 @@ describe('militia', () => {
     expect(sim.pursuit.heat).toBeGreaterThan(0);
   });
 
+  it('never sets off if the diner is wrecked while it gets ready', () => {
+    runIn(setUp(withPickup(1)));
+    run(1, STILL, false);
+    const place = sim.town.structures.find((s) => s.item.kind === 'diner')!;
+    place.health = 1;
+    const { name, massKg, value, half } = PROPS.cargoBox;
+    const body = addBoxBody(sim.world, { ...place.pos, y: place.pos.y + SHIP.altitude }, 0, half, massKg);
+    sim.items.push({ kind: 'prop', id: 900, prop: 'cargoBox', name, massKg, value, body, ...initialTransform(body) });
+    run(12, STILL, false);
+    expect(place.wrecked).toBe(true);
+    expect(types()).not.toContain('militia-formed');
+    expect(militia()).toEqual([]);
+    expect(pickup().mode).toBe('parked');
+    expect(sim.pursuit.policeHeld).toBe(false);
+  });
+
   it('comes instead of the police, who only take over once it is gone', () => {
     const runner = setUp(withPickup(1));
     const police = (): number => sim.pursuit.pursuers.filter((p) => p.tier !== null).length;
@@ -637,6 +654,147 @@ describe('lifting and wrecking police cars', () => {
       run(LOOP.stepSec / 2, STILL, false);
     }
     expect([a.mode, b.mode]).toEqual(['wrecked', 'wrecked']);
+  });
+});
+
+describe('wrecking', () => {
+  type Kind = Structure['item']['kind'];
+  const find = (kind: Kind): Structure => sim.town.structures.find((s) => s.item.kind === kind)!;
+  const types = (): string[] => sim.drainEvents().map((e) => e.type);
+  /** Drops something onto a structure from the height of the ship. The ship itself stays far away. */
+  const dropOn = (s: Structure, prop: PropId): Liftable => {
+    const { name, massKg, value, half } = PROPS[prop];
+    const body = addBoxBody(sim.world, { ...s.pos, y: s.pos.y + SHIP.altitude - 2.5 - half }, 0, half, massKg);
+    const item: Liftable = { kind: 'prop', id: 900 + sim.items.length, prop, name, massKg, value, body, ...initialTransform(body) };
+    sim.items.push(item);
+    run(1.6, STILL, false);
+    return item;
+  };
+  const clear = (level: LevelConfig = OPEN_LEVEL): void => {
+    sim = new GameSim(level, 1);
+    for (const i of sim.items.splice(0)) sim.world.removeRigidBody(i.body);
+  };
+
+  it.each([
+    ['tent', 'crate', 1],
+    ['tepee', 'crate', 1],
+    ['camperVan', 'cargoBox', 1],
+    ['truck', 'cargoBox', 3],
+  ] as const)('a %s takes %s drops: %i', (kind, prop, drops) => {
+    clear();
+    const s = find(kind);
+    for (let i = 1; i <= drops; i++) {
+      expect(s.wrecked).toBe(false);
+      const item = dropOn(s, prop);
+      sim.items.length = 0;
+      sim.world.removeRigidBody(item.body);
+    }
+    expect(s.wrecked).toBe(true);
+  });
+
+  it('a crate only scratches a van, and nothing breaks on its own', () => {
+    clear();
+    const total = (): number => sim.town.structures.reduce((sum, s) => sum + s.health, 0);
+    const before = total();
+    run(5, STILL, false);
+    expect(total()).toBe(before);
+    dropOn(find('camperVan'), 'crate');
+    expect(find('camperVan').wrecked).toBe(false);
+    expect(total()).toBeLessThan(before);
+  });
+
+  it('a police car dropped on the diner wrecks it and throws out the truckers', () => {
+    sim = new GameSim({ ...OPEN_LEVEL, road: withPickup(0).road }, 1);
+    const guests = sim.items.filter((i): i is PersonEntity => i.kind === 'person' && i.npc.settled);
+    sim.items.splice(0, sim.items.length, ...guests);
+    const diner = find('diner');
+    reportCall(sim.pursuit, { x: 0, z: 0 });
+    run(LOOP.stepSec / 2, STILL, false);
+    const car = sim.pursuit.pursuers[0]!;
+    const { x, z } = diner.pos;
+    car.body.setTranslation({ x, y: diner.pos.y + 4.6, z }, true);
+    car.pos = car.body.translation();
+    Object.assign(sim.ship.pos, { x, y: diner.pos.y + SHIP.altitude, z });
+    for (let t = 0; t < 15 && !sim.beam.blocked; t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, true);
+    expect(sim.beam.blocked).toBe(true);
+    run(2, STILL, false);
+    expect(diner.wrecked).toBe(true);
+    expect(sim.shelters.some((s) => s.kind === 'diner')).toBe(false);
+    expect(guests.length).toBe(3);
+    for (const g of guests) {
+      expect(isReachable(g)).toBe(true);
+      expect(g.npc.shelter).toBeNull();
+      expect(dist2d(g.pos, diner.pos)).toBeLessThan(14);
+    }
+    run(5, STILL, false);
+    for (const g of guests) expect(aboveGround(g)).toBeGreaterThan(0);
+  });
+
+  it('throws people out of a crushed tent, ready to be abducted', () => {
+    clear();
+    const tent = find('tent');
+    sim.dispose();
+    sim = new GameSim(OPEN_LEVEL, 1);
+    const p = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
+    for (const i of sim.items.splice(0)) if (i !== p) sim.world.removeRigidBody(i.body);
+    sim.items.push(p);
+    const home = find('tent');
+    expect(home.item).toEqual(tent.item);
+    enterShelter(p, home.shelter!, { emit: () => {} } as unknown as NpcWorld);
+    dropOn(home, 'crate');
+    expect(p.npc.mode).not.toBe('hidden');
+    expect(p.npc.level).toBe('aware');
+    expect(sim.shelters).not.toContain(home.shelter);
+    hoverOver(p);
+    run(6, STILL, true);
+    expect(sim.cargo.map((c) => c.name)).toContain('Camper');
+  });
+
+  it('one fuel pump sets off the other, and people nearby are knocked over', () => {
+    sim = new GameSim(OPEN_LEVEL, 1);
+    const p = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
+    for (const i of sim.items.splice(0)) if (i !== p) sim.world.removeRigidBody(i.body);
+    sim.items.push(p);
+    const pumps = sim.town.structures.filter((s) => s.item.kind === 'fuelPump');
+    expect(pumps.length).toBe(2);
+    const { x, z } = pumps[0]!.pos;
+    p.body.setTranslation({ x: x + 4, y: sim.terrain.heightAt(x + 4, z + 4) + 1, z: z + 4 }, true);
+    dropOn(pumps[0]!, 'crate');
+    expect(pumps.every((s) => s.wrecked)).toBe(true);
+    expect(['falling', 'dazed']).toContain(p.npc.mode);
+    expect(types()).toContain('structure-wrecked');
+    expect(find('diner').health).toBeLessThan(find('diner').def.health);
+    expect(find('diner').wrecked).toBe(false);
+  });
+
+  it('drops crates from the hold onto whatever is below, one per press', () => {
+    clear();
+    const tent = find('tent');
+    const crate = { name: 'Crate', kind: 'prop', massKg: 60, value: 4, prop: 'crate' } as const;
+    sim.cargo.push({ ...crate }, { ...crate }, { name: 'Camper', kind: 'person', massKg: 70, value: 10 });
+    Object.assign(sim.ship.pos, { x: tent.pos.x, z: tent.pos.z });
+    run(2, STILL, false);
+    for (let t = 0; t < 2; t += LOOP.stepSec) sim.step({ move: STILL, beam: true, drop: true });
+    expect(sim.cargo.map((c) => c.name)).toEqual(['Crate', 'Camper']);
+    expect(tent.wrecked).toBe(true);
+    sim.step({ move: STILL, beam: false, drop: false });
+    sim.step({ move: STILL, beam: false, drop: true });
+    sim.step({ move: STILL, beam: false, drop: false });
+    sim.step({ move: STILL, beam: false, drop: true }); // people stay aboard
+    expect(sim.cargo.map((c) => c.name)).toEqual(['Camper']);
+  });
+
+  it('alarms people who hear it', () => {
+    sim = new GameSim(OPEN_LEVEL, 1);
+    const p = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
+    for (const i of sim.items.splice(0)) if (i !== p) sim.world.removeRigidBody(i.body);
+    sim.items.push(p);
+    const van = sim.town.structures
+      .filter((s) => s.item.kind === 'camperVan')
+      .sort((a, b) => dist2d(a.pos, p.pos) - dist2d(b.pos, p.pos))[0]!;
+    expect(p.npc.level).toBe('relaxed');
+    dropOn(van, 'cargoBox');
+    expect(p.npc.level).not.toBe('relaxed');
   });
 });
 

@@ -1,3 +1,4 @@
+import type { PropId } from '../config/props';
 import { SHIP } from '../config/ship';
 import { clamp01 } from '../core/math';
 
@@ -6,11 +7,16 @@ export interface CargoItem {
   kind: 'person' | 'prop';
   massKg: number;
   value: number;
+  /** Set for crates, which can be dropped again. */
+  prop?: PropId;
 }
 
 export const cargoMass = (cargo: readonly CargoItem[]): number => cargo.reduce((sum, c) => sum + c.massKg, 0);
 export const fitsAboard = (cargo: readonly CargoItem[], massKg: number, capacityKg: number = SHIP.capacityKg): boolean =>
   cargoMass(cargo) + massKg <= capacityKg;
+
+/** The crate that would be dropped next: the one loaded last. */
+export const nextCrate = (cargo: readonly CargoItem[]): number => cargo.map((c) => c.prop !== undefined).lastIndexOf(true);
 
 /** How much of each flight stat is left at a given load (0 = empty, 1 = full). */
 export function loadFactors(load: number): { speed: number; accel: number; turn: number } {

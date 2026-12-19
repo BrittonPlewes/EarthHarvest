@@ -48,13 +48,13 @@ export function rayToGround(world: RAPIER.World, x: number, z: number): number |
 }
 
 /** Something anchored to the ground: it blocks, but can't be lifted. */
-export function addObstacle(world: RAPIER.World, shape: ObstacleShape, at: Vec3, yaw: number, scale: number): void {
+export function addObstacle(world: RAPIER.World, shape: ObstacleShape, at: Vec3, yaw: number, scale: number): RAPIER.Collider {
   const h = shape.halfHeight * scale;
   const desc =
     'radius' in shape
       ? RAPIER.ColliderDesc.cylinder(h, shape.radius * scale)
       : RAPIER.ColliderDesc.cuboid(shape.halfWidth * scale, h, shape.halfLength * scale);
-  world.createCollider(desc.setTranslation(at.x, at.y + h, at.z).setRotation(yawQuat(yaw)));
+  return world.createCollider(desc.setTranslation(at.x, at.y + h, at.z).setRotation(yawQuat(yaw)));
 }
 
 export function addPersonBody(world: RAPIER.World, { x, y, z }: Vec3, scale: number, massKg: number): RAPIER.RigidBody {
@@ -133,9 +133,9 @@ export function setVehicleLoose(body: RAPIER.RigidBody, on: boolean): void {
   body.setEnabledRotations(on, true, on, true);
 }
 
-export function areTouching(world: RAPIER.World, a: RAPIER.RigidBody, b: RAPIER.RigidBody): boolean {
+export function areTouching(world: RAPIER.World, a: RAPIER.Collider, b: RAPIER.Collider): boolean {
   let touching = false;
-  world.contactPair(a.collider(0), b.collider(0), (m) => {
+  world.contactPair(a, b, (m) => {
     if (m.numContacts() > 0) touching = true;
   });
   return touching;

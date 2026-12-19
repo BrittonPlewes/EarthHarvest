@@ -14,10 +14,12 @@ const HOW_TO_PLAY = `
   <ul class="keys-only">
     <li><kbd>Arrow keys</kbd> fly</li>
     <li><kbd>Space</kbd> hold for the tractor beam</li>
+    <li><kbd>X</kbd> drop a crate on something</li>
   </ul>
   <ul class="touch-only">
     <li><kbd>Left thumb</kbd> drag to fly</li>
     <li><kbd>Beam button</kbd> hold for the tractor beam</li>
+    <li><kbd>Drop button</kbd> drop a crate on something</li>
   </ul>
   <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police.</p>`;
 

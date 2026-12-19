@@ -4,6 +4,7 @@ import type { Quat, Vec2, Vec3 } from '../core/math';
 import type { AwarenessLevel } from '../systems/npc/awareness';
 import type { Shelter } from '../systems/npc/npcWorld';
 import type { Pursuer } from './pursuer';
+import type { Structure } from './structure';
 
 /** walking → lifted → falling → dazed → walking, or walking → hidden → walking */
 export type NpcMode = 'walking' | 'hidden' | 'lifted' | 'falling' | 'dazed';
@@ -51,7 +52,7 @@ export interface LiftableBase {
   /** How fast it was falling in the last step. */
   fallSpeed: number;
   /** While it is hitting something: its speed before, how long ago that was, and what it touched. */
-  landing: { speed: number; steps: number; hit: Set<Pursuer> } | null;
+  landing: { speed: number; steps: number; hit: Set<Pursuer | Structure> } | null;
 }
 export interface PersonEntity extends LiftableBase {
   kind: 'person';
