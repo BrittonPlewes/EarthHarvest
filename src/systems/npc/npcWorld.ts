@@ -11,6 +11,10 @@ export interface Shelter extends Vec3 {
   /** How close to the door (where the shelter's position is) someone must get to slip inside. */
   enterRadius: number;
   occupants: number;
+  /** Whoever ran inside most recently, until somebody in there reacts to it. */
+  entered: PersonEntity | null;
+  /** Seconds the people inside have spent getting ready to fight back, or null. */
+  rallySec: number | null;
 }
 
 /** What people can perceive and interact with. Rebuilt by the simulation every step. */

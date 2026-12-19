@@ -42,6 +42,11 @@ export interface ShelterDef {
   enterRadius: number;
   /** How far the door is in front of the middle. */
   door?: number;
+  /**
+   * If someone runs in while at least `minimum` of these people are inside, they form a militia,
+   * as long as a pickup is parked within `range`. They need `readySec` to get going.
+   */
+  rally?: { archetype: string; minimum: number; range: number; readySec: number };
 }
 
 /** Scenery people can hide in. */
@@ -51,5 +56,5 @@ export const SHELTERS: Partial<Record<SceneryKind, ShelterDef>> = {
   flowerVan: { name: 'flower van', capacity: 4, enterRadius: 3.2 },
   tepee: { name: 'tepee', capacity: 2, enterRadius: 2.7 },
   truck: { name: 'truck', capacity: 2, enterRadius: 2.8, door: 5 },
-  diner: { name: 'diner', capacity: 5, enterRadius: 2.2, door: 2.8 },
+  diner: { name: 'diner', capacity: 6, enterRadius: 2.2, door: 2.8, rally: { archetype: 'trucker', minimum: 2, range: 18, readySec: 5 } },
 };

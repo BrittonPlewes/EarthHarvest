@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SceneryKind } from '../config/props';
 import { TERRAIN } from '../config/terrain';
+import { lerp } from '../core/math';
 import { createRng } from '../core/rng';
 import type { LevelLayout } from '../world/generateLevel';
 import type { Road } from '../world/road';
@@ -181,33 +182,47 @@ function createGround(terrain: Terrain, seed: number): THREE.Mesh {
   return mesh;
 }
 
+/** Pieces along each stretch of road. */
+const ROAD_CUTS = 4;
+
 /** The road: a ribbon of asphalt with painted lines, laid over the ground. */
 function createRoadMesh({ points, halfWidth }: Road, terrain: Terrain): THREE.Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const color = new THREE.Color();
   /** The spot `across` meters from the middle, at point `i`. Strips share these, so curves have no gaps. */
-  const corner = (i: number, across: number, lift: number): [number, number, number] => {
+  const beside = (i: number, across: number): { x: number; z: number } => {
     const a = points[Math.max(0, i - 1)]!;
     const b = points[Math.min(points.length - 1, i + 1)]!;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const x = points[i]!.x + ((b.z - a.z) / length) * across;
-    const z = points[i]!.z - ((b.x - a.x) / length) * across;
+    return { x: points[i]!.x + ((b.z - a.z) / length) * across, z: points[i]!.z - ((b.x - a.x) / length) * across };
+  };
+  /** Same, at a share `t` of the way to the next point. */
+  const corner = (i: number, t: number, across: number, lift: number): [number, number, number] => {
+    const p = beside(i, across);
+    const q = beside(i + 1, across);
+    const x = lerp(p.x, q.x, t);
+    const z = lerp(p.z, q.z, t);
     return [x, terrain.heightAt(x, z) + lift, z];
   };
+  // Cut into small pieces, so it hugs the ground and no bump pokes through.
   const strip = (i: number, from: number, to: number, shade: number, lift: number): void => {
-    const a = corner(i, from, lift);
-    const b = corner(i, to, lift);
-    const c = corner(i + 1, from, lift);
-    const d = corner(i + 1, to, lift);
-    positions.push(...a, ...c, ...b, ...b, ...c, ...d);
     color.set(shade);
-    for (let k = 0; k < 6; k++) colors.push(color.r, color.g, color.b);
+    for (let cut = 0; cut < ROAD_CUTS; cut++) {
+      const t = cut / ROAD_CUTS;
+      const next = (cut + 1) / ROAD_CUTS;
+      const a = corner(i, t, from, lift);
+      const b = corner(i, t, to, lift);
+      const c = corner(i, next, from, lift);
+      const d = corner(i, next, to, lift);
+      positions.push(...a, ...c, ...b, ...b, ...c, ...d);
+      for (let k = 0; k < 6; k++) colors.push(color.r, color.g, color.b);
+    }
   };
   for (let i = 0; i < points.length - 1; i++) {
-    for (let across = -halfWidth; across < halfWidth; across += 2) strip(i, across, across + 2, 0x5d5566, 0.08);
-    for (const edge of [0.45 - halfWidth, halfWidth - 0.45]) strip(i, edge - 0.1, edge + 0.1, 0xe9e4da, 0.12);
-    if (i % 2 === 0) strip(i, -0.14, 0.14, 0xffd14d, 0.12);
+    for (let across = -halfWidth; across < halfWidth; across += 1) strip(i, across, across + 1, 0x5d5566, 0.14);
+    for (const edge of [0.45 - halfWidth, halfWidth - 0.45]) strip(i, edge - 0.1, edge + 0.1, 0xe9e4da, 0.18);
+    if (i % 2 === 0) strip(i, -0.14, 0.14, 0xffd14d, 0.18);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

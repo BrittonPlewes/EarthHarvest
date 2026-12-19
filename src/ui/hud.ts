@@ -10,9 +10,9 @@ const TOAST_MS = 2200;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
-const MAX_POLICE_ARROWS = 6;
+const MAX_POLICE_ARROWS = 7;
 /** Events that are bad news for the player. */
-const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'shot-down']);
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
 
 function messageFor(e: SimEvent): string | null {
   switch (e.type) {
@@ -41,9 +41,15 @@ function messageFor(e: SimEvent): string | null {
     case 'pursuer-arrived':
       return `${e.name} on the way`;
     case 'spotted':
-      return 'Police have spotted you! Keep moving';
+      return `The ${e.by} spotted you! Keep moving`;
+    case 'militia-rallying':
+      return `Truckers in the ${e.place} are grabbing their guns! Take their pickup`;
+    case 'militia-foiled':
+      return 'No pickup, no militia';
+    case 'militia-formed':
+      return 'The local militia is after you!';
     case 'lost-them':
-      return 'You lost the police';
+      return 'You lost them';
     case 'shot-down':
       return "You've been shot down!";
     case 'shot-fired':
@@ -68,6 +74,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
       <div class="night"><i data-id="sun"></i></div>
       <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
+      <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots">●</span></div>
       <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
@@ -88,6 +95,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     hull: el('hull'),
     hullBar: el('hullBar'),
     dots: el('dots'),
+    militia: el('militia'),
     hurt: el('hurt'),
     clock: el('clock'),
     nightName: el('nightName'),
@@ -155,7 +163,8 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       ui.hullBar.classList.toggle('low', hull < 0.4);
       const { pursuers } = sim.pursuit;
       const hunters = pursuers.filter(isActive);
-      const active = hunters.length;
+      const active = hunters.filter((p) => p.tier !== null).length;
+      ui.militia.hidden = active === hunters.length;
       const slots = sim.level.response.reduce((sum, r) => sum + r.count, 0);
       text(ui.dots, '●'.repeat(active) + '○'.repeat(Math.max(0, slots - active)));
       ui.dots.setAttribute('aria-label', `${active} of ${slots}`);

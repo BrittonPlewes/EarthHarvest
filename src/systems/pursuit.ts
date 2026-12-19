@@ -105,11 +105,18 @@ function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: nu
       distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null
     ) break;
   }
-  const yaw = Math.atan2(-at.x, -at.z);
-  const body = addVehicleBody(ctx.world, { ...at, y: ctx.terrain.heightAt(at.x, at.z) }, yaw, def.half, def.massKg);
-  state.pursuers.push({
+  const car = createVehicle(state.nextId++, ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), defId);
+  state.pursuers.push({ ...car, tier, mode: 'searching', goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) }, aboard: def.crew.count });
+  ctx.emit({ type: 'pursuer-arrived', name: def.name });
+}
+
+/** An empty vehicle, parked on the ground. */
+export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain, at: Vec2, yaw: number, defId: string): Pursuer {
+  const def = getPursuer(defId);
+  const body = addVehicleBody(world, { ...at, y: terrain.heightAt(at.x, at.z) }, yaw, def.half, def.massKg);
+  return {
     kind: 'vehicle',
-    id: state.nextId++,
+    id,
     name: def.name,
     massKg: def.massKg,
     value: 0,
@@ -122,21 +129,21 @@ function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: nu
     stunSec: 0,
     outSec: 0,
     def: defId,
-    tier,
+    tier: null,
     body,
     yaw,
     speed: 0,
-    mode: 'searching',
-    goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) },
+    mode: 'parked',
+    goal: { x: at.x, z: at.z },
     sighting: 0,
-    aboard: def.crew.count,
+    searchSec: 0,
+    aboard: 0,
     officers: [],
     crewSec: 0,
     recalling: false,
     stuckSec: 0,
     reverseSec: 0,
-  });
-  ctx.emit({ type: 'pursuer-arrived', name: def.name });
+  };
 }
 
 function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void {
@@ -151,8 +158,8 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
     if (p.air === 'grounded' && isOutOfAction(p) && isForgotten(p, ship.pos, dt)) removePursuer(state, p, ctx);
     return;
   }
-  if (p.stunSec > 0) {
-    p.stunSec -= dt;
+  if (p.stunSec > 0 || p.mode === 'parked') {
+    p.stunSec = Math.max(0, p.stunSec - dt);
     drive(p, def, true, ctx);
     return;
   }
@@ -162,9 +169,10 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
     p.sighting = clamp01(p.sighting + (visible ? dt / def.spotSec : -dt / def.loseSec));
     if (p.mode === 'searching' && p.sighting >= 1) {
       p.mode = 'chasing';
-      ctx.emit({ type: 'spotted', name: def.name });
+      ctx.emit({ type: 'spotted', by: def.force });
     } else if (p.mode === 'chasing' && p.sighting <= 0) {
       p.mode = 'searching';
+      p.searchSec = 0;
       p.goal = { ...(state.lastKnown ?? p.pos) };
       if (!isSeen(state)) ctx.emit({ type: 'lost-them' });
     }
@@ -174,6 +182,12 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
       const a = p.id * 2.4;
       p.goal = { x: ship.pos.x + Math.sin(a) * def.standOff, z: ship.pos.z + Math.cos(a) * def.standOff };
     }
+  }
+
+  // Those who weren't sent by anyone decide for themselves when to call it a night.
+  if (p.mode === 'searching' && p.tier === null && p.officers.length === 0) {
+    p.searchSec += dt;
+    if (p.searchSec > DRIVING.giveUpSec) p.mode = 'leaving';
   }
 
   const edge = ctx.level.halfSize - EDGE;

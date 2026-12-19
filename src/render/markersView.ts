@@ -117,7 +117,8 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
       for (const s of sim.shelters) {
         if (s.occupants === 0) continue;
         pos.set(s.x, s.y + OBSTACLES[s.kind].halfHeight * 2 + 1.2, s.z);
-        if (onPhone.has(s)) put(calling, 2.1 + Math.sin(time * 16) * 0.2);
+        if (s.rallySec !== null) put(signs.aware.mesh, 2.6 + Math.sin(time * 14) * 0.3);
+        else if (onPhone.has(s)) put(calling, 2.1 + Math.sin(time * 16) * 0.2);
         else put(hiding, 1.9);
       }
       for (const [mesh, n] of counts) {

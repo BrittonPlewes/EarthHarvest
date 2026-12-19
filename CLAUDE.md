@@ -11,6 +11,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Terrain is built: a bigger desert with rolling hills, low mesas to fly over, tall mesas and spires to fly around (they also block sight and bullets), and cliffs marking the map edge. The ship follows the height of the ground.
 - Phase 3 (progression and saves) is built: credits, the upgrade shop between nights, harder nights, and versioned saves in `localStorage`. Tuning lives in `src/config/progression.ts`.
 - Phase 4 (desert variety) is built: a road with a truck stop (`src/world/road.ts`, `src/config/road.ts`), hippie camps, and truckers. Camp kinds and their rosters are data in `src/config/level.ts`. Nothing drives on the road yet.
+- A first militia is built (`src/systems/militia.ts`): if someone runs into the diner while at least two truckers are inside and a pickup is parked outside, the truckers arm themselves and drive after the ship. Lifting the pickup away first stops them.
 - Next: Phase 5 (destruction).
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 

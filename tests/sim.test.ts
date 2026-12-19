@@ -17,7 +17,13 @@ import type { Mesa } from '../src/world/terrain';
 
 const STILL = { x: 0, z: 0 };
 /** Open ground, for tests that need a clear view and a clear road. */
-const OPEN_LEVEL = { ...PROTOTYPE_LEVEL, mesas: [] };
+const withPickup = (chance: number): LevelConfig => {
+  const road = PROTOTYPE_LEVEL.road!;
+  return { ...PROTOTYPE_LEVEL, road: { ...road, truckStop: { ...road.truckStop, indoors: [3, 3], pickupChance: chance } } };
+};
+/** Without a pickup there are no vehicles until the police arrive. */
+const NO_PICKUP = withPickup(0);
+const OPEN_LEVEL = { ...NO_PICKUP, mesas: [] };
 const aboveGround = (p: { pos: Vec3 }): number => p.pos.y - sim.terrain.heightAt(p.pos.x, p.pos.z);
 let sim: GameSim;
 
@@ -139,11 +145,12 @@ describe('awareness', () => {
     sim.ship.pos.x = van.x;
     sim.ship.pos.z = van.z;
     run(15, STILL, false);
-    const hidden = people().filter((p) => p.npc.mode === 'hidden');
+    const inside = people().filter((p) => p.npc.mode === 'hidden');
+    const hidden = inside.filter((p) => !p.npc.settled);
     expect(hidden.length).toBeGreaterThan(0);
     for (const s of sim.shelters) {
       expect(s.occupants).toBeLessThanOrEqual(s.capacity);
-      expect(s.occupants).toBe(hidden.filter((p) => p.npc.shelter === s).length);
+      expect(s.occupants).toBe(inside.filter((p) => p.npc.shelter === s).length);
     }
     sim.ship.pos.x = sim.level.mothership.x;
     sim.ship.pos.z = sim.level.mothership.z;
@@ -159,7 +166,7 @@ describe('awareness', () => {
       }
     }
     expect(emerged).toBe(hidden.length);
-    expect(sim.shelters.every((s) => s.occupants === 0)).toBe(true);
+    expect(sim.shelters.every((s) => s.occupants === 0 || s.kind === 'diner')).toBe(true);
     expect(hidden.every((p) => ['relaxed', 'curious'].includes(p.npc.level))).toBe(true);
   });
 
@@ -236,7 +243,7 @@ describe('awareness', () => {
     for (let seed = 1; seed <= 4; seed++) {
       if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
       sim = new GameSim(PROTOTYPE_LEVEL, seed);
-      const truckers = people().filter((p) => p.npc.archetype === 'trucker');
+      const truckers = people().filter((p) => p.npc.archetype === 'trucker' && !p.npc.settled);
       sim.items.splice(0, sim.items.length, ...truckers);
       const inside = new Set<number>();
       for (let t = 0; t < 12; t += LOOP.stepSec) {
@@ -283,7 +290,7 @@ describe('police', () => {
   };
 
   it('are called by someone in hiding', () => {
-    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim = new GameSim(NO_PICKUP, 1);
     const p = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
     sim.items.splice(0, sim.items.length, p);
     const tent = sim.shelters.find((s) => s.kind === 'tent')!;
@@ -388,6 +395,84 @@ describe('police', () => {
   });
 });
 
+describe('militia', () => {
+  const pickup = (): Pursuer => sim.pursuit.pursuers.find((p) => p.def === 'pickup')!;
+  const diner = (): (typeof sim.shelters)[number] => sim.shelters.find((s) => s.kind === 'diner')!;
+  const types = (): string[] => sim.drainEvents().map((e) => e.type);
+  const militia = (): PersonEntity[] => sim.items.filter((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'militia');
+  /** Three truckers are having dinner, and a camper is about to run in. The ship is far away. */
+  const setUp = (level: LevelConfig, seed = 1): PersonEntity => {
+    sim = new GameSim(level, seed);
+    const runner = sim.items.find((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === 'camper')!;
+    const guests = sim.items.filter((i) => i.kind === 'person' && i.npc.settled);
+    expect(guests.length).toBe(3);
+    sim.items.splice(0, sim.items.length, runner, ...guests);
+    return runner;
+  };
+  const runIn = (p: PersonEntity): void => enterShelter(p, diner(), { emit: () => {} } as unknown as NpcWorld);
+
+  it('stays inside as long as nobody runs in', () => {
+    setUp(withPickup(1));
+    run(20, STILL, false);
+    expect(militia()).toEqual([]);
+    expect(pickup().mode).toBe('parked');
+    expect(diner().occupants).toBe(3);
+  });
+
+  it('climbs into the pickup and sets off when someone runs in', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      const runner = setUp(withPickup(1), seed);
+      const truck = pickup();
+      runIn(runner);
+      run(3, STILL, false);
+      expect(militia()).toEqual([]); // still getting ready
+      run(14, STILL, false);
+      expect(types()).toEqual(expect.arrayContaining(['militia-rallying', 'militia-formed']));
+      expect(truck.aboard).toBe(3);
+      expect(truck.mode).toBe('searching');
+      expect(truck.speed).toBeGreaterThan(3);
+      expect(diner().occupants).toBeLessThan(2); // only the one who ran in, at most
+    }
+  });
+
+  it('needs several truckers and a pickup', () => {
+    runIn(setUp(NO_PICKUP));
+    run(8, STILL, false);
+    expect(types()).not.toContain('militia-rallying');
+    sim.dispose();
+    const runner = setUp(withPickup(1));
+    sim.items.splice(2); // leaves the runner and one trucker
+    runIn(runner);
+    run(8, STILL, false);
+    expect(types()).not.toContain('militia-rallying');
+  });
+
+  it('is stopped by lifting the pickup away in time', () => {
+    const runner = setUp(withPickup(1));
+    runIn(runner);
+    run(1, STILL, false);
+    hoverOver(pickup());
+    run(7, STILL, true);
+    expect(pickup().air).toBe('lifted');
+    expect(types()).toContain('militia-foiled');
+    expect(militia()).toEqual([]);
+  });
+
+  it('shoots, and goes home after losing the ship', () => {
+    const runner = setUp({ ...withPickup(1), mesas: [], response: [] });
+    hoverOver(pickup());
+    sim.ship.pos.x += 5;
+    runIn(runner);
+    run(14, STILL, false);
+    expect(sim.ship.hull).toBeLessThan(SHIP.hull);
+    expect(sim.ship.hull).toBeGreaterThan(0);
+    Object.assign(sim.ship.pos, { x: sim.level.mothership.x, z: sim.level.mothership.z });
+    run(100, STILL, false);
+    expect(sim.pursuit.pursuers).toEqual([]);
+  });
+});
+
 describe('lifting and wrecking police cars', () => {
   /** A car with its crew inside, right below the ship. */
   const carAt = (x: number, z: number, level: LevelConfig = OPEN_LEVEL): Pursuer => {
@@ -485,7 +570,7 @@ describe('lifting and wrecking police cars', () => {
   });
 
   it('a car dropped on a mesa is stranded there, and cannot hurt anyone', () => {
-    const car = carAt(0, 0, PROTOTYPE_LEVEL);
+    const car = carAt(0, 0, NO_PICKUP);
     const mesa = sim.terrain.mesas.filter((m) => m.height < 8).sort((a, b) => b.radius - a.radius)[0]!;
     place(car, mesa.x, mesa.z, mesa.height + 1);
     sim.ship.pos.y = mesa.top + 9;
@@ -656,7 +741,7 @@ describe('terrain', () => {
     const times: string[] = [];
     for (let seed = 1; seed <= 4; seed++) {
       if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
-      sim = new GameSim(PROTOTYPE_LEVEL, seed);
+      sim = new GameSim(NO_PICKUP, seed);
       sim.items.length = 0;
       const target = sim.terrain.pushOut({ x: 50, z: 50 }, 6);
       sim.pursuit.heat = 0.3;

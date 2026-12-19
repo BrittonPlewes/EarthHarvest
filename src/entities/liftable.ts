@@ -21,6 +21,8 @@ export interface NpcState {
   nerves: number;
   /** Where they are hiding, if they are. */
   shelter: Shelter | null;
+  /** Indoors since the start of the night, and in no hurry to leave. */
+  settled: boolean;
   /** Seconds spent phoning since they went into hiding. Null once the call is made. */
   callingSec: number | null;
   /** Set by behaviors each step; the NPC system turns it into motion. */

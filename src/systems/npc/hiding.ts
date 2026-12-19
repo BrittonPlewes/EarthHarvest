@@ -8,6 +8,7 @@ import type { NpcWorld, Shelter } from './npcWorld';
 /** Hidden people leave the physics world, and the beam can't reach them. */
 export function enterShelter(p: PersonEntity, shelter: Shelter, world: NpcWorld): void {
   shelter.occupants++;
+  shelter.entered = p;
   p.npc.shelter = shelter;
   p.npc.mode = 'hidden';
   p.npc.timer = 0;
@@ -28,7 +29,23 @@ export function stepHidden(p: PersonEntity, world: NpcWorld, dt: number): void {
     world.reportCall(p.pos);
     world.emit({ type: 'called', name: p.name });
   }
-  if (npc.awareness > AWARENESS.comeOut.awareness || !isSafe(p, world)) return;
+  if (npc.settled || npc.awareness > AWARENESS.comeOut.awareness || !isSafe(p, world)) return;
+  leaveShelter(p);
+}
+
+/** Puts someone indoors from the start, such as a guest in a diner. They stay until something brings them out. */
+export function settleInside(p: PersonEntity, shelter: Shelter): void {
+  shelter.occupants++;
+  p.npc.shelter = shelter;
+  p.npc.mode = 'hidden';
+  p.npc.settled = true;
+  p.body.setEnabled(false);
+}
+
+export function leaveShelter(p: PersonEntity): void {
+  const { npc } = p;
+  npc.settled = false;
+  npc.callingSec = null;
   if (npc.shelter) npc.shelter.occupants--;
   npc.shelter = null;
   npc.mode = 'walking';

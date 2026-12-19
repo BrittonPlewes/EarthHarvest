@@ -12,7 +12,7 @@ export const DAMAGE = {
   /** Things falling slower than this don't hurt what they land on. */
   crushSpeed: 4,
   /** Damage per kg·m/s. A crate from full height does about 40, a cargo box wrecks a car. */
-  perMomentum: 0.037,
+  perMomentum: 0.039,
   /** A fall onto a mesa strands a car instead of wrecking it, so it always keeps this much health. */
   strandedHealth: 10,
   /** How long a crew needs to recover from a hit or a landing. */

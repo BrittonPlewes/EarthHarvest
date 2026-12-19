@@ -99,9 +99,9 @@ export class GameRenderer {
       root,
       scenery: createSceneryView(root, sim.layout, sim.terrain, sim.seed),
       mesas: createMesasView(root, sim.terrain),
-      people: createPeopleView(root, sim.layout.people.length + MAX_OFFICERS),
+      people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       props: createPropsView(root, sim.layout.props.length),
-      markers: createMarkersView(root, sim.layout.people.length, sim.shelters.length),
+      markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
       ship: createShipView(root, sim.terrain),
       mothership: createMothershipView(

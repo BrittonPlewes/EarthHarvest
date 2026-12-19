@@ -71,6 +71,13 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
       painted(box(0.52, 0.06, 0.36), 0x2f9e6e, at(0, 0.78, 0.46)),
       painted(box(0.44, 0.2, 0.12), HAIR, at(0, 0.42, 0.28)), // beard
     ]),
+    huntingCap: hat([
+      painted(new THREE.SphereGeometry(0.41, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xff7a1f, at(0, 0.73, -0.02)),
+      painted(box(0.52, 0.06, 0.36), 0xff7a1f, at(0, 0.78, 0.46)),
+      painted(box(0.12, 0.4, 0.3), 0x7a3f2a, at(0.38, 0.6, 0)), // ear flaps
+      painted(box(0.12, 0.4, 0.3), 0x7a3f2a, at(-0.38, 0.6, 0)),
+      painted(box(0.44, 0.2, 0.12), HAIR, at(0, 0.42, 0.28)), // beard
+    ]),
     longHair: hat([
       painted(new THREE.SphereGeometry(0.4, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xb5733a, at(0, 0.67, -0.04, -0.2)),
       painted(box(0.66, 0.75, 0.16), 0xb5733a, at(0, 0.38, -0.3)),

@@ -2,7 +2,7 @@ import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
-export type Headwear = 'policeCap' | 'truckerCap' | 'longHair';
+export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'longHair';
 
 /**
  * A kind of person, described entirely as data.
@@ -108,6 +108,20 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [2, 5],
     behaviors: CIVILIAN,
     look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], scale: 1.15, headwear: 'truckerCap' },
+  },
+  // Truckers who picked up their guns. Same build, so one can turn into the other.
+  militia: {
+    name: 'Militia trucker',
+    massKg: 110,
+    value: 18,
+    walkSpeed: 2,
+    runSpeed: 4.4,
+    senses: { ship: 0, beam: 0, witness: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [0, 0],
+    behaviors: ON_DUTY,
+    look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], scale: 1.15, headwear: 'huntingCap' },
   },
   officer: {
     name: 'Police officer',

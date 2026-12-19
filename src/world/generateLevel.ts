@@ -16,6 +16,10 @@ export interface LevelLayout {
   people: (Vec2 & { archetype: string })[];
   props: (Vec2 & { prop: PropId; yaw: number })[];
   scenery: SceneryItem[];
+  /** People who start the night inside a piece of scenery. */
+  indoors: { archetype: string; scenery: SceneryItem }[];
+  /** Parked vehicles. */
+  vehicles: (Vec2 & { def: string; yaw: number })[];
   mesas: MesaSpot[];
   rim: MesaSpot[];
   road: Road | null;
@@ -71,6 +75,9 @@ interface Stop extends Vec2 {
   people: number;
   cargoBoxes: number;
   roster: Roster;
+  /** How many people sit in the diner, if there is one. */
+  indoors: number;
+  pickup: boolean;
 }
 const TRUCK_ROOM: StopItem['room'] = [[0, -4.5], [0, 0], [0, 4.5]];
 const TRUCK_STOP: readonly StopItem[] = [
@@ -82,6 +89,8 @@ const TRUCK_STOP: readonly StopItem[] = [
   { kind: 'truck', right: -8.7, forward: -2, room: TRUCK_ROOM },
   { kind: 'truck', right: -13.4, forward: -1, room: TRUCK_ROOM },
 ];
+/** Beside the diner, a short run from its door. */
+const PICKUP = { right: 14.3, forward: -5 };
 /** Parked along the road, rather than facing it. */
 const LAY_BY: readonly StopItem[] = [
   { kind: 'truck', right: 0, forward: 2, turn: Math.PI / 2, room: [[-4.5, 0], [0, 0], [4.5, 0]] },
@@ -93,7 +102,8 @@ const STOP_GAP = 15;
 /** Picks places along the road for a truck stop and some parked trucks. */
 function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng): Stop[] {
   const stops: Stop[] = [];
-  const add = (radius: number, layout: readonly StopItem[], people: [number, number], cargoBoxes: number): void => {
+  type Extras = Pick<Stop, 'cargoBoxes' | 'indoors' | 'pickup'>;
+  const add = (radius: number, layout: readonly StopItem[], people: [number, number], extras: Extras): void => {
     for (let i = 0; i < TRIES; i++) {
       const n = rng.int(1, road.points.length - 2);
       const a = road.points[n - 1]!;
@@ -109,12 +119,13 @@ function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng)
       if (dist2d(at, level.mothership) < level.clearRadius + radius) continue;
       if (stops.some((s) => dist2d(s, at) < s.radius + radius + STOP_GAP)) continue;
       const yaw = Math.atan2(toRoad.x, toRoad.z);
-      stops.push({ ...at, yaw, radius, layout, people: rng.int(...people), cargoBoxes, roster: config.roster });
+      stops.push({ ...at, yaw, radius, layout, people: rng.int(...people), ...extras, roster: config.roster });
       return;
     }
   };
-  add(config.truckStop.radius, TRUCK_STOP, config.truckStop.people, config.truckStop.cargoBoxes);
-  for (let i = 0; i < config.layBys.count; i++) add(LAY_BY_RADIUS, LAY_BY, config.layBys.people, 0);
+  const { radius, people, indoors, pickupChance, cargoBoxes } = config.truckStop;
+  add(radius, TRUCK_STOP, people, { cargoBoxes, indoors: rng.int(...indoors), pickup: rng.next() < pickupChance });
+  for (let i = 0; i < config.layBys.count; i++) add(LAY_BY_RADIUS, LAY_BY, config.layBys.people, { cargoBoxes: 0, indoors: 0, pickup: false });
   return stops;
 }
 
@@ -126,6 +137,8 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
     people: [],
     props: [],
     scenery: [],
+    indoors: [],
+    vehicles: [],
     mesas: [],
     rim: createRim(config, road, rng),
     road,
@@ -189,8 +202,17 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
       z: s.z - Math.sin(s.yaw) * right + Math.cos(s.yaw) * forward,
     });
     for (const { kind, right, forward, turn = 0, room } of s.layout) {
-      layout.scenery.push({ ...place(right, forward), kind, yaw: s.yaw + turn, scale: 1 });
+      const item: SceneryItem = { ...place(right, forward), kind, yaw: s.yaw + turn, scale: 1 };
+      layout.scenery.push(item);
+      if (kind === 'diner') {
+        for (let i = 0; i < s.indoors; i++) layout.indoors.push({ archetype: pickWeighted(rng, s.roster), scenery: item });
+      }
       for (const [r, f] of room) claim(place(right + r, forward + f), ROOM);
+    }
+    if (s.pickup) {
+      const p = place(PICKUP.right, PICKUP.forward);
+      layout.vehicles.push({ ...p, def: 'pickup', yaw: s.yaw });
+      claim(p, 3);
     }
     const around = { x: s.x, z: s.z, within: s.radius * 0.7 };
     for (let i = 0; i < s.cargoBoxes; i++) {

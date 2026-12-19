@@ -4,6 +4,8 @@
  */
 export interface PursuerDef {
   name: string;
+  /** Who they are, for messages. */
+  force: 'police' | 'militia';
   massKg: number;
   half: { width: number; height: number; length: number };
   speed: number;
@@ -33,6 +35,7 @@ export interface PursuerDef {
 export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
   patrolCar: {
     name: 'Police car',
+    force: 'police',
     massKg: 1200,
     half: { width: 1.05, height: 0.75, length: 2.2 },
     speed: 13,
@@ -52,6 +55,28 @@ export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
     // `lead` is how well they aim ahead of a moving ship: 0 = not at all, 1 = perfectly.
     gun: { range: 20, everySec: 2.2, damage: 5, bulletSpeed: 30, spread: 1.6, lead: 0.5 },
   },
+  // Faster than the police and quick to hop out, but with a shorter reach and a wilder aim.
+  pickup: {
+    name: 'Pickup truck',
+    force: 'militia',
+    massKg: 1500,
+    half: { width: 1.05, height: 0.8, length: 2.6 },
+    speed: 14.5,
+    searchSpeed: 9,
+    accel: 12,
+    turnRate: 2.4,
+    sightDark: 24,
+    sightBright: 44,
+    spotSec: 0.7,
+    loseSec: 3,
+    standOff: 7,
+    searchRadius: 30,
+    crew: { archetype: 'militia', count: 3 },
+    deployRange: 13,
+    deploySec: 0.6,
+    recallRange: 24,
+    gun: { range: 17, everySec: 2.8, damage: 6, bulletSpeed: 26, spread: 2.6, lead: 0.3 },
+  },
 };
 
 export function getPursuer(id: string): PursuerDef {
@@ -69,6 +94,8 @@ export const DRIVING = {
   /** Close enough to its chosen spot to stop. */
   parkDistance: 3,
   /** Barely moving for this long counts as stuck, so it backs up for a moment. */
+  /** The militia goes home after searching in vain for this long. */
+  giveUpSec: 45,
   stuckSec: 0.6,
   reverseSec: 1,
   /** Stays this far outside the mothership's drop-off circle. */

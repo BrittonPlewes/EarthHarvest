@@ -5,15 +5,17 @@ import type { LiftableBase, PersonEntity } from './liftable';
 export interface Pursuer extends LiftableBase {
   kind: 'vehicle';
   def: string;
-  /** Index of the response tier that summoned it. */
-  tier: number;
+  /** Index of the response tier that summoned it, or null if it was not summoned by heat. */
+  tier: number | null;
   yaw: number;
   speed: number;
-  mode: 'searching' | 'chasing' | 'leaving' | 'abandoned' | 'stranded' | 'wrecked';
+  mode: 'parked' | 'searching' | 'chasing' | 'leaving' | 'abandoned' | 'stranded' | 'wrecked';
   /** Where it is driving to. */
   goal: Vec2;
   /** 0..1: how sure it is that it sees the ship. */
   sighting: number;
+  /** Seconds spent searching since it last saw the ship. */
+  searchSec: number;
   /** Officers sitting in the car, and those out on foot. */
   aboard: number;
   officers: { person: PersonEntity; reloadSec: number }[];

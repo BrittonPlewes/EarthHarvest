@@ -13,7 +13,10 @@ export type SimEvent =
   | { type: 'quota-met' }
   | { type: 'called'; name: string }
   | { type: 'pursuer-arrived'; name: string }
-  | { type: 'spotted'; name: string }
+  | { type: 'spotted'; by: 'police' | 'militia' }
+  | { type: 'militia-rallying'; place: string }
+  | { type: 'militia-foiled' }
+  | { type: 'militia-formed' }
   | { type: 'lost-them' }
   | { type: 'shot-fired' }
   | { type: 'ship-hit'; damage: number }

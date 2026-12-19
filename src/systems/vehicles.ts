@@ -1,5 +1,6 @@
 import { DAMAGE } from '../config/damage';
 import { HEAT } from '../config/heat';
+import { getArchetype } from '../config/npcs';
 import { DRIVING, getPursuer } from '../config/pursuers';
 import { dist2d, yawQuat, type Vec3 } from '../core/math';
 import type { PersonEntity } from '../entities/liftable';
@@ -15,7 +16,7 @@ const DOOR_OFFSET = 2;
 /** How fast officers are thrown out of a wreck, sideways and up. */
 const THROWN = { out: 3, up: 4 };
 
-/** Still a threat, as opposed to leaving, stuck, wrecked or without a crew. */
+/** Still a threat, as opposed to parked, leaving, stuck, wrecked or without a crew. */
 export const isActive = (p: Pursuer): boolean => p.mode === 'searching' || p.mode === 'chasing';
 export const isOutOfAction = (p: Pursuer): boolean =>
   p.mode === 'abandoned' || p.mode === 'stranded' || p.mode === 'wrecked';
@@ -41,8 +42,18 @@ export function letCrewOut(state: PursuitState, p: Pursuer, ctx: PursuitContext,
   p.crewSec = 0;
 }
 
+/** Turns someone already in the level into an armed member of a vehicle's crew, on foot for now. */
+export function enlist(p: Pursuer, person: PersonEntity): void {
+  const { crew, gun } = getPursuer(p.def);
+  const role = getArchetype(crew.archetype);
+  person.name = role.name;
+  person.value = role.value;
+  Object.assign(person.npc, { archetype: crew.archetype, awareness: 0, level: 'relaxed', orders: { goal: null, aiming: false } });
+  p.officers.push({ person, reloadSec: gun.everySec * (0.5 + p.officers.length * 0.4) });
+}
+
 function takeOut(state: PursuitState, p: Pursuer, mode: 'abandoned' | 'stranded' | 'wrecked'): void {
-  if (!isOutOfAction(p)) state.dispatchSec = Math.max(state.dispatchSec, HEAT.replaceSec);
+  if (p.tier !== null && !isOutOfAction(p)) state.dispatchSec = Math.max(state.dispatchSec, HEAT.replaceSec);
   p.mode = mode;
   p.outSec = 0;
   p.speed = 0;
@@ -102,7 +113,7 @@ export function stepFalling(state: PursuitState, p: Pursuer, ctx: PursuitContext
     return;
   }
   // Back on its wheels, and back to work.
-  if (p.mode === 'stranded') p.mode = 'searching';
+  if (p.mode === 'stranded') p.mode = p.aboard + p.officers.length > 0 ? 'searching' : 'parked';
   p.loose = false;
   p.stunSec = DAMAGE.stunSec;
   setVehicleLoose(p.body, false);

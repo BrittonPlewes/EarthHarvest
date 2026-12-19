@@ -13,7 +13,9 @@ import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/be
 import { brightness } from '../systems/dayClock';
 import { stepNpc } from '../systems/npc/npcSystem';
 import type { NpcWorld, Shelter } from '../systems/npc/npcWorld';
-import { createPursuit, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
+import { createPursuit, createVehicle, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
+import { stepMilitia } from '../systems/militia';
+import { settleInside } from '../systems/npc/hiding';
 import { stepImpacts } from '../systems/impacts';
 import { loseOfficer } from '../systems/vehicles';
 import { cargoMass, fitsAboard, type CargoItem } from '../systems/payload';
@@ -104,6 +106,7 @@ export class GameSim {
     const world = this.npcWorld();
     for (const p of world.people) stepNpc(p, world, this.rng, dt);
     const pursuit = this.pursuitContext(dt);
+    stepMilitia(this.pursuit, this.shelters, pursuit);
     this.takeFire(pursuit);
     this.world.step();
     for (const item of this.items) syncTransform(item);
@@ -209,7 +212,19 @@ export class GameSim {
       if (!shelter) continue;
       const { name, capacity, enterRadius, door = 0 } = shelter;
       const at = this.onGround({ x: s.x + Math.sin(s.yaw) * door, z: s.z + Math.cos(s.yaw) * door });
-      this.shelters.push({ ...at, kind: s.kind, name, capacity, enterRadius, occupants: 0 });
+      this.shelters.push({ ...at, kind: s.kind, name, capacity, enterRadius, occupants: 0, entered: null, rallySec: null });
+      const inside = this.layout.indoors.filter((i) => i.scenery === s);
+      inside.forEach(({ archetype }, i) => {
+        // Where they will stand once they come out: side by side in front of the door.
+        const aside = i - (inside.length - 1) / 2;
+        const spot = { x: at.x + Math.sin(s.yaw) * 1.8 + Math.cos(s.yaw) * aside, z: at.z + Math.cos(s.yaw) * 1.8 - Math.sin(s.yaw) * aside };
+        const person = createPerson(this.world, id++, archetype, this.onGround(spot), this.rng);
+        settleInside(person, this.shelters.at(-1)!);
+        this.items.push(person);
+      });
+    }
+    for (const v of this.layout.vehicles) {
+      this.pursuit.pursuers.push(createVehicle(this.pursuit.nextId++, this.world, this.terrain, v, v.yaw, v.def));
     }
   }
 

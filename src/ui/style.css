@@ -486,3 +486,10 @@ button {
   gap: 12px;
   white-space: nowrap;
 }
+
+.militia[hidden] {
+  display: none;
+}
+.militia .dots {
+  color: #ff9a3d;
+}

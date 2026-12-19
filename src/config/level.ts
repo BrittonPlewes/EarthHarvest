@@ -65,7 +65,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     swing: [5, 12],
     wavelength: [140, 220],
     roster: [{ archetype: 'trucker', weight: 1 }],
-    truckStop: { radius: 17, people: [4, 5], cargoBoxes: 2 },
+    truckStop: { radius: 17, people: [4, 5], indoors: [1, 3], pickupChance: 0.8, cargoBoxes: 2 },
     layBys: { count: 2, people: [1, 2] },
   },
   strays: 10,
