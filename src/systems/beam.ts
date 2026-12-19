@@ -94,7 +94,10 @@ export function stepBeam(
   const target = beam.target;
   const hauling = target.kind === 'vehicle' && beam.blocked;
 
-  beam.stability = nextStability(beam.stability, Math.hypot(ship.vel.x, ship.vel.z), dt, hauling ? BEAM.haulSafeSpeed : BEAM.safeSpeed);
+  const { beamStrength, beamSteadiness } = ship.stats;
+  const speed = Math.hypot(ship.vel.x, ship.vel.z);
+  const safeSpeed = hauling ? BEAM.haulSafeSpeed : BEAM.safeSpeed;
+  beam.stability = nextStability(beam.stability, speed, dt, safeSpeed, beamSteadiness);
   const slipped = dist2d(target.pos, ship.pos) > BEAM.radius * BEAM.slipRadiusFactor;
   if (beam.stability <= 0 || slipped) {
     emit({ type: 'dropped', name: target.name });
@@ -122,7 +125,7 @@ export function stepBeam(
     },
     BEAM.centeringMaxSpeed,
   );
-  const up = Math.min(liftSpeed(target.massKg), (hatchY - target.pos.y) / dt);
+  const up = Math.min(liftSpeed(target.massKg, beamStrength), (hatchY - target.pos.y) / dt);
   target.body.setLinvel({ x: pull.x, y: up, z: pull.z }, true);
   if (target.kind === 'vehicle') {
     target.body.setAngvel({ x: 0, y: BEAM.vehicleSpin, z: 0 }, true);

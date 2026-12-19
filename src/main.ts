@@ -2,12 +2,23 @@ import './ui/style.css';
 import { PROTOTYPE_LEVEL } from './config/level';
 import { VIEW } from './config/view';
 import { createFixedStepper } from './core/loop';
+import { browserStore, loadGame, saveGame } from './core/save';
 import { GameSim } from './core/sim';
 import { combineInputs, screenToWorld } from './input/InputState';
 import { createKeyboardInput } from './input/keyboard';
 import { createTouchInput } from './input/touch';
 import { initPhysics } from './physics/physics';
 import { GameRenderer } from './render/gameRenderer';
+import {
+  afterNight,
+  buy,
+  earnings,
+  newProgress,
+  nightLevel,
+  nightSeed,
+  shipStats,
+  type Progress,
+} from './systems/progression';
 import { createDebugOverlay } from './ui/debugOverlay';
 import { createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
@@ -23,26 +34,37 @@ const screens = createScreens(byId('screen'));
 async function start(): Promise<void> {
   await initPhysics();
   const params = new URLSearchParams(location.search);
-  const seedParam = Number(params.get('seed') ?? 1);
-  let seed = Number.isFinite(seedParam) ? Math.trunc(seedParam) : 1;
+  // `?seed=` forces one map for testing, whatever the night.
+  const forced = Number(params.get('seed') ?? NaN);
+  const store = browserStore();
+  const saved = loadGame(store);
+  let progress = saved ?? newProgress(Date.now() % 1_000_000);
+  let canSave = true;
+  const keep = (p: Progress): void => {
+    progress = p;
+    canSave = saveGame(store, p);
+  };
+  const createNight = (): GameSim =>
+    new GameSim(
+      nightLevel(PROTOTYPE_LEVEL, progress.night),
+      Number.isFinite(forced) ? Math.trunc(forced) : nightSeed(progress),
+      shipStats(progress.upgrades),
+    );
 
   const renderer = new GameRenderer(byId<HTMLCanvasElement>('view'));
   const inputs = [createKeyboardInput(window), createTouchInput(byId('touch'))];
   const hud = createHud(byId('hud'), () => sim.finishEarly());
   const debug = createDebugOverlay(renderer, params.has('debug'));
 
-  let sim = new GameSim(PROTOTYPE_LEVEL, seed);
+  let sim = createNight();
   let playing = false;
   renderer.setLevel(sim);
   hud.setVisible(false);
 
-  const newLevel = (): void => {
+  const playNight = (): void => {
     sim.dispose();
-    sim = new GameSim(PROTOTYPE_LEVEL, seed);
+    sim = createNight();
     renderer.setLevel(sim);
-    play();
-  };
-  const play = (): void => {
     playing = true;
     hud.clearToast();
     hud.setVisible(true);
@@ -50,12 +72,24 @@ async function start(): Promise<void> {
   const finish = (): void => {
     playing = false;
     hud.setVisible(false);
-    screens.result(sim, () => {
-      if (sim.status === 'won') seed++; // a new map after a win, the same one on a retry
-      newLevel();
-    });
+    const won = sim.status === 'won';
+    const earned = earnings(sim.deliveredValue, sim.level.quota, won);
+    // Saved right away, so closing the game on the result screen loses nothing.
+    keep(afterNight(progress, earned, won));
+    screens.result(sim, earned, openShop);
   };
-  screens.title(PROTOTYPE_LEVEL.quota, play);
+  const openShop = (): void =>
+    screens.shop(progress, nightLevel(PROTOTYPE_LEVEL, progress.night).quota, canSave, (id) => {
+      const after = buy(progress, id);
+      if (after) keep(after);
+      return after;
+    }, playNight);
+  const startOver = (): void => {
+    keep(newProgress(Date.now() % 1_000_000));
+    playNight();
+  };
+  if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, openShop, startOver);
+  else screens.title(sim.level.quota, playNight);
 
   const advance = createFixedStepper(() => {
     if (!playing) return;

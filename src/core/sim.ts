@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelConfig } from '../config/level';
 import { LOOP } from '../config/loop';
 import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
+import type { ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
 import { initialTransform, syncTransform, type Liftable, type PersonEntity } from '../entities/liftable';
 import { createPerson } from '../entities/person';
@@ -49,7 +50,7 @@ export class GameSim {
   private unloadTimer = 0;
   private crashTimer = 0;
 
-  constructor(level: LevelConfig, seed: number) {
+  constructor(level: LevelConfig, seed: number, stats?: ShipStats) {
     this.level = level;
     this.seed = seed;
     this.layout = generateLevel(level, seed);
@@ -57,7 +58,7 @@ export class GameSim {
     this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim);
     this.world = createWorld(this.terrain);
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
-    this.ship = createShip(this.onGround(level.mothership));
+    this.ship = createShip(this.onGround(level.mothership), stats);
     this.spawn();
   }
 
@@ -66,7 +67,7 @@ export class GameSim {
     return Math.min(1, this.elapsedSec / this.level.durationSec);
   }
   get load(): number {
-    return cargoMass(this.cargo) / SHIP.capacityKg;
+    return cargoMass(this.cargo) / this.ship.stats.capacityKg;
   }
   /** True while a vehicle hangs in the beam. */
   get hauling(): boolean {
@@ -96,7 +97,7 @@ export class GameSim {
     avoidRock(this.ship, this.terrain);
     if (!this.shotDown) followGround(this.ship, this.terrain, dt);
 
-    const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg);
+    const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg, this.ship.stats.capacityKg);
     const caught = stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt);
     if (caught) this.takeAboard(caught);
 
@@ -113,7 +114,7 @@ export class GameSim {
       this.crash(dt);
       return;
     }
-    if (this.docked) this.ship.hull = Math.min(SHIP.hull, this.ship.hull + SHIP.repairPerSec * dt);
+    if (this.docked) this.ship.hull = Math.min(this.ship.stats.hull, this.ship.hull + SHIP.repairPerSec * dt);
     this.unload(dt);
     this.elapsedSec += dt;
     if (this.elapsedSec >= this.level.durationSec) this.end();

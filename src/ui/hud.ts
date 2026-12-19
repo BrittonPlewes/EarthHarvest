@@ -1,4 +1,3 @@
-import { SHIP } from '../config/ship';
 import type { SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
@@ -11,7 +10,7 @@ const TOAST_MS = 2200;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
-const MAX_POLICE_ARROWS = 4;
+const MAX_POLICE_ARROWS = 6;
 /** Events that are bad news for the player. */
 const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'shot-down']);
 
@@ -66,7 +65,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="bar hull"><i data-id="hullBar"></i></div>
     </div>
     <div class="panel clock">
-      <b data-id="clock"></b>
+      <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
       <div class="night"><i data-id="sun"></i></div>
       <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
       <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
@@ -91,6 +90,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     dots: el('dots'),
     hurt: el('hurt'),
     clock: el('clock'),
+    nightName: el('nightName'),
     sun: el('sun'),
     finish: el('finish'),
     meter: el('meter'),
@@ -147,9 +147,9 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     update(sim: GameSim, toScreen: (p: Vec3) => ScreenPoint): void {
       text(ui.quota, `${sim.deliveredValue} / ${sim.level.quota}`);
       fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
-      text(ui.hold, `${cargoMass(sim.cargo)} / ${SHIP.capacityKg} kg`);
+      text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
-      const hull = sim.ship.hull / SHIP.hull;
+      const hull = sim.ship.hull / sim.ship.stats.hull;
       text(ui.hull, `${Math.ceil(hull * 100)}%`);
       fill(ui.hullBar, hull);
       ui.hullBar.classList.toggle('low', hull < 0.4);
@@ -160,6 +160,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       text(ui.dots, '●'.repeat(active) + '○'.repeat(Math.max(0, slots - active)));
       ui.dots.setAttribute('aria-label', `${active} of ${slots}`);
       ui.dots.classList.toggle('seen', pursuers.some((p) => p.mode === 'chasing'));
+      text(ui.nightName, sim.level.name);
       text(ui.clock, clockLabel(sim.progress));
       ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;
       ui.finish.hidden = !sim.quotaMet || sim.status !== 'playing';

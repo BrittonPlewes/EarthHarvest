@@ -1,3 +1,4 @@
+import { BASE_STATS, type ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
 import type { Vec2, Vec3 } from '../core/math';
 import { clamp, limitLength } from '../core/math';
@@ -11,18 +12,19 @@ export interface Ship {
   /** Vertical speed while following the hills. */
   climb: number;
   hull: number;
+  readonly stats: ShipStats;
 }
 
 /** `ground` is the spot it hovers above. */
-export function createShip(ground: Vec3): Ship {
+export function createShip(ground: Vec3, stats: ShipStats = BASE_STATS): Ship {
   const pos = { ...ground, y: ground.y + SHIP.altitude };
-  return { pos, prevPos: { ...pos }, vel: { x: 0, z: 0 }, climb: 0, hull: SHIP.hull };
+  return { pos, prevPos: { ...pos }, vel: { x: 0, z: 0 }, climb: 0, hull: stats.hull, stats };
 }
 
 /** Flies the ship. `move` is a world-space direction of length 0..1; `load` is 0 (empty) to 1 (full). */
 export function stepShip(ship: Ship, move: Vec2, load: number, halfSize: number, dt: number, speedLimit = Infinity): void {
   const factors = loadFactors(load);
-  const maxSpeed = Math.min(SHIP.maxSpeed * factors.speed, speedLimit);
+  const maxSpeed = Math.min(ship.stats.maxSpeed * factors.speed, speedLimit);
   const change = { x: move.x * maxSpeed - ship.vel.x, z: move.z * maxSpeed - ship.vel.z };
   const speed = Math.hypot(ship.vel.x, ship.vel.z);
   const steering = move.x !== 0 || move.z !== 0;

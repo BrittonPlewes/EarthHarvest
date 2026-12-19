@@ -372,6 +372,78 @@ button {
 .card button:hover {
   background: #a5ffba;
 }
+.card .quiet {
+  min-height: 44px;
+  margin-top: 8px;
+  background: none;
+  color: var(--dim);
+  font-size: 15px;
+  font-weight: 400;
+}
+.card .quiet:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.credits {
+  color: var(--yellow);
+}
+.earned b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.earned span {
+  color: var(--dim);
+  font-size: 15px;
+}
+
+/* Upgrade shop */
+.card.wide {
+  width: min(520px, 100%);
+}
+.purse .credits {
+  font-size: 26px;
+}
+.card .shop li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding: 9px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+.shop small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.shop .stat b {
+  color: var(--green);
+}
+.shop .pips {
+  margin-left: 4px;
+  color: var(--cyan);
+  font-size: 13px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.card .shop button {
+  flex: none;
+  width: 78px;
+  min-height: 46px;
+  background: var(--yellow);
+  font-size: 17px;
+}
+.card .shop button:hover {
+  background: #fff0a0;
+}
+.card .shop button:disabled {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--dim);
+  cursor: default;
+}
+
 :focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: 2px;
@@ -404,4 +476,13 @@ button {
   color: var(--green);
   font: 12px/1.4 ui-monospace, Consolas, monospace;
   pointer-events: none;
+}
+
+/* Room for "Night 10" next to the clock. */
+.clock {
+  min-width: 176px;
+}
+.clock .row {
+  gap: 12px;
+  white-space: nowrap;
 }

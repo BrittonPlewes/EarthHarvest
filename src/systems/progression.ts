@@ -1,0 +1,83 @@
+import type { LevelConfig } from '../config/level';
+import { BASE_STATS, CREDITS, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
+
+/** Everything that carries over from one night to the next. */
+export interface Progress {
+  credits: number;
+  /** The night to play next, starting at 1. */
+  night: number;
+  upgrades: Record<UpgradeId, number>;
+  /** Maps of this playthrough are grown from this number. */
+  seed: number;
+}
+
+export const newProgress = (seed: number): Progress => ({
+  credits: 0,
+  night: 1,
+  upgrades: { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0 },
+  seed,
+});
+
+/** A stat with an upgrade at the given level. */
+export const statAt = (id: UpgradeId, level: number): number => {
+  const u = UPGRADES[id];
+  return BASE_STATS[u.stat] + u.perLevel * level;
+};
+
+export function shipStats(upgrades: Progress['upgrades']): ShipStats {
+  const stats: ShipStats = { ...BASE_STATS };
+  for (const id of UPGRADE_IDS) stats[UPGRADES[id].stat] = statAt(id, upgrades[id]);
+  return stats;
+}
+
+/** Cost of the next level, or null if it is maxed out. */
+export const nextPrice = (p: Progress, id: UpgradeId): number | null => UPGRADES[id].prices[p.upgrades[id]] ?? null;
+
+/** Returns the progress after buying, or null if that isn't possible. */
+export function buy(p: Progress, id: UpgradeId): Progress | null {
+  const price = nextPrice(p, id);
+  if (price === null || price > p.credits) return null;
+  return { ...p, credits: p.credits - price, upgrades: { ...p.upgrades, [id]: p.upgrades[id] + 1 } };
+}
+
+export interface Earnings {
+  delivered: number;
+  bonus: number;
+  total: number;
+}
+
+export function earnings(points: number, quota: number, won: boolean): Earnings {
+  if (!won) {
+    const total = Math.round(points * CREDITS.perPoint * CREDITS.failedShare);
+    return { delivered: total, bonus: 0, total };
+  }
+  const delivered = Math.round(points * CREDITS.perPoint);
+  const bonus = Math.round(Math.max(0, points - quota) * CREDITS.bonusPerPoint);
+  return { delivered, bonus, total: delivered + bonus };
+}
+
+/** Pays out a finished night. A won night moves on to the next; a lost one is played again. */
+export const afterNight = (p: Progress, earned: Earnings, won: boolean): Progress => ({
+  ...p,
+  credits: p.credits + earned.total,
+  night: won ? p.night + 1 : p.night,
+});
+
+/** The level for a given night: a higher quota, and police that respond sooner and in greater numbers. */
+export function nightLevel(base: LevelConfig, night: number): LevelConfig {
+  const n = night - 1;
+  const factor = Math.max(NIGHTS.minHeatFactor, NIGHTS.heatFactor ** n);
+  const extra = NIGHTS.extraCarNights.filter((from) => night >= from);
+  return {
+    ...base,
+    name: `Night ${night}`,
+    quota: Math.min(NIGHTS.maxQuota, base.quota + NIGHTS.quotaPerNight * n),
+    response: [
+      ...base.response,
+      ...extra.map(() => ({ heat: NIGHTS.extraCarHeat, pursuer: 'patrolCar', count: 1 })),
+    ].map((tier) => ({ ...tier, heat: tier.heat * factor })),
+  };
+}
+
+/** Retrying a night gives the same map again. */
+export const nightSeed = (p: Progress): number => p.seed + p.night - 1;

@@ -1,7 +1,5 @@
 export const BEAM = {
   radius: 3.2,
-  /** Upgradeable later. 1 = stock beam; higher lifts faster. */
-  strength: 1,
   liftSpeed: 6,
   /** Mass at which the lift speed is halved. */
   liftHalfSpeedKg: 100,

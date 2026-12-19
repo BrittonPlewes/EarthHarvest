@@ -85,7 +85,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
   smoke.castShadow = false;
   scene.add(smoke);
   let flash = 0;
-  let flashHull: number = SHIP.hull;
+  let flashHull = 0;
 
   const color = new THREE.Color();
   return {
@@ -107,7 +107,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
       flash = hurt ? 1 : Math.max(0, flash - dt * 5);
       hullMaterial.emissive.setRGB(flash, flash * 0.15, flash * 0.1);
       // Smoke gets thicker as the hull gets weaker.
-      const smoking = Math.round((1 - s.hull / SHIP.hull) * SMOKE);
+      const smoking = Math.round((1 - s.hull / s.stats.hull) * SMOKE);
       smoke.count = smoking < 2 ? 0 : smoking;
       for (let i = 0; i < smoke.count; i++) {
         const age = (time * 0.7 + i / SMOKE) % 1;

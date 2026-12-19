@@ -9,8 +9,9 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Phase 1 (minimal playable prototype) is built.
 - Phase 2 (NPC awareness) is built: stages of concern, hiding, phone calls, community heat, patrol cars, hull damage, repair at the mothership, and being shot down. Patrol cars can be lifted, dropped, stranded on mesas, and damaged by things dropped on them.
 - Terrain is built: a bigger desert with rolling hills, low mesas to fly over, tall mesas and spires to fly around (they also block sight and bullets), and cliffs marking the map edge. The ship follows the height of the ground.
-- Next: more flight mechanics.
-- Working locally in `E:\Projects\UFOHarvest`. No git remote yet (GitHub later). Don't run git push or set up remotes until asked.
+- Phase 3 (progression and saves) is built: credits, the upgrade shop between nights, harder nights, and versioned saves in `localStorage`. Tuning lives in `src/config/progression.ts`.
+- Next: Phase 4 (more variety for the desert).
+- Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 
 ## Core loop
 
