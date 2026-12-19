@@ -44,6 +44,11 @@ const hoverOver = (item: Liftable): void => {
 const firstPerson = (): PersonEntity => sim.items.find((i) => i.kind === 'person') as PersonEntity;
 const firstBox = (): Liftable => sim.items.find((i) => i.kind === 'prop' && i.prop === 'cargoBox')!;
 
+const runUntil = (done: () => boolean, maxSec: number): boolean => {
+  for (let t = 0; t < maxSec && !done(); t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, false);
+  return done();
+};
+
 describe('abducting', () => {
   it('lifts a person aboard, which makes the ship heavier', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 1);
@@ -289,10 +294,6 @@ describe('police', () => {
     sim.ship.pos.z = 30;
   };
   const types = (): string[] => sim.drainEvents().map((e) => e.type);
-  const runUntil = (done: () => boolean, maxSec: number): boolean => {
-    for (let t = 0; t < maxSec && !done(); t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, false);
-    return done();
-  };
 
   it('are called by someone in hiding', () => {
     sim = new GameSim(NO_PICKUP, 1);
@@ -334,7 +335,7 @@ describe('police', () => {
     expect(runUntil(() => sim.pursuit.bullets.length > 0, 60)).toBe(true);
     const car = sim.pursuit.pursuers.find((p) => p.officers.length > 0)!;
     expect(car.officers.length).toBe(2);
-    expect(car.aboard).toBe(0);
+    expect(car.aboard.length).toBe(0);
     expect(Math.abs(car.speed)).toBeLessThan(0.5);
   });
 
@@ -348,7 +349,7 @@ describe('police', () => {
     expect(car.recalling).toBe(true);
     expect(car.officers.length).toBe(2);
     expect(runUntil(() => car.officers.length === 0, 12)).toBe(true);
-    expect(car.aboard).toBe(2);
+    expect(car.aboard.length).toBe(2);
     expect(sim.items.length).toBe(0);
   });
 
@@ -434,7 +435,7 @@ describe('militia', () => {
       expect(militia()).toEqual([]); // still getting ready
       run(14, STILL, false);
       expect(types()).toEqual(expect.arrayContaining(['militia-rallying', 'militia-formed']));
-      expect(truck.aboard).toBe(3);
+      expect(truck.aboard.length).toBe(3);
       expect(truck.mode).toBe('searching');
       expect(truck.speed).toBeGreaterThan(3);
       expect(diner().occupants).toBeLessThan(2); // only the one who ran in, at most
@@ -499,12 +500,66 @@ describe('militia', () => {
     expect(police()).toBeGreaterThan(0);
   });
 
+  /** The militia, in its pickup and after the ship, which hovers on open ground. */
+  const onTheHunt = (): Pursuer => {
+    const runner = setUp({ ...withPickup(1), mesas: [], response: [] });
+    const truck = pickup();
+    runIn(runner);
+    run(10, STILL, false);
+    expect(runUntil(() => truck.aboard.length === 3, 12)).toBe(true);
+    const away = { x: -Math.sign(truck.pos.x) * 20, z: 0 };
+    Object.assign(sim.ship.pos, { x: truck.pos.x + away.x, z: truck.pos.z });
+    expect(runUntil(() => truck.mode === 'chasing', 12)).toBe(true);
+    return truck;
+  };
+
+  it('shoots from the back of the pickup while it keeps driving', () => {
+    const truck = onTheHunt();
+    sim.drainEvents();
+    let shots = 0;
+    let onTheMove = 0;
+    let damage = 0;
+    for (let t = 0; t < 20; t += LOOP.stepSec) {
+      sim.ship.hull = SHIP.hull;
+      run(LOOP.stepSec / 2, STILL, false);
+      damage += SHIP.hull - sim.ship.hull;
+      const fired = types().filter((e) => e === 'shot-fired').length;
+      shots += fired;
+      if (Math.abs(truck.speed) > 3) onTheMove += fired;
+    }
+    console.log(`pickup in 20 s: ${shots} shots, ${onTheMove} on the move, ${damage} damage`);
+    expect(shots).toBeGreaterThan(6);
+    expect(onTheMove).toBeGreaterThan(shots * 0.7);
+    expect(damage).toBeGreaterThan(0);
+    expect(truck.officers).toEqual([]); // nobody had to get out
+    expect(truck.aboard.length).toBe(3);
+  });
+
+  it('loses its gunners for a while when the pickup is hit hard', () => {
+    const truck = onTheHunt();
+    const ids = truck.aboard.map((r) => r.id);
+    sim.ship.hull = SHIP.hull;
+    hoverOver(truck);
+    sim.drainEvents();
+    const height = (): number => truck.pos.y - sim.terrain.heightAt(truck.pos.x, truck.pos.z);
+    for (let t = 0; t < 8 && height() < 5; t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, true);
+    expect(truck.air).toBe('lifted');
+    expect(truck.aboard.length).toBe(3); // they hang on, too busy to shoot
+    expect(types()).not.toContain('shot-fired');
+    run(LOOP.stepSec, STILL, false);
+    expect(runUntil(() => truck.officers.length === 2, 5)).toBe(true);
+    expect(truck.aboard.map((r) => r.id)).toEqual(ids.slice(0, 1)); // the driver stays put
+    expect(militia().map((m) => m.id).sort()).toEqual(ids.slice(1).sort());
+    expect(truck.health).toBeGreaterThan(0);
+    expect(runUntil(() => truck.aboard.length === 3, 25)).toBe(true);
+  });
+
   it('shoots, and goes home after losing the ship', () => {
     const runner = setUp({ ...withPickup(1), mesas: [], response: [] });
     hoverOver(pickup());
     sim.ship.pos.x += 5;
     runIn(runner);
-    run(14, STILL, false);
+    run(22, STILL, false); // they climb in first, then open fire
     expect(sim.ship.hull).toBeLessThan(SHIP.hull);
     expect(sim.ship.hull).toBeGreaterThan(0);
     Object.assign(sim.ship.pos, { x: sim.level.mothership.x, z: sim.level.mothership.z });
@@ -624,7 +679,7 @@ describe('lifting and wrecking police cars', () => {
     run(12, STILL, false);
     expect(dist2d(car.pos, { x, z })).toBeLessThan(0.5);
     expect(Math.abs(car.pos.y - y)).toBeLessThan(0.3);
-    expect(car.aboard).toBe(2);
+    expect(car.aboard.length).toBe(2);
   });
 
   it.each([

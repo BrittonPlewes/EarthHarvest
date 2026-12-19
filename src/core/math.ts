@@ -27,3 +27,9 @@ export function limitLength(v: Vec2, max: number): Vec2 {
 
 /** Rotation about the vertical axis, where 0 faces +Z. */
 export const yawQuat = (yaw: number): Quat => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+
+/** Turns a point about the vertical axis. Yaw 0 faces +z. */
+export const rotateYaw = ({ x, z }: Vec2, yaw: number): Vec2 => ({
+  x: x * Math.cos(yaw) + z * Math.sin(yaw),
+  z: z * Math.cos(yaw) - x * Math.sin(yaw),
+});

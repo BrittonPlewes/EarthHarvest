@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { DAMAGE } from '../config/damage';
 import { getPursuer } from '../config/pursuers';
-import { lerp, type Vec3 } from '../core/math';
+import { lerp, yawQuat, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
-import { isActive } from '../systems/vehicles';
+import { gunnersOf, isActive } from '../systems/vehicles';
 import { at, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { modelMaterial } from './modelMaterial';
+import type { Figure } from './peopleView';
 import { roundBox } from './models/shapes';
 import { patrolCar, pickup } from './models/vehicles';
 
@@ -71,11 +72,16 @@ export function createPursuersView(scene: THREE.Object3D) {
   const normal = new THREE.Vector3();
   const tilt = new THREE.Quaternion();
   const forward = new THREE.Vector3(0, 0, 1);
+  const riders: Figure[] = [];
+  const facing = new THREE.Quaternion();
 
   return {
+    /** The gunners in the backs of trucks, as of the last update. */
+    riders: riders as readonly Figure[],
     update(sim: GameSim, ship: Vec3, alpha: number, time: number): void {
       const { pursuers, bullets: shots } = sim.pursuit;
       let puffs = 0;
+      riders.length = 0;
       const n = Math.min(pursuers.length, MAX_CARS);
       bodies.police.count = bodies.militia.count = beacons.count = 0;
       for (let i = 0; i < n; i++) {
@@ -95,6 +101,22 @@ export function createPursuersView(scene: THREE.Object3D) {
         if (!p.loose) rot.premultiply(tilt); // otherwise physics already tilts it
         const wrecked = p.mode === 'wrecked';
         car.compose(pos, rot, one);
+        for (const { rider, spot } of gunnersOf(p)) {
+          const at = new THREE.Vector3(spot.x, spot.y, spot.z).applyMatrix4(car);
+          // Guns up while hunting, arms up while dangling. They lean along with the truck.
+          const hunting = p.mode === 'chasing' && !p.loose;
+          const yaw = hunting ? Math.atan2(ship.x - at.x, ship.z - at.z) - p.yaw : 0;
+          const q = yawQuat(yaw);
+          riders.push({
+            id: rider.id,
+            archetype: getPursuer(p.def).crew.archetype,
+            shirt: rider.shirt,
+            pose: hunting ? 'aim' : p.air === 'grounded' ? 'idle' : 'panic',
+            worried: false,
+            pos: at,
+            rot: rot.clone().multiply(facing.set(q.x, q.y, q.z, q.w)),
+          });
+        }
         // A wreck is squashed and scorched.
         cars.setMatrixAt(slot, wrecked ? m.copy(car).multiply(at(0, -0.12, 0, 0, 0, 0.05, 1.06, 0.72, 0.96)) : car);
         const health = p.health / DAMAGE.vehicleHealth;

@@ -15,6 +15,8 @@ export const DAMAGE = {
   perMomentum: 0.039,
   /** A fall onto a mesa strands a car instead of wrecking it, so it always keeps this much health. */
   strandedHealth: 10,
+  /** A hit at least this bad throws everyone out of the back of a truck. */
+  throwDamage: 8,
   /** How long a crew needs to recover from a hit or a landing. */
   stunSec: 1.5,
   /** Counts as landed after being this slow for this long, or after `maxFallSec` whatever happens. */

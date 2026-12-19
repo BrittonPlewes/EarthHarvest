@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { HEAT } from '../config/heat';
 import type { LevelConfig } from '../config/level';
+import { getArchetype } from '../config/npcs';
 import { DRIVING, getPursuer, type PursuerDef } from '../config/pursuers';
 import type { SimEvent } from '../core/events';
 import { clamp, clamp01, dist2d, lerp, type Vec2 } from '../core/math';
@@ -13,7 +14,7 @@ import { addVehicleBody, distanceToObstacle } from '../physics/physics';
 import type { Terrain } from '../world/terrain';
 import { heatAfterCall, nextHeat, wantedCount } from './heat';
 import { fireBullet, stepBullets } from './projectiles';
-import { isActive, isForgotten, isOutOfAction, letCrewOut, stepFalling } from './vehicles';
+import { gunnersOf, isActive, isForgotten, isOutOfAction, letCrewOut, OFFICER_ID_BASE, spotInWorld, stepFalling } from './vehicles';
 
 const EDGE = 3;
 /** Officers hold their guns this far above the middle of their body. */
@@ -108,8 +109,14 @@ function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: nu
       distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null
     ) break;
   }
+  const { shirts } = getArchetype(def.crew.archetype).look;
+  const aboard = Array.from({ length: def.crew.count }, () => ({
+    id: OFFICER_ID_BASE + state.nextId++,
+    shirt: rng.int(0, shirts.length - 1),
+    reloadSec: def.gun.everySec,
+  }));
   const car = createVehicle(state.nextId++, ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), defId);
-  state.pursuers.push({ ...car, tier, mode: 'searching', goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) }, aboard: def.crew.count });
+  state.pursuers.push({ ...car, tier, mode: 'searching', goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) }, aboard });
   ctx.emit({ type: 'pursuer-arrived', name: def.name });
 }
 
@@ -140,7 +147,7 @@ export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain,
     goal: { x: at.x, z: at.z },
     sighting: 0,
     searchSec: 0,
-    aboard: 0,
+    aboard: [],
     officers: [],
     crewSec: 0,
     recalling: false,
@@ -182,8 +189,13 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
     if (p.mode === 'chasing' && visible) {
       state.lastKnown = { x: ship.pos.x, z: ship.pos.z };
       // Each car takes its own side, so they surround the ship instead of bunching up.
-      const a = p.id * 2.4;
-      p.goal = { x: ship.pos.x + Math.sin(a) * def.standOff, z: ship.pos.z + Math.cos(a) * def.standOff };
+      // With gunners in the back it keeps going around, always heading for a point further along.
+      const circling = def.bed && gunnersOf(p).length > 0;
+      const a = circling
+        ? Math.atan2(p.pos.x - ship.pos.x, p.pos.z - ship.pos.z) + (p.id % 2 ? -1 : 1) * DRIVING.circleAhead
+        : p.id * 2.4;
+      const r = circling ? def.bed!.circle : def.standOff;
+      p.goal = { x: ship.pos.x + Math.sin(a) * r, z: ship.pos.z + Math.cos(a) * r };
     }
   }
 
@@ -212,7 +224,25 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   }
 
   const holding = stepCrew(state, p, def, distance, ctx);
+  if (p.mode === 'chasing') shootFromBed(state, p, def, ctx);
   drive(p, def, holding, ctx);
+}
+
+/** Gunners in the back of a truck fire whenever the ship is in reach, also while driving. */
+function shootFromBed(state: PursuitState, p: Pursuer, def: PursuerDef, ctx: PursuitContext): void {
+  const { ship, rng, dt } = ctx;
+  if (!def.bed || ship.hull <= 0) return;
+  for (const { rider, spot } of gunnersOf(p)) {
+    const from = spotInWorld(p, spot);
+    if (dist2d(from, ship.pos) >= def.gun.range || ctx.terrain.blocks(from, ship.pos)) continue;
+    rider.reloadSec -= dt;
+    if (rider.reloadSec > 0) continue;
+    rider.reloadSec = def.gun.everySec * rng.range(0.85, 1.15);
+    from.y += GUN_HEIGHT;
+    const gun = { ...def.gun, spread: def.gun.spread * def.bed.shake };
+    state.bullets.push(fireBullet(state.nextId++, from, ship.pos, ship.vel, gun, rng));
+    ctx.emit({ type: 'shot-fired' });
+  }
 }
 
 /** Lets officers out, gives them orders, and gets them back in. Returns true while the car must stay put. */
@@ -221,16 +251,18 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
   if (p.officers.length === 0) {
     p.recalling = false;
     if (p.loose) return true;
-    if (p.mode !== 'chasing' || distance > def.deployRange) {
+    if (p.mode !== 'chasing' || distance > def.deployRange || gunnersOf(p).length > 0) {
       p.crewSec = 0;
       return false;
     }
     if (Math.abs(p.speed) < 0.5) p.crewSec += dt;
-    if (p.crewSec >= def.deploySec) letCrewOut(state, p, ctx);
+    if (p.crewSec >= def.deploySec) letCrewOut(p, ctx);
     return true;
   }
 
-  const recall = !p.loose && (p.mode !== 'chasing' || distance > def.recallRange);
+  // Those who belong in the back of a truck climb in again as soon as they can, unless only one is left.
+  const rides = def.bed !== undefined && p.aboard.length + p.officers.length > 1;
+  const recall = !p.loose && (rides || p.mode !== 'chasing' || distance > def.recallRange);
   if (recall !== p.recalling) {
     p.recalling = recall;
     p.crewSec = 0;
@@ -246,7 +278,8 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
         p.officers.splice(p.officers.indexOf(o), 1);
         ctx.items.splice(ctx.items.indexOf(person), 1);
         ctx.world.removeRigidBody(person.body);
-        p.aboard++;
+        // Not everyone in the back is ready at the same moment.
+        p.aboard.push({ id: person.id, shirt: person.shirt, reloadSec: def.gun.everySec * (0.3 + p.aboard.length * 0.3) });
       }
       continue;
     }
@@ -299,7 +332,8 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
   p.sinceJamSec += dt;
   const distance = dist2d(p.pos, p.goal);
   const heading = wrapAngle(Math.atan2(next.x - p.pos.x, next.z - p.pos.z) - p.yaw);
-  const top = p.mode === 'chasing' ? def.speed : def.searchSpeed;
+  const arrived = def.bed && gunnersOf(p).length > 0 && dist2d(p.pos, ctx.ship.pos) < def.bed.circle * 1.5;
+  const top = p.mode === 'chasing' && !arrived ? def.speed : def.searchSpeed;
   const parked = holding || (p.mode === 'chasing' && distance < DRIVING.parkDistance);
   let wanted = parked ? 0 : top * (Math.abs(heading) > 1.2 ? 0.5 : 1);
   let steer = clamp(heading * 2, -1, 1);

@@ -1,6 +1,14 @@
 import type { Vec2, Vec3 } from '../core/math';
 import type { LiftableBase, PersonEntity } from './liftable';
 
+/** Somebody in a vehicle. They look the same when they get out again. */
+export interface Rider {
+  id: number;
+  shirt: number;
+  /** Counts down to their next shot from the back of a truck. */
+  reloadSec: number;
+}
+
 /** A vehicle that hunts the ship. The beam can pick it up, but it never fits aboard. */
 export interface Pursuer extends LiftableBase {
   kind: 'vehicle';
@@ -16,8 +24,8 @@ export interface Pursuer extends LiftableBase {
   sighting: number;
   /** Seconds spent searching since it last saw the ship. */
   searchSec: number;
-  /** Officers sitting in the car, and those out on foot. */
-  aboard: number;
+  /** Officers riding along, the driver first, and those out on foot. */
+  aboard: Rider[];
   officers: { person: PersonEntity; reloadSec: number }[];
   health: number;
   air: 'grounded' | 'lifted' | 'falling';
