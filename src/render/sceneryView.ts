@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 import type { SceneryKind } from '../config/props';
-import { TERRAIN } from '../config/terrain';
-import { lerp } from '../core/math';
 import { createRng } from '../core/rng';
 import { WRECKING } from '../config/structures';
 import type { Structure } from '../entities/structure';
 import type { LevelLayout, SceneryItem } from '../world/generateLevel';
-import type { Road } from '../world/road';
 import type { Terrain } from '../world/terrain';
 import { at, instanced, merged, painted, toonMaterial } from './geometry';
+import { createGround, createRoadMesh } from './groundView';
+import { boulder } from './mesasView';
+import { rockMaterial } from './surfaces';
 
-const SAND = 0xd9a566;
 const CACTUS = 0x4f9a5b;
 
 const DARK = 0x2b2233;
@@ -37,18 +36,14 @@ function vanGeometry(body: number, top: number, extras: THREE.BufferGeometry[]):
 const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus: () =>
     merged([
-      painted(new THREE.CapsuleGeometry(0.4, 2.1, 2, 7), CACTUS, at(0, 1.35, 0)),
-      painted(new THREE.CapsuleGeometry(0.22, 0.7, 2, 6), CACTUS, at(0.95, 1.9, 0)),
-      painted(new THREE.CapsuleGeometry(0.2, 0.5, 2, 6), CACTUS, at(0.55, 1.45, 0, 0, 0, Math.PI / 2)),
-      painted(new THREE.CapsuleGeometry(0.2, 0.5, 2, 6), CACTUS, at(-0.85, 1.5, 0)),
-      painted(new THREE.CapsuleGeometry(0.18, 0.4, 2, 6), CACTUS, at(-0.5, 1.15, 0, 0, 0, Math.PI / 2)),
-      painted(new THREE.IcosahedronGeometry(0.17, 0), 0xff6fa5, at(0, 2.85, 0)),
+      painted(new THREE.CapsuleGeometry(0.4, 2.1, 4, 12), CACTUS, at(0, 1.35, 0)),
+      painted(new THREE.CapsuleGeometry(0.22, 0.7, 3, 8), CACTUS, at(0.95, 1.9, 0)),
+      painted(new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), CACTUS, at(0.55, 1.45, 0, 0, 0, Math.PI / 2)),
+      painted(new THREE.CapsuleGeometry(0.2, 0.5, 3, 8), CACTUS, at(-0.85, 1.5, 0)),
+      painted(new THREE.CapsuleGeometry(0.18, 0.4, 3, 8), CACTUS, at(-0.5, 1.15, 0, 0, 0, Math.PI / 2)),
+      painted(new THREE.SphereGeometry(0.17, 8, 6), 0xff6fa5, at(0, 2.85, 0)),
     ]),
-  rock: () =>
-    merged([
-      painted(new THREE.IcosahedronGeometry(1, 0), 0xa8735a, at(0, 0.35, 0, 0.3, 0.4, 0, 1, 0.8, 0.9)),
-      painted(new THREE.IcosahedronGeometry(0.5, 0), 0xbd8566, at(0.8, 0.15, 0.4, 0, 1, 0.5)),
-    ]),
+  rock: () => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]),
   tent: () =>
     merged([
       painted(new THREE.CylinderGeometry(0.06, 2.5, 2.2, 4), 0xf0643c, at(0, 1.1, 0, 0, Math.PI / 4)),
@@ -142,99 +137,6 @@ const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   },
 };
 
-/** The hills, drawn from the same grid of heights that physics uses. */
-function createGround(terrain: Terrain, seed: number): THREE.Mesh {
-  const { tiles, extent, heights } = terrain.grid;
-  const size = (extent * 2) / tiles;
-  const rng = createRng(seed);
-  const positions = new Float32Array(tiles * tiles * 18);
-  const colors = new Float32Array(positions.length);
-  const c = new THREE.Color();
-  let at = 0;
-  const corner = (row: number, col: number): void => {
-    positions[at] = col * size - extent;
-    positions[at + 1] = heights[row * (tiles + 1) + col]!;
-    positions[at + 2] = row * size - extent;
-    c.toArray(colors, at);
-    at += 3;
-  };
-  // One shade per triangle gives a faceted, low-poly look. Higher ground is paler.
-  const shade = (row: number, col: number): void => {
-    const height = heights[row * (tiles + 1) + col]! / (TERRAIN.hills.height + TERRAIN.bumps.height);
-    c.set(SAND).offsetHSL(rng.range(-0.008, 0.008), 0, rng.range(-0.02, 0.02) + (height - 0.5) * 0.26);
-  };
-  for (let row = 0; row < tiles; row++) {
-    for (let col = 0; col < tiles; col++) {
-      shade(row, col);
-      corner(row, col);
-      corner(row + 1, col);
-      corner(row, col + 1);
-      shade(row + 1, col + 1);
-      corner(row + 1, col + 1);
-      corner(row, col + 1);
-      corner(row + 1, col);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Pieces along each stretch of road. */
-const ROAD_CUTS = 4;
-
-/** The road: a ribbon of asphalt with painted lines, laid over the ground. */
-function createRoadMesh({ points, halfWidth }: Road, terrain: Terrain): THREE.Mesh {
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const color = new THREE.Color();
-  /** The spot `across` meters from the middle, at point `i`. Strips share these, so curves have no gaps. */
-  const beside = (i: number, across: number): { x: number; z: number } => {
-    const a = points[Math.max(0, i - 1)]!;
-    const b = points[Math.min(points.length - 1, i + 1)]!;
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    return { x: points[i]!.x + ((b.z - a.z) / length) * across, z: points[i]!.z - ((b.x - a.x) / length) * across };
-  };
-  /** Same, at a share `t` of the way to the next point. */
-  const corner = (i: number, t: number, across: number, lift: number): [number, number, number] => {
-    const p = beside(i, across);
-    const q = beside(i + 1, across);
-    const x = lerp(p.x, q.x, t);
-    const z = lerp(p.z, q.z, t);
-    return [x, terrain.heightAt(x, z) + lift, z];
-  };
-  // Cut into small pieces, so it hugs the ground and no bump pokes through.
-  const strip = (i: number, from: number, to: number, shade: number, lift: number): void => {
-    color.set(shade);
-    for (let cut = 0; cut < ROAD_CUTS; cut++) {
-      const t = cut / ROAD_CUTS;
-      const next = (cut + 1) / ROAD_CUTS;
-      const a = corner(i, t, from, lift);
-      const b = corner(i, t, to, lift);
-      const c = corner(i, next, from, lift);
-      const d = corner(i, next, to, lift);
-      positions.push(...a, ...c, ...b, ...b, ...c, ...d);
-      for (let k = 0; k < 6; k++) colors.push(color.r, color.g, color.b);
-    }
-  };
-  for (let i = 0; i < points.length - 1; i++) {
-    for (let across = -halfWidth; across < halfWidth; across += 1) strip(i, across, across + 1, 0x5d5566, 0.14);
-    for (const edge of [0.45 - halfWidth, halfWidth - 0.45]) strip(i, edge - 0.1, edge + 0.1, 0xe9e4da, 0.18);
-    if (i % 2 === 0) strip(i, -0.14, 0.14, 0xffd14d, 0.18);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 const lies = new THREE.Matrix4();
 const GONE = new THREE.Vector3(0.0001, 0.0001, 0.0001);
 /** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
@@ -271,9 +173,11 @@ const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = {
 
 /** Everything that never moves, unless it gets wrecked. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[]) {
-  scene.add(createGround(terrain, seed));
+  scene.add(createGround(terrain, layout, seed));
   if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
   const material = toonMaterial();
+  const stone = rockMaterial();
+  const smooth = new THREE.MeshLambertMaterial({ vertexColors: true });
   const place = (s: SceneryItem): THREE.Matrix4 => at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale);
   const meshes: Partial<Record<SceneryKind, { mesh: THREE.InstancedMesh; items: SceneryItem[] }>> = {};
   const remains: Partial<Record<SceneryKind, THREE.InstancedMesh>> = {};
@@ -313,7 +217,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
   };
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
     const items = layout.scenery.filter((s) => s.kind === kind);
-    const mesh = instanced(GEOMETRY[kind](), material, items.length);
+    const mesh = instanced(GEOMETRY[kind](), kind === 'rock' ? stone : kind === 'cactus' ? smooth : material, items.length);
     items.forEach((s, i) => mesh.setMatrixAt(i, place(s)));
     scene.add(mesh);
     meshes[kind] = { mesh, items };

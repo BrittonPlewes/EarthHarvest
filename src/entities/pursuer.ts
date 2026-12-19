@@ -35,6 +35,9 @@ export interface Pursuer extends LiftableBase {
   recalling: boolean;
   stuckSec: number;
   reverseSec: number;
+  /** Times it got stuck in a row, and how long ago the last one was. It tries harder each time. */
+  jams: number;
+  sinceJamSec: number;
 }
 
 export interface Bullet {

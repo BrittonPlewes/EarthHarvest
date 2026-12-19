@@ -93,11 +93,14 @@ export const DRIVING = {
   mesaMargin: 5,
   /** Close enough to its chosen spot to stop. */
   parkDistance: 3,
-  /** Barely moving for this long counts as stuck, so it backs up for a moment. */
   /** The militia goes home after searching in vain for this long. */
   giveUpSec: 45,
+  /** Barely moving for this long counts as stuck, so it backs up for a moment. */
   stuckSec: 0.6,
   reverseSec: 1,
+  /** Stuck again within this time: it backs up further, up to this many times as far. */
+  jamSec: 6,
+  maxJams: 4,
   /** Stays this far outside the mothership's drop-off circle. */
   mothershipMargin: 14,
   /** How close officers must get to climb back in, and how long before they manage it regardless. */

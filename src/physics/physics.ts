@@ -4,7 +4,7 @@ import { NPC_BODY } from '../config/npcs';
 import { PHYSICS } from '../config/physics';
 import type { ObstacleShape } from '../config/props';
 import { yawQuat, type Vec2, type Vec3 } from '../core/math';
-import { mesaOutline } from '../world/mesaShape';
+import { mesaSolid } from '../world/mesaShape';
 import type { Terrain } from '../world/terrain';
 
 let ready: Promise<void> | null = null;
@@ -31,8 +31,10 @@ export function createWorld(terrain: Terrain): RAPIER.World {
       .setCollisionGroups(groups(GROUND_GROUP, ALL)),
   );
   for (const m of terrain.mesas) {
-    const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(mesaOutline(m).flatMap((p) => [p.x, p.y, p.z])));
-    if (hull) world.createCollider(hull.setFriction(0.9));
+    const { vertices, indices } = mesaSolid(m);
+    // Oriented: solid all the way through, instead of just a skin.
+    const flags = RAPIER.TriMeshFlags.ORIENTED | RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES;
+    world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices, flags).setFriction(0.6));
   }
   return world;
 }

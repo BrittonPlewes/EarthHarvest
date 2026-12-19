@@ -13,7 +13,8 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Phase 4 (desert variety) is built: a road with a truck stop (`src/world/road.ts`, `src/config/road.ts`), hippie camps, and truckers. Camp kinds and their rosters are data in `src/config/level.ts`. Nothing drives on the road yet.
 - A first militia is built (`src/systems/militia.ts`): if someone runs into the diner while at least two truckers are inside and a pickup is parked outside, the truckers arm themselves and drive after the ship. The militia comes instead of the police: nobody in the diner calls, and no new patrol cars set off while it is out. Lifting the pickup away first stops them, and then they call the police after all.
 - Phase 5 (destruction) is built: tents, vans, trucks, the diner, fuel pumps and the donut sign have health (`src/config/structures.ts`) and are wrecked by dropping things on them (`src/systems/wrecking.ts`). Wrecked hiding places throw everyone out, fuel pumps explode, and the noise alarms people.
-- Next: Phase 6 (rural biome).
+- Graphics pass, part 1 is done: smooth ground with sand, gravel and mud textures, and weathered, layered mesas. `src/world/mesaShape.ts` defines each mesa's shape for physics, flying, sight and rendering alike. Textures are made by code in `src/render/textures.ts` and applied by the materials in `src/render/surfaces.ts`.
+- Next: graphics pass, part 2 (people, vehicles and tents), then Phase 6 (rural biome).
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 
 ## Core loop
@@ -30,7 +31,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - **Three.js** for rendering, **Rapier** (`@dimforge/rapier3d-compat`, which embeds its WASM and works with Vite with no plugin) for physics, **TypeScript** (strict), **Vite** for dev server and bundling.
 - Runs in modern desktop and mobile browsers. Test on both.
 - **Camera:** 3D world, fixed 3/4 (isometric-ish, angled down) follow camera.
-- **Art:** cartoony, low-poly, but leave room for interesting terrain, physics and lighting (the day/night cycle is a gameplay mechanic, so lighting matters).
+- **Art:** cartoony with smooth shapes and textured surfaces, not a faceted low-poly look, but leave room for interesting terrain, physics and lighting (the day/night cycle is a gameplay mechanic, so lighting matters).
 - **Audio:** simple SFX early on (beam hum, abduction, sirens). A proper soundtrack later.
 - **Saves:** `localStorage` (or IndexedDB if it outgrows it). Version the save format and migrate old saves instead of breaking them.
 

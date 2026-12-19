@@ -1,7 +1,8 @@
 import { ROAD } from '../config/road';
-import { MESA, TERRAIN } from '../config/terrain';
+import { TERRAIN } from '../config/terrain';
 import { clamp, clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
+import { createMesaShape, mesaHeightAt, mesaRadiusAt, type MesaShape } from './mesaShape';
 import { nearestOnRoad, type Road } from './road';
 
 export interface MesaSpot extends Vec2 {
@@ -13,6 +14,7 @@ export interface Mesa extends MesaSpot {
   /** Ground height at its middle, and the height of its flat top. */
   base: number;
   top: number;
+  shape: MesaShape;
 }
 
 /** The ground as a grid of heights, shared by physics and rendering so both match exactly. */
@@ -76,9 +78,8 @@ function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { rad
   return { tiles, extent, heights };
 }
 
-/** Radius of a mesa at a given height above sea level. */
-export const mesaRadiusAt = (m: Mesa, y: number): number =>
-  m.radius * lerp(1, MESA.taper, clamp01((y - m.base) / m.height));
+/** How finely lines are checked against rock, in meters. */
+const LINE_STEP = 1.2;
 
 /** Whether a straight line passes through a mesa. `pad` widens the rock a little. */
 export function lineHitsMesa(m: Mesa, a: Vec3, b: Vec3, pad = 0): boolean {
@@ -86,9 +87,8 @@ export function lineHitsMesa(m: Mesa, a: Vec3, b: Vec3, pad = 0): boolean {
   const dz = b.z - a.z;
   const fx = a.x - m.x;
   const fz = a.z - m.z;
-  const r = m.radius * ((1 + MESA.taper) / 2) + pad;
   const qa = dx * dx + dz * dz;
-  const qc = fx * fx + fz * fz - r * r;
+  const qc = fx * fx + fz * fz - (m.radius + pad) ** 2;
   let from = 0;
   let to = 1;
   if (qa < 1e-6) {
@@ -102,9 +102,21 @@ export function lineHitsMesa(m: Mesa, a: Vec3, b: Vec3, pad = 0): boolean {
     to = Math.min(1, (-half + root) / qa);
     if (from >= to) return false;
   }
-  // The line is straight, so it is lowest at one end of the stretch above the rock.
-  return Math.min(lerp(a.y, b.y, from), lerp(a.y, b.y, to)) < m.top;
+  // The line is straight, so it is lowest at one end of the stretch that could touch the rock.
+  if (Math.min(lerp(a.y, b.y, from), lerp(a.y, b.y, to)) >= m.top) return false;
+  const steps = Math.max(1, Math.ceil(((to - from) * Math.hypot(dx, dz, b.y - a.y)) / LINE_STEP));
+  for (let i = 0; i <= steps; i++) {
+    const t = lerp(from, to, i / steps);
+    const y = lerp(a.y, b.y, t);
+    if (y >= m.top) continue;
+    const x = fx + dx * t;
+    const z = fz + dz * t;
+    if (Math.hypot(x, z) < mesaRadiusAt(m, Math.atan2(x, z), y) + pad) return true;
+  }
+  return false;
 }
+
+const directionFrom = (m: Vec2, p: Vec2): number => Math.atan2(p.x - m.x, p.z - m.z);
 
 export class Terrain {
   readonly grid: HeightGrid;
@@ -122,12 +134,12 @@ export class Terrain {
     road: Road | null = null,
   ) {
     this.grid = buildGrid(halfSize, seed, flats, road);
-    const settle = (s: MesaSpot): Mesa => {
+    const settle = (s: MesaSpot, isRim: boolean): Mesa => {
       const base = this.heightAt(s.x, s.z);
-      return { ...s, base, top: base + s.height };
+      return { ...s, base, top: base + s.height, shape: createMesaShape(s, base, isRim, (x, z) => this.heightAt(x, z)) };
     };
-    this.mesas = mesas.map(settle);
-    this.rim = rim.map(settle);
+    this.mesas = mesas.map((m) => settle(m, false));
+    this.rim = rim.map((m) => settle(m, true));
   }
 
   /** Height of the ground, ignoring rock formations. */
@@ -150,18 +162,34 @@ export class Terrain {
       : h11 + (h10 - h11) * (1 - fx) + (h01 - h11) * (1 - fz);
   }
 
-  /** Height of whatever is on top: the ground, or the top of a rock formation shorter than `maxRock`. */
+  /** Height of whatever can be stood on: the ground, or the flat top of a rock formation shorter than `maxRock`. */
   surfaceAt(x: number, z: number, maxRock = Infinity): number {
     let y = this.heightAt(x, z);
     for (const m of this.mesas) {
-      if (m.height < maxRock && dist2d(m, { x, z }) < m.radius * MESA.taper) y = Math.max(y, m.top);
+      if (m.height < maxRock && this.isOver(m, { x, z }, 0)) y = Math.max(y, m.top);
     }
     return y;
   }
 
+  /** Height of whatever can be seen from above, slopes of rock included. */
+  skinAt(x: number, z: number): number {
+    let y = this.heightAt(x, z);
+    for (const m of this.mesas) {
+      const d = dist2d(m, { x, z });
+      if (d < m.radius) y = Math.max(y, mesaHeightAt(m, directionFrom(m, { x, z }), d) ?? y);
+    }
+    return y;
+  }
+
+  /** Whether `p` is above the flat top of a mesa, give or take `margin`. */
+  private isOver(m: Mesa, p: Vec2, margin: number): boolean {
+    const d = dist2d(m, p);
+    return d < m.radius + margin && d < mesaRadiusAt(m, directionFrom(m, p), m.top) + margin;
+  }
+
   /** Whether something at `p` rests on top of a rock formation. */
   isOnMesa(p: Vec3): boolean {
-    return this.mesas.some((m) => p.y > m.top - 0.5 && dist2d(m, p) < m.radius * MESA.taper + 1);
+    return this.mesas.some((m) => p.y > m.top - 0.5 && this.isOver(m, p, 1));
   }
 
   /** Whether rock hides two points from each other. */
@@ -172,7 +200,10 @@ export class Terrain {
   /** Whether a point is inside rock or underground. */
   isSolid(p: Vec3): boolean {
     if (p.y < this.heightAt(p.x, p.z)) return true;
-    return this.mesas.some((m) => p.y < m.top && dist2d(m, p) < mesaRadiusAt(m, p.y));
+    return this.mesas.some((m) => {
+      const d = dist2d(m, p);
+      return p.y < m.top && d < m.radius && d < mesaRadiusAt(m, directionFrom(m, p), p.y);
+    });
   }
 
   /** Moves a ground position out of any rock it is in, leaving `margin` to spare. */
@@ -225,11 +256,20 @@ export class Terrain {
       for (const m of list) {
         if (m.height < flyOver || m.top < p.y) continue;
         const d = dist2d(m, { x, z });
-        const keep = mesaRadiusAt(m, p.y) + radius;
-        if (d >= keep) continue;
-        normal = d > 0.01 ? { x: (x - m.x) / d, z: (z - m.z) / d } : { x: 1, z: 0 };
-        x = m.x + normal.x * keep;
-        z = m.z + normal.z * keep;
+        if (d >= m.radius + radius) continue;
+        const a = directionFrom(m, { x, z });
+        const r = mesaRadiusAt(m, a, p.y);
+        // The wall isn't round, so it doesn't face straight away from the middle.
+        const slant = (mesaRadiusAt(m, a + 0.1, p.y) - mesaRadiusAt(m, a - 0.1, p.y)) / 0.2 / r;
+        const facing = 1 / Math.hypot(1, slant);
+        const gap = (d - r) * facing;
+        if (gap >= radius) continue;
+        normal = {
+          x: (Math.sin(a) - Math.cos(a) * slant) * facing,
+          z: (Math.cos(a) + Math.sin(a) * slant) * facing,
+        };
+        x += normal.x * (radius - gap);
+        z += normal.z * (radius - gap);
       }
     }
     return normal && { x, z, normal };

@@ -145,7 +145,7 @@ export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain,
     crewSec: 0,
     recalling: false,
     stuckSec: 0,
-    reverseSec: 0,
+    reverseSec: 0, jams: 0, sinceJamSec: 0,
   };
 }
 
@@ -296,6 +296,7 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
   const { dt, world, terrain } = ctx;
   const next = terrain.routeTo(p.pos, p.goal, DRIVING.mesaMargin);
   if (holding) p.reverseSec = p.stuckSec = 0;
+  p.sinceJamSec += dt;
   const distance = dist2d(p.pos, p.goal);
   const heading = wrapAngle(Math.atan2(next.x - p.pos.x, next.z - p.pos.z) - p.yaw);
   const top = p.mode === 'chasing' ? def.speed : def.searchSpeed;
@@ -306,7 +307,7 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
   if (p.reverseSec > 0) {
     p.reverseSec -= dt;
     wanted = -top * 0.5;
-    steer = p.id % 2 ? 1 : -1;
+    steer = (p.id + p.jams) % 2 ? 1 : -1;
   } else if (!parked) {
     // Two feelers ahead: turn away from whichever finds something closer.
     const left = distanceToObstacle(world, terrain, p.pos, p.yaw + DRIVING.whiskerAngle, DRIVING.lookAhead);
@@ -319,7 +320,11 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
     p.stuckSec = Math.hypot(v.x, v.z) < 1 ? p.stuckSec + dt : 0;
     if (p.stuckSec > DRIVING.stuckSec) {
       p.stuckSec = 0;
-      p.reverseSec = DRIVING.reverseSec;
+      p.jams = p.sinceJamSec < DRIVING.jamSec ? p.jams + 1 : 1;
+      p.sinceJamSec = 0;
+      p.reverseSec = DRIVING.reverseSec * Math.min(p.jams, DRIVING.maxJams);
+      // Whatever it is looking for, it can't get there this way. Arriving makes it pick another spot.
+      if (p.mode === 'searching' && p.jams >= DRIVING.maxJams) p.goal = { x: p.pos.x, z: p.pos.z };
     }
   }
 

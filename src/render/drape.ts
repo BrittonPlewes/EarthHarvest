@@ -8,7 +8,7 @@ export function createDrape(mesh: THREE.Mesh, terrain: Terrain, lift: number): (
   return (x, z) => {
     mesh.position.set(x, 0, z);
     for (let i = 0; i < position.count; i++) {
-      position.setY(i, terrain.surfaceAt(x + position.getX(i), z + position.getZ(i)) + lift);
+      position.setY(i, terrain.skinAt(x + position.getX(i), z + position.getZ(i)) + lift);
     }
     position.needsUpdate = true;
   };

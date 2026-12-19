@@ -13,6 +13,8 @@ import { addBoxBody, initPhysics, rayToGround } from '../src/physics/physics';
 import { enterShelter } from '../src/systems/npc/hiding';
 import type { NpcWorld } from '../src/systems/npc/npcWorld';
 import { reportCall } from '../src/systems/pursuit';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { around, mesaRadiusAt } from '../src/world/mesaShape';
 import { generateLevel } from '../src/world/generateLevel';
 import type { Mesa } from '../src/world/terrain';
 
@@ -894,6 +896,46 @@ describe('terrain', () => {
       return overTop;
     };
     for (const m of sim.terrain.mesas) expect(cross(m)).toBe(m.height < SHIP.altitude);
+  });
+
+  it('has the same rock shapes in physics as in the game', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 4);
+    sim.world.step(); // makes the rock visible to ray casts
+    let worst = 0;
+    for (const m of sim.terrain.mesas) {
+      const widest = Math.max(...Array.from({ length: 16 }, (_, i) => mesaRadiusAt(m, i, m.base)));
+      expect(widest).toBeLessThanOrEqual(m.radius + 0.01);
+      if (m.height < 15) continue; // hills and cactuses can be in front of low ones
+      // Not exactly along the edges, where rays can slip through.
+      for (let a = 0.05; a < Math.PI * 2; a += Math.PI / 8) {
+        const y = m.base + m.height * 0.8;
+        const far = m.radius + 1;
+        const dir = { x: -Math.sin(a), y: 0, z: -Math.cos(a) };
+        const ray = new RAPIER.Ray({ x: m.x - dir.x * far, y, z: m.z - dir.z * far }, dir);
+        const hit = sim.world.castRay(ray, far, true);
+        expect(hit).not.toBeNull();
+        worst = Math.max(worst, Math.abs(far - hit!.timeOfImpact - mesaRadiusAt(m, a, y)));
+      }
+    }
+    expect(worst).toBeLessThan(0.35);
+  });
+
+  it('lets nothing come to rest on the rubble at the foot of a mesa', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim.items.length = 0;
+    const { name, massKg, value, half } = PROPS.crate;
+    const dropped = sim.terrain.mesas.filter((m) => m.radius > 8).flatMap((m) =>
+      [0.5, 2.1, 3.7, 5.3].map((a, i) => {
+        const d = m.radius * around(m.shape.outline, a) * 0.93;
+        const at = { x: m.x + Math.sin(a) * d, z: m.z + Math.cos(a) * d };
+        const body = addBoxBody(sim.world, { ...at, y: sim.terrain.skinAt(at.x, at.z) + 1.5 }, 0, half, massKg);
+        const item: Liftable = { kind: 'prop', id: 900 + sim.items.length + i, prop: 'crate', name, massKg, value, body, ...initialTransform(body) };
+        sim.items.push(item);
+        return item;
+      }),
+    );
+    run(6, STILL, false);
+    for (const p of dropped) expect(aboveGround(p)).toBeLessThan(half * 1.8 + 0.5);
   });
 
   it('keeps people and ship on the map, and nobody falls through the ground', () => {

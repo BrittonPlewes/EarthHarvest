@@ -127,7 +127,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
       lights.instanceMatrix.needsUpdate = true;
       if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
 
-      const ground = terrain.surfaceAt(x, z);
+      const ground = terrain.skinAt(x, z);
       cone.visible = rings.visible = beam.on;
       spot.intensity = beam.on ? 700 : 0;
       spot.position.set(x, y - 0.8, z);
