@@ -4,6 +4,7 @@ import { NPC_BODY } from '../config/npcs';
 import { PHYSICS } from '../config/physics';
 import type { ObstacleShape } from '../config/props';
 import { yawQuat, type Vec2, type Vec3 } from '../core/math';
+import { archSolid } from '../world/arch';
 import { mesaSolid } from '../world/mesaShape';
 import type { Terrain } from '../world/terrain';
 
@@ -35,6 +36,12 @@ export function createWorld(terrain: Terrain): RAPIER.World {
     // Oriented: solid all the way through, instead of just a skin.
     const flags = RAPIER.TriMeshFlags.ORIENTED | RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES;
     world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices, flags).setFriction(0.6));
+  }
+  for (const a of terrain.arches) {
+    const { vertices, indices } = archSolid(a);
+    // Slippery, so nothing stays on top of it.
+    const shell = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+    world.createCollider(shell.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min));
   }
   return world;
 }

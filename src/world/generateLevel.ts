@@ -3,9 +3,9 @@ import type { PropId, SceneryKind } from '../config/props';
 import type { RoadConfig } from '../config/road';
 import { dist2d, type Vec2 } from '../core/math';
 import { createRng, type Rng } from '../core/rng';
-import { TERRAIN } from '../config/terrain';
+import { BROADSIDE, FORMATIONS, TERRAIN } from '../config/terrain';
 import { createRoad, roadGap, type Road } from './road';
-import type { MesaSpot } from './terrain';
+import type { FormationSpot, MesaSpot } from './terrain';
 
 export interface SceneryItem extends Vec2 {
   kind: SceneryKind;
@@ -20,7 +20,7 @@ export interface LevelLayout {
   indoors: { archetype: string; scenery: SceneryItem }[];
   /** Parked vehicles. */
   vehicles: (Vec2 & { def: string; yaw: number })[];
-  mesas: MesaSpot[];
+  mesas: FormationSpot[];
   rim: MesaSpot[];
   road: Road | null;
   /** Places that need level ground. */
@@ -186,7 +186,12 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
       const radius = rng.range(...kind.radius);
       const p = findSpot(radius + kind.gap);
       if (!p) continue;
-      layout.mesas.push({ ...p, radius, height: rng.range(...kind.height), yaw: rng.range(0, Math.PI * 2) });
+      const { formation } = kind;
+      const turn = rng.range(-1, 1);
+      const single = formation !== 'arch' && FORMATIONS[formation].length === 1;
+      const yaw = single ? turn * Math.PI : BROADSIDE.yaw + turn * BROADSIDE.spread;
+      layout.mesas.push({ ...p, formation, radius, height: rng.range(...kind.height), yaw });
+      if (formation === 'arch') layout.flats.push({ ...p, radius }); // so there is the same room everywhere underneath
       claim(p, radius + kind.gap);
       // Small things may stand closer to the rock than other rocks do.
       occupied.push({ ...p, r: radius + 1 });

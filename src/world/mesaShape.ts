@@ -1,4 +1,4 @@
-import { MESA } from '../config/terrain';
+import { MESA, ROCK_FORMS, type RockForm, type RockFormId } from '../config/terrain';
 import { clamp, lerp, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
 import type { Mesa, MesaSpot } from './terrain';
@@ -19,14 +19,12 @@ export interface MesaShape {
 const COUNT = MESA.directions;
 const TURN = Math.PI * 2;
 
-export function createMesaShape(m: MesaSpot, base: number, isRim: boolean, groundAt: (x: number, z: number) => number): MesaShape {
+export function createMesaShape(m: MesaSpot, form: RockFormId, base: number, groundAt: (x: number, z: number) => number): MesaShape {
   // From its own numbers, so shapes don't affect what else is generated.
   const rng = createRng(Math.round(m.x * 977) ^ Math.imul(Math.round(m.z * 991), 668265263) ^ Math.round(m.yaw * 1e6));
-  const isSpire = m.height > m.radius * MESA.spire;
-  const [narrowest, roundest] = isRim ? MESA.width.rim : isSpire ? MESA.width.spire : MESA.width.mesa;
-  const width = rng.range(narrowest, roundest);
-  const bulge = isRim ? MESA.bulge.rim : MESA.bulge.mesa;
-  const waves = [2, 3, 4, 5, 7].map((k) => ({ k, size: (rng.range(0.3, 1) * bulge) / Math.sqrt(k), phase: rng.range(0, TURN) }));
+  const look: RockForm = ROCK_FORMS[form];
+  const width = rng.range(...look.width);
+  const waves = [2, 3, 4, 5, 7].map((k) => ({ k, size: (rng.range(0.3, 1) * look.bulge) / Math.sqrt(k), phase: rng.range(0, TURN) }));
   const outline = Float32Array.from({ length: COUNT }, (_, i) => {
     const a = (i / COUNT) * TURN;
     const oval = width / Math.hypot(Math.cos(a - m.yaw) * width, Math.sin(a - m.yaw));
@@ -36,18 +34,16 @@ export function createMesaShape(m: MesaSpot, base: number, isRim: boolean, groun
   for (let i = 0; i < COUNT; i++) outline[i]! /= widest;
 
   const top = base + m.height;
-  const [least, most] = isSpire ? MESA.scree.spire : MESA.scree.mesa;
-  const apron = rng.range(least, most);
-  const steepness = MESA.scree.steepness * m.radius;
+  const apron = rng.range(...look.scree);
+  const steepness = look.steepness * m.radius;
   const cliff = 1 - apron;
-  const lean = rng.range(...MESA.lean);
+  const lean = rng.range(...look.lean);
   const steps: MesaShape['steps'] = [];
   let share = cliff;
-  const { shoulder } = MESA;
-  const hasShoulder = !isSpire && m.height > shoulder.minHeight && rng.next() < shoulder.chance;
+  const hasShoulder = rng.next() < look.shoulder;
   if (hasShoulder) {
-    const y = base + m.height * rng.range(...shoulder.at);
-    const inset = rng.range(...shoulder.inset);
+    const y = base + m.height * rng.range(...MESA.shoulderAt);
+    const inset = rng.range(...look.inset);
     share -= lean / 2;
     steps.push({ y, share });
     share -= inset;

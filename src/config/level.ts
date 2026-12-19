@@ -72,14 +72,17 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
   crates: { crate: 20, cargoBox: 10 },
   scenery: { cactus: 110, rock: 70 },
   mesas: [
-    // Tall: fly around these.
-    { count: 7, radius: [9, 16], height: [20, 32], gap: 8 },
-    // Spires: tall and narrow.
-    { count: 8, radius: [3.5, 5.5], height: [22, 36], gap: 8 },
+    // Tall: fly around these, or through the arches, whose height follows from the ship's.
+    // Much taller, and the camera wouldn't show their tops.
+    { formation: 'arch', count: 3, radius: [15, 17.5], height: [20, 20], gap: 7 },
+    { formation: 'mitten', count: 3, radius: [12, 16], height: [20, 25], gap: 8 },
+    { formation: 'butte', count: 4, radius: [10, 17], height: [17.5, 24], gap: 8 },
+    { formation: 'sisters', count: 2, radius: [10, 12.5], height: [22, 27], gap: 8 },
+    { formation: 'spire', count: 3, radius: [4.2, 6], height: [18, 26], gap: 8 },
     // Low: fly over these.
-    { count: 12, radius: [5, 14], height: [3, 6.5], gap: 3 },
+    { formation: 'low', count: 12, radius: [5, 14], height: [3, 6.5], gap: 3 },
   ],
-  rim: { radius: [12, 17], height: [18, 34] },
+  rim: { radius: [12, 17], height: [18, 28] },
   clearRadius: 22,
   roster: [
     { archetype: 'camper', weight: 3 },

@@ -30,7 +30,7 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
   const red = new THREE.Color(LAND.redSand);
   const pale = new THREE.Color(LAND.paleSand);
   const c = new THREE.Color();
-  const rocks = [...terrain.mesas, ...terrain.rim];
+  const rocks = [...terrain.mesas, ...terrain.rim, ...terrain.arches.flatMap((a) => a.feet)];
   const salt = seed % 1000;
   for (let i = 0; i < n * n; i++) {
     const p = { x: (i % n) * size - extent, z: Math.floor(i / n) * size - extent };

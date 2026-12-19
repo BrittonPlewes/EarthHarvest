@@ -1,7 +1,8 @@
 import { ROAD } from '../config/road';
-import { TERRAIN } from '../config/terrain';
+import { FORMATIONS, TERRAIN, type FormationId, type FormationPart, type RockFormId } from '../config/terrain';
 import { clamp, clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
+import { createArch, isInArch, lineHitsArch, type Arch, type Bead } from './arch';
 import { createMesaShape, mesaHeightAt, mesaRadiusAt, type MesaShape } from './mesaShape';
 import { nearestOnRoad, type Road } from './road';
 
@@ -10,7 +11,12 @@ export interface MesaSpot extends Vec2 {
   height: number;
   yaw: number;
 }
+/** Where a whole formation stands. It may be made of several mesas. */
+export interface FormationSpot extends MesaSpot {
+  formation: FormationId;
+}
 export interface Mesa extends MesaSpot {
+  form: RockFormId;
   /** Ground height at its middle, and the height of its flat top. */
   base: number;
   top: number;
@@ -80,6 +86,8 @@ function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { rad
 
 /** How finely lines are checked against rock, in meters. */
 const LINE_STEP = 1.2;
+/** How far a flyer reaches above and below its middle. */
+const FLYER_HALF_HEIGHT = 1;
 
 /** Whether a straight line passes through a mesa. `pad` widens the rock a little. */
 export function lineHitsMesa(m: Mesa, a: Vec3, b: Vec3, pad = 0): boolean {
@@ -124,22 +132,44 @@ export class Terrain {
   readonly mesas: readonly Mesa[];
   /** Cliffs around the edge. */
   readonly rim: readonly Mesa[];
+  readonly arches: readonly Arch[];
+  /** What to walk and drive around: whole formations, and the legs of arches. */
+  private readonly obstacles: readonly (Vec2 & { radius: number })[];
 
   constructor(
     halfSize: number,
     seed: number,
     flats: readonly (Vec2 & { radius: number })[],
-    mesas: readonly MesaSpot[],
+    formations: readonly FormationSpot[],
     rim: readonly MesaSpot[],
     road: Road | null = null,
   ) {
     this.grid = buildGrid(halfSize, seed, flats, road);
-    const settle = (s: MesaSpot, isRim: boolean): Mesa => {
+    const settle = ({ x, z, radius, height, yaw }: MesaSpot, form: RockFormId): Mesa => {
+      const s = { x, z, radius, height, yaw };
       const base = this.heightAt(s.x, s.z);
-      return { ...s, base, top: base + s.height, shape: createMesaShape(s, base, isRim, (x, z) => this.heightAt(x, z)) };
+      return { ...s, form, base, top: base + height, shape: createMesaShape(s, form, base, (px, pz) => this.heightAt(px, pz)) };
     };
-    this.mesas = mesas.map((m) => settle(m, false));
-    this.rim = rim.map((m) => settle(m, true));
+    const rocks = formations.filter((f) => f.formation !== 'arch');
+    this.mesas = rocks.flatMap((f) => {
+      const parts: readonly FormationPart[] = f.formation === 'arch' ? [] : FORMATIONS[f.formation];
+      return parts.map((part, i) => {
+        const out = part.along * f.radius;
+        return settle(
+          {
+            x: f.x + Math.sin(f.yaw) * out,
+            z: f.z + Math.cos(f.yaw) * out,
+            radius: f.radius * part.radius,
+            height: f.height * part.height,
+            yaw: f.yaw + i * 1.9,
+          },
+          part.form,
+        );
+      });
+    });
+    this.rim = rim.map((m) => settle(m, 'rim'));
+    this.arches = formations.filter((f) => f.formation === 'arch').map((f) => createArch(f, this.heightAt(f.x, f.z)));
+    this.obstacles = [...rocks, ...this.arches.flatMap((a) => a.feet)];
   }
 
   /** Height of the ground, ignoring rock formations. */
@@ -194,12 +224,12 @@ export class Terrain {
 
   /** Whether rock hides two points from each other. */
   blocks(a: Vec3, b: Vec3): boolean {
-    return this.mesas.some((m) => lineHitsMesa(m, a, b));
+    return this.mesas.some((m) => lineHitsMesa(m, a, b)) || this.arches.some((arch) => lineHitsArch(arch, a, b));
   }
 
   /** Whether a point is inside rock or underground. */
   isSolid(p: Vec3): boolean {
-    if (p.y < this.heightAt(p.x, p.z)) return true;
+    if (p.y < this.heightAt(p.x, p.z) || this.arches.some((a) => isInArch(a, p))) return true;
     return this.mesas.some((m) => {
       const d = dist2d(m, p);
       return p.y < m.top && d < m.radius && d < mesaRadiusAt(m, directionFrom(m, p), p.y);
@@ -209,7 +239,7 @@ export class Terrain {
   /** Moves a ground position out of any rock it is in, leaving `margin` to spare. */
   pushOut(p: Vec2, margin: number): Vec2 {
     let { x, z } = p;
-    for (const m of this.mesas) {
+    for (const m of this.obstacles) {
       const d = dist2d(m, { x, z });
       const keep = m.radius + margin;
       if (d >= keep) continue;
@@ -225,9 +255,9 @@ export class Terrain {
     const total = dist2d(from, goal);
     if (total < 0.01) return goal;
     const dir = { x: (goal.x - from.x) / total, z: (goal.z - from.z) / total };
-    let nearest: Mesa | null = null;
+    let nearest: (Vec2 & { radius: number }) | null = null;
     let nearestAlong = Infinity;
-    for (const m of this.mesas) {
+    for (const m of this.obstacles) {
       const along = (m.x - from.x) * dir.x + (m.z - from.z) * dir.z;
       if (along <= 0 || along - m.radius > total || along >= nearestAlong) continue;
       const aside = Math.abs((m.x - from.x) * dir.z - (m.z - from.z) * dir.x);
@@ -271,6 +301,23 @@ export class Terrain {
         x += normal.x * (radius - gap);
         z += normal.z * (radius - gap);
       }
+    }
+    for (const arch of this.arches) {
+      if (dist2d(arch, { x, z }) > arch.radius + radius + 1) continue;
+      // Only the ball it is deepest in: the next one would push it along the arch.
+      let hit: { bead: Bead; keep: number; d: number } | null = null;
+      for (const bead of arch.beads) {
+        const dy = Math.max(0, Math.abs(p.y - bead.y) - FLYER_HALF_HEIGHT);
+        if (dy >= bead.r) continue;
+        const d = dist2d(bead, { x, z });
+        const keep = Math.sqrt(bead.r ** 2 - dy ** 2) + radius;
+        if (d < keep && (!hit || keep - d > hit.keep - hit.d)) hit = { bead, keep, d };
+      }
+      if (!hit) continue;
+      const { bead, keep, d } = hit;
+      normal = d > 0.01 ? { x: (x - bead.x) / d, z: (z - bead.z) / d } : { x: 1, z: 0 };
+      x = bead.x + normal.x * keep;
+      z = bead.z + normal.z * keep;
     }
     return normal && { x, z, normal };
   }

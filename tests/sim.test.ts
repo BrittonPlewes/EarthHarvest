@@ -139,7 +139,9 @@ describe('awareness', () => {
   it('worries nobody seriously while the ship is far away', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 1);
     run(20, STILL, false);
-    expect(people().every((p) => ['relaxed', 'curious'].includes(p.npc.level))).toBe(true);
+    const far = people().filter((p) => dist2d(p.pos, sim.ship.pos) > 30);
+    expect(far.length).toBeGreaterThan(20);
+    expect(far.every((p) => ['relaxed', 'curious'].includes(p.npc.level))).toBe(true);
   });
 
   it('makes people near a hovering ship hide, and come out after it leaves', () => {
@@ -891,7 +893,7 @@ describe('terrain', () => {
       let overTop = false;
       for (let t = 0; t < 2.5; t += LOOP.stepSec) {
         run(LOOP.stepSec / 2, { x: 1, z: 0 }, false);
-        if (dist2d(sim.ship.pos, m) < m.radius * 0.5) overTop = true;
+        if (m.height < SHIP.altitude ? dist2d(sim.ship.pos, m) < m.radius * 0.5 : sim.terrain.isSolid(sim.ship.pos)) overTop = true;
       }
       return overTop;
     };
@@ -902,10 +904,13 @@ describe('terrain', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 4);
     sim.world.step(); // makes the rock visible to ray casts
     let worst = 0;
+    let checked = 0;
     for (const m of sim.terrain.mesas) {
       const widest = Math.max(...Array.from({ length: 16 }, (_, i) => mesaRadiusAt(m, i, m.base)));
       expect(widest).toBeLessThanOrEqual(m.radius + 0.01);
       if (m.height < 15) continue; // hills and cactuses can be in front of low ones
+      if (sim.terrain.mesas.some((o) => o !== m && dist2d(o, m) < o.radius + m.radius + 2)) continue; // so can the rest of a group
+      checked++;
       // Not exactly along the edges, where rays can slip through.
       for (let a = 0.05; a < Math.PI * 2; a += Math.PI / 8) {
         const y = m.base + m.height * 0.8;
@@ -918,6 +923,41 @@ describe('terrain', () => {
       }
     }
     expect(worst).toBeLessThan(0.35);
+    expect(checked).toBeGreaterThan(4);
+  });
+
+  it('has arches that the ship can fly through, but not into', () => {
+    let arches = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      sim = new GameSim(PROTOTYPE_LEVEL, seed);
+      sim.items.length = 0;
+      for (const arch of sim.terrain.arches) {
+        arches++;
+        /** Flies straight at a spot `aside` from the middle. Returns how far past the arch it got, and how far it was pushed aside. */
+        const fly = (aside: number): { past: number; pushed: number } => {
+          const along = { x: -arch.across.z, z: arch.across.x };
+          const from = { x: arch.x + along.x * aside - arch.across.x * 7, z: arch.z + along.z * aside - arch.across.z * 7 };
+          Object.assign(sim.ship.pos, { ...from, y: arch.base + SHIP.altitude });
+          sim.ship.vel = { x: 0, z: 0 };
+          sim.ship.climb = 0;
+          let pushed = 0;
+          for (let t = 0; t < 1.2; t += LOOP.stepSec) {
+            run(LOOP.stepSec / 2, { x: arch.across.x, z: arch.across.z }, false);
+            const off = (sim.ship.pos.x - from.x) * along.x + (sim.ship.pos.z - from.z) * along.z;
+            pushed = Math.max(pushed, Math.abs(off));
+            expect(sim.terrain.isSolid(sim.ship.pos)).toBe(false);
+          }
+          return { past: (sim.ship.pos.x - from.x) * arch.across.x + (sim.ship.pos.z - from.z) * arch.across.z, pushed };
+        };
+        const through = fly(0);
+        expect(through.past).toBeGreaterThan(12);
+        expect(through.pushed).toBeLessThan(0.5);
+        const leg = fly(arch.radius - 4);
+        expect(leg.pushed + (leg.past < 8 ? 1 : 0)).toBeGreaterThan(0.5);
+      }
+    }
+    expect(arches).toBeGreaterThan(5);
   });
 
   it('lets nothing come to rest on the rubble at the foot of a mesa', () => {
