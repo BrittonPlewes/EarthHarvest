@@ -317,6 +317,19 @@ export function donutSign(): Geo {
   );
 }
 
+/** A tall lamp with two heads on arms that reach forward (+z) to either side. */
+export function lampPost(): Geo {
+  return merged([
+    painted(loft([{ at: 0, w: 0.42, d: 0.42 }, { at: 0.4, w: 0.36, d: 0.36 }, { at: 0.55, w: 0.16, d: 0.16 }], { sides: 12, square: 4 }), 0xb9b4c6),
+    bar([0, 0.4, 0], [0, 8.2, 0], 0.13, 0x6d7688, PAINT, 0.09, 10),
+    ...BOTH.flatMap((s) => [
+      hose([[0, 7.9, 0], [s * 0.45, 8.45, 0.3], [s * 1.15, 8.5, 0.75]], 0.07, 0x6d7688, PAINT),
+      painted(roundBox(0.62, 0.24, 1.15, 0.1, 2), 0x525a6b, at(s * 1.3, 8.48, 0.95, 0, s * 0.7), PAINT),
+      painted(roundBox(0.5, 0.12, 1, 0.05), 0xfff0c2, at(s * 1.3, 8.34, 0.95, 0, s * 0.7), NEON),
+    ]),
+  ]);
+}
+
 export function campfire(): Geo {
   const logs = [0, 1, 2, 3].map((i) => {
     const a = (i / 4) * PI * 2 + 0.3;

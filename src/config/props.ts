@@ -31,6 +31,7 @@ export const OBSTACLES = {
   diner: { halfWidth: 5, halfHeight: 1.8, halfLength: 2.8 },
   fuelPump: { halfWidth: 0.45, halfHeight: 0.9, halfLength: 0.35 },
   donutSign: { radius: 0.3, halfHeight: 3 },
+  lampPost: { radius: 0.25, halfHeight: 4.2 },
 } as const satisfies Record<string, ObstacleShape>;
 
 export type SceneryKind = keyof typeof OBSTACLES;

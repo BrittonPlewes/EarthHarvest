@@ -88,6 +88,12 @@ const TRUCK_STOP: readonly StopItem[] = [
   { kind: 'truck', right: -4, forward: -1, room: TRUCK_ROOM },
   { kind: 'truck', right: -8.7, forward: -2, room: TRUCK_ROOM },
   { kind: 'truck', right: -13.4, forward: -1, room: TRUCK_ROOM },
+  // Tall lamps around the edge, with their arms over the lot.
+  { kind: 'lampPost', right: -10, forward: 10, turn: Math.PI, room: [[0, 0]] },
+  { kind: 'lampPost', right: 1, forward: 10.5, turn: Math.PI, room: [[0, 0]] },
+  { kind: 'lampPost', right: 12, forward: 10, turn: Math.PI, room: [[0, 0]] },
+  { kind: 'lampPost', right: -9, forward: -11.5, room: [[0, 0]] },
+  { kind: 'lampPost', right: 12.5, forward: -11, room: [[0, 0]] },
 ];
 /** Beside the diner, a short run from its door. */
 const PICKUP = { right: 14.3, forward: -5 };

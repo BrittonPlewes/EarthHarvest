@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { VIEW } from '../config/view';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
+import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
 import { disposeTree } from './geometry';
+import { createLampsView } from './lampsView';
 import { createLighting } from './lighting';
 import { createMarkersView } from './markersView';
 import { createMesasView } from './mesasView';
@@ -65,6 +67,7 @@ export class GameRenderer {
       this.level.ship.update(sim, this.shipPos, this.time, dt);
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.shipPos);
+      this.level.lamps.update(brightness(sim.progress));
       this.level.glows.update(sim, this.follow.camera, this.time);
       this.level.wrecking.update(sim, this.time);
       this.level.mothership.update(sim, this.time);
@@ -96,6 +99,7 @@ export class GameRenderer {
       props: createPropsView(root, sim.layout.props.length),
       markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
+      lamps: createLampsView(root, sim.town.structures),
       glows: createGlowsView(root),
       wrecking: createWreckingView(root),
       ship: createShipView(root, sim.terrain),

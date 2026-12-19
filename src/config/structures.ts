@@ -20,6 +20,8 @@ export const STRUCTURES: Partial<Record<SceneryKind, StructureDef>> = {
   diner: { name: 'Diner', health: 420, rubble: 0.2 },
   fuelPump: { name: 'Fuel pump', health: 28, rubble: 0, blast: { radius: 12, damage: 200 } },
   donutSign: { name: 'Donut sign', health: 30, rubble: 0 },
+  // Nearly as tall as the ship flies, so things don't fall far before they hit it.
+  lampPost: { name: 'Lamp', health: 10, rubble: 0 },
 };
 
 export const WRECKING = {

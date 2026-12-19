@@ -751,6 +751,18 @@ describe('wrecking', () => {
     expect(s.wrecked).toBe(true);
   });
 
+  it('has lamps around the truck stop, and a crate knocks one out', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      sim = new GameSim(OPEN_LEVEL, seed);
+      for (const i of sim.items.splice(0)) sim.world.removeRigidBody(i.body);
+      const lamps = sim.town.structures.filter((s) => s.item.kind === 'lampPost');
+      expect(lamps.length).toBe(5);
+      dropOn(lamps[0]!, 'crate');
+      expect(lamps.map((l) => l.wrecked)).toEqual([true, false, false, false, false]);
+    }
+  });
+
   it('a crate only scratches a van, and nothing breaks on its own', () => {
     clear();
     const total = (): number => sim.town.structures.reduce((sum, s) => sum + s.health, 0);

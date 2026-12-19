@@ -6,6 +6,7 @@ import type { GameSim } from '../core/sim';
 import { gunnersOf, isActive } from '../systems/vehicles';
 import { at, instanced } from './geometry';
 import { interpolate } from './interpolate';
+import { lightBeams } from './lightBeams';
 import { modelMaterial } from './modelMaterial';
 import type { Figure } from './peopleView';
 import { roundBox } from './models/shapes';
@@ -19,41 +20,6 @@ const MAX_BULLETS = 40;
 const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
 
-/** A beam of light that fades toward its edges and its far end, so it looks like lit-up dust instead of a solid cone. */
-const searchlight = (): THREE.ShaderMaterial =>
-  new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(0xffe9b0) }, strength: { value: 0.3 } },
-    vertexShader: /* glsl */ `
-      varying float vAlong;
-      varying vec3 vNormal;
-      varying vec3 vToEye;
-      void main() {
-        vAlong = position.z;
-        // Instances are stretched, which turns normals the other way.
-        mat3 turn = mat3(instanceMatrix);
-        vec3 n = normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
-        vNormal = normalMatrix * (turn * n);
-        vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-        vToEye = -seen.xyz;
-        gl_Position = projectionMatrix * seen;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 color;
-      uniform float strength;
-      varying float vAlong;
-      varying vec3 vNormal;
-      varying vec3 vToEye;
-      void main() {
-        // Thickest through the middle, nothing left at the outline.
-        float middle = abs(dot(normalize(vNormal), normalize(vToEye)));
-        float far = 1.0 - vAlong;
-        gl_FragColor = vec4(color, strength * middle * middle * (0.25 * far + 0.75 * far * far));
-      }`,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-
 /** Pickups, and police cars with flashing lights and searchlights, plus the bullets they fire. */
 export function createPursuersView(scene: THREE.Object3D) {
   const paint = modelMaterial();
@@ -62,12 +28,7 @@ export function createPursuersView(scene: THREE.Object3D) {
     militia: instanced(pickup(), paint, MAX_CARS),
   };
   const beacons = instanced(roundBox(0.6, 0.2, 0.3, 0.07), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
-  // A cone one unit long with its tip at the origin, opening toward +Z.
-  const searchlights = instanced(
-    new THREE.CylinderGeometry(0.06, 1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2),
-    searchlight(),
-    MAX_CARS,
-  );
+  const searchlights = lightBeams(0xffe9b0, 0.3, MAX_CARS);
   const bullets = instanced(
     new THREE.SphereGeometry(0.2, 6, 5).scale(1, 1, 4),
     new THREE.MeshBasicMaterial({ color: 0xfff08a }),

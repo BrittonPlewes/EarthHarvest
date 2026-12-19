@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHTS } from '../config/lights';
 import { GLOWS } from '../config/view';
 import { getPursuer } from '../config/pursuers';
 import { clamp01, lerp, type Vec3 } from '../core/math';
@@ -12,6 +13,7 @@ const RED = new THREE.Color(0xff2a3c);
 const BLUE = new THREE.Color(0x2f6bff);
 const HEADLIGHT = new THREE.Color(0xffe6b0);
 const WINDOWS = new THREE.Color(0xffa552);
+const LAMP = new THREE.Color(0xffbe5c);
 const NEON = new THREE.Color(0xff5fae);
 
 /**
@@ -97,6 +99,11 @@ export function createGlowsView(scene: THREE.Object3D) {
         if (p.air === 'grounded') add(camera, spot, HEADLIGHT, GLOWS.headlights, dim);
       }
       for (const { item, pos, wrecked } of sim.town.structures) {
+        const lamp = LIGHTS[item.kind];
+        if (lamp && !wrecked) {
+          add(camera, { x: pos.x, y: pos.y + lamp.height, z: pos.z }, LAMP, GLOWS.lamps, dim);
+          continue;
+        }
         if (wrecked || (item.kind !== 'diner' && item.kind !== 'donutSign')) continue;
         const sign = item.kind === 'donutSign';
         spot.x = pos.x;

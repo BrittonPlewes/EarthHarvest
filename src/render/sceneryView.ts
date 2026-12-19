@@ -10,7 +10,7 @@ import { at, instanced, merged } from './geometry';
 import { createGround, createRoadMesh } from './groundView';
 import { boulder } from './mesasView';
 import { modelMaterial } from './modelMaterial';
-import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRemains, tent, tepee } from './models/buildings';
+import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRemains, lampPost, tent, tepee } from './models/buildings';
 import { loft } from './models/shapes';
 import { camperVan, flowerVan, truck } from './models/vehicles';
 import { rockMaterial } from './surfaces';
@@ -19,7 +19,7 @@ import { rockMaterial } from './surfaces';
 const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
 
 const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
-  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, campfire,
+  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire,
 };
 /** Kinds that come in several colors. */
 const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
@@ -41,7 +41,7 @@ interface Placed {
 /** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
 function wreckPose(kind: SceneryKind): THREE.Matrix4 {
   if (kind === 'tent' || kind === 'tepee') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
-  if (kind === 'donutSign') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
+  if (kind === 'donutSign' || kind === 'lampPost') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
   return at(0, -0.1, 0, 0, 0, 0.06, 1.06, 0.62, 0.98); // squashed
 }
 
