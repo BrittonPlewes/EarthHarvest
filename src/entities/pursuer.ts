@@ -1,0 +1,45 @@
+import type { Vec2, Vec3 } from '../core/math';
+import type { LiftableBase, PersonEntity } from './liftable';
+
+/** A vehicle that hunts the ship. The beam can pick it up, but it never fits aboard. */
+export interface Pursuer extends LiftableBase {
+  kind: 'vehicle';
+  def: string;
+  /** Index of the response tier that summoned it. */
+  tier: number;
+  yaw: number;
+  speed: number;
+  mode: 'searching' | 'chasing' | 'leaving' | 'abandoned' | 'stranded' | 'wrecked';
+  /** Where it is driving to. */
+  goal: Vec2;
+  /** 0..1: how sure it is that it sees the ship. */
+  sighting: number;
+  /** Officers sitting in the car, and those out on foot. */
+  aboard: number;
+  officers: { person: PersonEntity; reloadSec: number }[];
+  health: number;
+  air: 'grounded' | 'lifted' | 'falling';
+  /** True while physics moves it: in the air, or out of action. Otherwise it is driven. */
+  loose: boolean;
+  /** Seconds spent at rest, and in total, since it was dropped. */
+  restSec: number;
+  fallSec: number;
+  /** The crew is shaken and does nothing for this long. */
+  stunSec: number;
+  /** Seconds since it was put out of action. */
+  outSec: number;
+  /** Counts up while stopping to let the crew out, or while waiting for them. */
+  crewSec: number;
+  recalling: boolean;
+  stuckSec: number;
+  reverseSec: number;
+}
+
+export interface Bullet {
+  id: number;
+  pos: Vec3;
+  prevPos: Vec3;
+  vel: Vec3;
+  damage: number;
+  lifeSec: number;
+}

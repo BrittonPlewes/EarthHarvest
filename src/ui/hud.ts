@@ -1,0 +1,185 @@
+import { SHIP } from '../config/ship';
+import type { SimEvent } from '../core/events';
+import type { Vec3 } from '../core/math';
+import type { GameSim } from '../core/sim';
+import type { ScreenPoint } from '../render/gameRenderer';
+import { clockLabel } from '../systems/dayClock';
+import { isActive } from '../systems/vehicles';
+import { cargoMass } from '../systems/payload';
+
+const TOAST_MS = 2200;
+const ARROW_MARGIN = 56;
+/** Keeps the arrow below the panels along the top. */
+const ARROW_MARGIN_TOP = 176;
+const MAX_POLICE_ARROWS = 4;
+/** Events that are bad news for the player. */
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'shot-down']);
+
+function messageFor(e: SimEvent): string | null {
+  switch (e.type) {
+    case 'dropped':
+      return `Dropped the ${e.name.toLowerCase()}! Hold steady while lifting`;
+    case 'captured':
+      return `${e.name} aboard`;
+    case 'hold-full':
+      return 'No room aboard. Unload at the mothership';
+    case 'too-heavy':
+      return `${e.name} is too heavy to keep. Let go to drop it`;
+    case 'vehicle-damaged':
+      return `${e.name} damaged`;
+    case 'vehicle-wrecked':
+      return `${e.name} wrecked!`;
+    case 'vehicle-stranded':
+      return `${e.name} stranded on a mesa!`;
+    case 'hid':
+      return `${e.name} hid in a ${e.place}`;
+    case 'unloaded':
+      return `${e.name} delivered, +${e.value}`;
+    case 'quota-met':
+      return 'Quota met! Keep going, or head home';
+    case 'called':
+      return `${e.name} called the police`;
+    case 'pursuer-arrived':
+      return `${e.name} on the way`;
+    case 'spotted':
+      return 'Police have spotted you! Keep moving';
+    case 'lost-them':
+      return 'You lost the police';
+    case 'shot-down':
+      return "You've been shot down!";
+    case 'shot-fired':
+    case 'ship-hit':
+    case 'lift-started':
+    case 'ended':
+      return null;
+  }
+}
+
+export function createHud(root: HTMLElement, onFinish: () => void) {
+  root.innerHTML = `
+    <div class="panel stats">
+      <div class="row"><span>Quota</span><b data-id="quota"></b></div>
+      <div class="bar"><i data-id="quotaBar"></i></div>
+      <div class="row"><span>Hold</span><b data-id="hold"></b></div>
+      <div class="bar hold"><i data-id="holdBar"></i></div>
+      <div class="row"><span>Hull</span><b data-id="hull"></b></div>
+      <div class="bar hull"><i data-id="hullBar"></i></div>
+    </div>
+    <div class="panel clock">
+      <b data-id="clock"></b>
+      <div class="night"><i data-id="sun"></i></div>
+      <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
+      <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
+    </div>
+    <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
+    <div class="toast" data-id="toast" role="status"></div>
+    <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
+    ${'<div class="home-arrow police" data-police hidden><i></i></div>'.repeat(MAX_POLICE_ARROWS)}
+    <div class="hurt" data-id="hurt"></div>`;
+  const el = (id: string): HTMLElement => {
+    const found = root.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    if (!found) throw new Error(`Missing HUD element: ${id}`);
+    return found;
+  };
+  const ui = {
+    quota: el('quota'),
+    quotaBar: el('quotaBar'),
+    hold: el('hold'),
+    holdBar: el('holdBar'),
+    hull: el('hull'),
+    hullBar: el('hullBar'),
+    dots: el('dots'),
+    hurt: el('hurt'),
+    clock: el('clock'),
+    sun: el('sun'),
+    finish: el('finish'),
+    meter: el('meter'),
+    meterLabel: el('meterLabel'),
+    meterBar: el('meterBar'),
+    toast: el('toast'),
+    arrow: el('arrow'),
+  };
+  const arrowText = ui.arrow.querySelector<HTMLElement>('span')!;
+  ui.finish.addEventListener('click', onFinish);
+
+  // Touching the page only when text changes keeps the HUD cheap.
+  const text = (node: HTMLElement, value: string): void => {
+    if (node.textContent !== value) node.textContent = value;
+  };
+  const fill = (node: HTMLElement, amount: number): void => {
+    node.style.transform = `scaleX(${Math.min(1, amount).toFixed(3)})`;
+  };
+  const policeArrows = [...root.querySelectorAll<HTMLElement>('[data-police]')];
+  /** Places an arrow at the edge of the screen, pointing at something out of view. */
+  const pointAt = (arrow: HTMLElement, target: ScreenPoint | null): void => {
+    arrow.hidden = !target || target.visible;
+    if (!target || target.visible) return;
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    const dx = target.x - cx;
+    const dy = target.y - cy;
+    const marginY = dy < 0 ? ARROW_MARGIN_TOP : ARROW_MARGIN;
+    const k = Math.min((cx - ARROW_MARGIN) / Math.abs(dx || 1), (cy - marginY) / Math.abs(dy || 1));
+    arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px)`;
+    arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  };
+  let toastTimer = 0;
+
+  return {
+    setVisible: (on: boolean): void => void root.classList.toggle('hidden', !on),
+
+    notify(events: readonly SimEvent[]): void {
+      for (const e of events) {
+        if (e.type === 'ship-hit') {
+          ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
+        }
+        const message = messageFor(e);
+        if (!message) continue;
+        ui.toast.textContent = message;
+        ui.toast.classList.toggle('bad', BAD.has(e.type));
+        ui.toast.classList.add('show');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => ui.toast.classList.remove('show'), TOAST_MS);
+      }
+    },
+    clearToast: (): void => ui.toast.classList.remove('show'),
+
+    update(sim: GameSim, toScreen: (p: Vec3) => ScreenPoint): void {
+      text(ui.quota, `${sim.deliveredValue} / ${sim.level.quota}`);
+      fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
+      text(ui.hold, `${cargoMass(sim.cargo)} / ${SHIP.capacityKg} kg`);
+      fill(ui.holdBar, sim.load);
+      const hull = sim.ship.hull / SHIP.hull;
+      text(ui.hull, `${Math.ceil(hull * 100)}%`);
+      fill(ui.hullBar, hull);
+      ui.hullBar.classList.toggle('low', hull < 0.4);
+      const { pursuers } = sim.pursuit;
+      const hunters = pursuers.filter(isActive);
+      const active = hunters.length;
+      const slots = sim.level.response.reduce((sum, r) => sum + r.count, 0);
+      text(ui.dots, '●'.repeat(active) + '○'.repeat(Math.max(0, slots - active)));
+      ui.dots.setAttribute('aria-label', `${active} of ${slots}`);
+      ui.dots.classList.toggle('seen', pursuers.some((p) => p.mode === 'chasing'));
+      text(ui.clock, clockLabel(sim.progress));
+      ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;
+      ui.finish.hidden = !sim.quotaMet || sim.status !== 'playing';
+
+      const { beam } = sim;
+      ui.meter.hidden = beam.phase === 'idle';
+      if (beam.phase !== 'idle') {
+        text(ui.meterLabel, sim.hauling && beam.blocked ? 'Let go to drop' : beam.blocked ? 'No room aboard' : 'Stability');
+        fill(ui.meterBar, beam.stability);
+        ui.meter.dataset['state'] = beam.stability > 0.5 ? 'good' : 'bad';
+      }
+
+      const { x, z } = sim.level.mothership;
+      pointAt(ui.arrow, toScreen({ x, y: sim.terrain.heightAt(x, z), z }));
+      arrowText.style.opacity = sim.load > 0.6 ? '1' : '0.75';
+      ui.arrow.classList.toggle('urgent', sim.load > 0.6);
+      policeArrows.forEach((arrow, i) => {
+        const p = hunters[i];
+        pointAt(arrow, p ? toScreen(p.pos) : null);
+      });
+    },
+  };
+}

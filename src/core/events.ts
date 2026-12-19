@@ -1,0 +1,21 @@
+/** Things the simulation reports, for the HUD (and later audio) to react to. */
+export type SimEvent =
+  | { type: 'lift-started'; name: string }
+  | { type: 'dropped'; name: string }
+  | { type: 'captured'; name: string }
+  | { type: 'hold-full' }
+  | { type: 'too-heavy'; name: string }
+  | { type: 'vehicle-damaged'; name: string }
+  | { type: 'vehicle-wrecked'; name: string }
+  | { type: 'vehicle-stranded'; name: string }
+  | { type: 'hid'; name: string; place: string }
+  | { type: 'unloaded'; name: string; value: number }
+  | { type: 'quota-met' }
+  | { type: 'called'; name: string }
+  | { type: 'pursuer-arrived'; name: string }
+  | { type: 'spotted'; name: string }
+  | { type: 'lost-them' }
+  | { type: 'shot-fired' }
+  | { type: 'ship-hit'; damage: number }
+  | { type: 'shot-down' }
+  | { type: 'ended'; won: boolean };

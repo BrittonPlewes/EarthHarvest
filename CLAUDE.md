@@ -1,0 +1,166 @@
+# Ufo Harvest
+
+A cartoony 3D browser game for PC and mobile. You pilot a UFO, abducting people (and anything else not bolted down) between sunset and dawn to hit a quota, while avoiding the locals, the police, the FBI and the Men in Black.
+
+This is an open-ended hobby project. New ideas get added over time, so keep systems modular and easy to extend.
+
+## Status
+
+- Phase 1 (minimal playable prototype) is built.
+- Phase 2 (NPC awareness) is built: stages of concern, hiding, phone calls, community heat, patrol cars, hull damage, repair at the mothership, and being shot down. Patrol cars can be lifted, dropped, stranded on mesas, and damaged by things dropped on them.
+- Terrain is built: a bigger desert with rolling hills, low mesas to fly over, tall mesas and spires to fly around (they also block sight and bullets), and cliffs marking the map edge. The ship follows the height of the ground.
+- Next: more flight mechanics.
+- Working locally in `E:\Projects\UFOHarvest`. No git remote yet (GitHub later). Don't run git push or set up remotes until asked.
+
+## Core loop
+
+1. A level starts at **sunset**. The level timer is the time of day; the level ends at **dawn**.
+2. Abduct people and valuable objects to meet the **quota**.
+3. Your ship has a **payload capacity**. A heavier payload makes the ship more sluggish (lower acceleration, top speed, turn rate).
+4. Fly back to the **mothership** to unload. Staying out longer means more abductions, but the sky keeps brightening toward dawn, so you're **easier to spot** the later it gets. Balancing payload against time is the core tension.
+5. Meet quota by dawn → level complete → earn **credits** → buy **upgrades** → next level.
+6. **Fail:** if you're shot down, retry the level. (No other fail states yet.)
+
+## Tech stack
+
+- **Three.js** for rendering, **Rapier** (`@dimforge/rapier3d-compat`, which embeds its WASM and works with Vite with no plugin) for physics, **TypeScript** (strict), **Vite** for dev server and bundling.
+- Runs in modern desktop and mobile browsers. Test on both.
+- **Camera:** 3D world, fixed 3/4 (isometric-ish, angled down) follow camera.
+- **Art:** cartoony, low-poly, but leave room for interesting terrain, physics and lighting (the day/night cycle is a gameplay mechanic, so lighting matters).
+- **Audio:** simple SFX early on (beam hum, abduction, sirens). A proper soundtrack later.
+- **Saves:** `localStorage` (or IndexedDB if it outgrows it). Version the save format and migrate old saves instead of breaking them.
+
+## Controls
+
+| Action | PC | Mobile |
+|---|---|---|
+| Move ship | Arrow keys | On-screen virtual joypad (left thumb) |
+| Tractor beam | Trigger button (hold), default Space | On-screen beam button (right thumb) |
+| Disguise (later) | Key TBD | On-screen button |
+
+Keep input behind an abstraction (`InputState` with `move: Vec2`, `beam: boolean`, …) so keyboard, touch and future gamepad all feed the same game logic.
+
+## Game systems
+
+### Tractor beam (skill-based)
+- Hold the trigger to beam. Timing matters.
+- **Instant catch:** lifting starts as soon as the beam touches a target. There is no lock-on step (tried and removed: the slow lift is enough of a wait).
+- **Slow lift:** the target rises slowly into the ship.
+- **Stability:** moving the ship too much while lifting risks **dropping** the object. After a drop, the trigger must be released and pressed again.
+- **Mass matters:** bigger/heavier targets take longer to lift.
+- Beam **upgrades** (strength, lift speed, stability tolerance) are a key progression path.
+
+### Physics and destruction
+- **Everything not anchored to the ground is liftable.** Only some things are valuable (people, livestock, special objects).
+- Dropping heavy objects on houses, cars, etc. causes **damage**.
+- Later levels: you can't pull people through the windows of big buildings, so you **break a hole in the roof** first (by dropping heavy objects) to reach people inside.
+- Start simple (health per building, swap to damaged mesh) and keep room for fancier destruction later.
+
+### NPCs (modular, data-driven)
+NPC variety should grow with each biome, so NPCs are built from **archetypes defined as data**, not hard-coded classes. Adding a new kind of person should mean adding a config entry (and maybe one new behavior module), not touching existing code.
+
+- **Archetype = data** in `src/config/npcs/`: model/look, move speed, awareness rates and thresholds, which **behaviors** it uses at each awareness level, and what it does when it's aware (flee, hide, call it in, fight, film you, hunt you…).
+- **Behaviors = small, reusable modules** in `src/systems/npc/behaviors/` (wander, flee, hide-in-shelter, call-authorities, shoot, seek, record-video, gather-crowd, …), each with one shared interface. Archetypes mix and match them.
+- **Biome rosters:** each biome lists which archetypes spawn and how often (desert: campers, hippies, truckers; rural: farmers, townsfolk, sheriffs; urban: commuters, night-shift workers, conspiracy bloggers…). New biomes bring their own rosters.
+- **Starting archetypes** (examples, not a fixed list):
+  - **Fleers:** run and hide in houses/cars/barns. Anyone who gets inside **calls the authorities**.
+  - **Fighters:** stand-your-ground types who shoot back.
+  - **Seekers:** Mulder/Scully types who actively hunt for you.
+- **Awareness spectrum per person:** relaxed → curious (glances) → suspicious (stares) → alarmed (edges toward shelter) → aware (panics, hides). Distant sights only make people curious. Panic subsides slowly, stage by stage, and people who come out of hiding stay jumpy for a while. Each archetype moves along it at its own rate (tense farmers are always on guard; hippies camping in the desert barely notice).
+- Things that raise awareness: seeing the ship, beam light, ambient brightness (dawn), proximity, noise, seeing others get abducted. Keep these as pluggable **stimuli** with per-archetype sensitivity, so new ones can be added.
+- **Heat is local first, then community-wide:**
+  - **Local heat:** nearby people feed off each other's awareness (one person spotting you makes their group more alert), spreading with distance falloff. Local heat **decays over time**, so flying away from a group puts you back in a safer zone.
+  - **Community heat:** only when local heat gets high enough (someone reaches safety and calls it in, too many witnesses, etc.) does it raise a level-wide **community heat** that changes how the whole area behaves and decays much more slowly.
+  - Spread radius, falloff and decay rates are tuning constants in config, and can differ per biome (dense towns spread faster).
+- **Pursuers escalate in tiers** as heat rises, each tougher and better armed:
+  1. **Police:** patrol cars, handguns, spotlights. Nobody shoots from a car: it has to stop and let officers out, and they have to climb back in before it can follow you. Officers can be abducted.
+  2. **Local militia** (mostly rural): armed locals in the backs of pickup trucks.
+  3. **FBI:** organized searches, better coordination.
+  4. **Military:** bigger guns, heavier vehicles, possibly helicopters/anti-air.
+  5. **Men in Black:** space-age tech, possibly their own UFOs.
+  - Which tiers can appear depends on the biome (militia mostly in rural areas). Pursuers are archetypes too, so new tiers or biome-specific responders (park rangers, the National Guard) are just data. Hostiles can **shoot you down**.
+
+### Disguises (later levels)
+- Temporarily look like something mundane: a cloud, a blimp, etc.
+- **Broken by:** moving, letting a skeptic get too close, or using the beam. Anything that breaks the illusion.
+
+### Maps and levels
+- **Procedurally generated** maps; each successive level is a new landscape type:
+  1. **Desert** (sparse people, campers, hippies)
+  2. **Rural:** farms, small towns, more people
+  3. **Urban:** dense and stealth-heavy, buildings with roofs to break
+- Generation should be **seeded** so a level can be replayed and bugs reproduced.
+
+### Progression
+- Credits earned per level based on abductions → spend on upgrades between levels.
+- Upgrade tracks: **speed, payload capacity, beam strength** (and beam sub-stats), later **disguises**.
+- Some levels hide **special objects** (fuel tank, nuclear core, …) needed to unlock specific upgrades.
+
+## Folder structure (proposed)
+
+```
+/
+├─ index.html
+├─ package.json / tsconfig.json / vite.config.ts
+├─ public/              # static assets (models, textures, audio)
+├─ src/
+│  ├─ main.ts           # bootstrap: renderer, physics, loop
+│  ├─ core/             # game loop, time, events, RNG, save/load
+│  ├─ config/           # tuning constants and data tables (ship stats, npcs/ archetypes + biome rosters, upgrades, levels)
+│  ├─ input/            # keyboard, touch joypad, InputState
+│  ├─ physics/          # Rapier world setup, helpers, collision groups
+│  ├─ render/           # scene, camera, lighting, day/night, materials
+│  ├─ entities/         # ship, npc, vehicle, building, prop, mothership
+│  ├─ systems/          # beam, payload, awareness, heat, pursuit, disguise, damage, quota
+│  ├─ world/            # procedural generation per biome
+│  ├─ ui/               # HUD, menus, upgrade shop, touch controls
+│  └─ audio/            # SFX and music
+└─ tests/               # unit tests for pure logic
+```
+
+## Coding conventions (reliability first)
+
+- **Strict TypeScript:** `"strict": true`, `noUncheckedIndexedAccess`, no `any` without a comment explaining why.
+- **Small, focused modules.** One system or entity per file. Prefer plain functions and data over deep class hierarchies.
+- **Data-driven tuning:** all gameplay numbers (speeds, masses, lift speeds, awareness rates, prices) live in `src/config/`, never as magic numbers inside logic.
+- **Fixed-timestep loop:** physics and game logic step at a fixed rate (e.g. 60 Hz) with an accumulator; rendering runs every animation frame and interpolates. Never put gameplay logic in render code.
+- **Separate sim from presentation:** game state should be updatable without Three.js so logic can be unit tested.
+- **Seeded RNG** everywhere randomness affects gameplay. No bare `Math.random()` in game logic.
+- **Dispose** Three.js geometries, materials and textures, and Rapier bodies, when entities are removed or levels unload.
+- **Mobile performance:** keep draw calls and physics body counts low, use instancing for repeated props, cap pixel ratio, put physics bodies to sleep when idle.
+- Unit test pure logic (awareness, heat, beam math, payload, save migration) with **Vitest**.
+- Run `npm run typecheck` and `npm test` before calling a task done.
+
+## Dev commands
+
+```
+npm install          # install dependencies
+npm run dev          # Vite dev server on http://localhost:5180
+npm run dev:phone    # same, but also reachable from a phone on the same network
+npm run build        # production build to dist/
+npm run preview      # serve the production build
+npm run typecheck    # tsc --noEmit
+npm test             # vitest
+```
+
+## Roadmap
+
+**Phase 0: Scaffold.** Vite + TS + Three + Rapier, fixed-timestep loop, 3/4 camera, flat ground, debug overlay (FPS, physics wireframe toggle).
+
+**Phase 1: Minimal playable prototype.** Ship moves with arrows/touch joypad. Beam with slow lift and drop-on-movement. A few wandering people and liftable crates. Payload weight slows the ship. Mothership drop-off. Sunset-to-dawn timer with changing light. Quota and win/lose screen.
+
+**Phase 2: NPC awareness.** Relaxed/suspicious/aware states, flee and hide in buildings, phone calls → heat meter → police that chase and shoot. Shot down = retry.
+
+**Phase 3: Progression and saves.** Credits, upgrade shop between levels, save/load with versioning.
+
+**Phase 4: Procedural desert level.** Seeded terrain and prop placement, campers/hippies archetypes.
+
+**Phase 5: Destruction.** Dropped objects damage buildings and cars.
+
+**Phase 6: Rural biome.** Farms, towns, barns, farmers (tense) and fighters, militia and FBI tiers, special objects for upgrades.
+
+**Phase 7: Disguises.** Cloud/blimp disguise and break conditions; seekers.
+
+**Phase 8: Urban biome.** Stealth focus, big buildings, roof breaking, military and MIB tiers (including enemy UFOs).
+
+**Ongoing:** SFX early, soundtrack later, polish, new ideas.

@@ -1,0 +1,70 @@
+import { limitLength } from '../core/math';
+import type { InputSource } from './InputState';
+
+const STICK_RANGE_PX = 52;
+const DEAD_ZONE = 0.12;
+
+/** Floating joypad (appears under the left thumb) and a beam button for the right thumb. */
+export function createTouchInput(root: HTMLElement): InputSource {
+  root.innerHTML = `
+    <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
+    <button class="beam-button" type="button" tabindex="-1" aria-label="Tractor beam (hold)">BEAM</button>`;
+  const zone = root.querySelector<HTMLElement>('.stick-zone')!;
+  const stick = root.querySelector<HTMLElement>('.stick')!;
+  const knob = root.querySelector<HTMLElement>('.knob')!;
+  const button = root.querySelector<HTMLElement>('.beam-button')!;
+
+  let move = { x: 0, z: 0 };
+  let beam = false;
+  let stickPointer: number | null = null;
+  let origin = { x: 0, y: 0 };
+
+  const showTouchUi = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') document.body.classList.add('touch');
+  };
+  window.addEventListener('pointerdown', showTouchUi, { capture: true });
+  if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
+  const setBeam = (on: boolean): void => {
+    beam = on;
+    button.classList.toggle('active', on);
+  };
+
+  zone.addEventListener('pointerdown', (e) => {
+    if (stickPointer !== null) return;
+    stickPointer = e.pointerId;
+    zone.setPointerCapture(e.pointerId);
+    origin = { x: e.clientX, y: e.clientY };
+    const box = zone.getBoundingClientRect();
+    stick.style.left = `${e.clientX - box.left}px`;
+    stick.style.top = `${e.clientY - box.top}px`;
+    stick.classList.add('active');
+  });
+  zone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== stickPointer) return;
+    const v = limitLength(
+      { x: (e.clientX - origin.x) / STICK_RANGE_PX, z: (e.clientY - origin.y) / STICK_RANGE_PX },
+      1,
+    );
+    knob.style.transform = `translate(${v.x * STICK_RANGE_PX}px, ${v.z * STICK_RANGE_PX}px)`;
+    move = Math.hypot(v.x, v.z) < DEAD_ZONE ? { x: 0, z: 0 } : v;
+  });
+  const releaseStick = (e: PointerEvent): void => {
+    if (e.pointerId !== stickPointer) return;
+    stickPointer = null;
+    move = { x: 0, z: 0 };
+    knob.style.transform = '';
+    stick.classList.remove('active');
+  };
+  button.addEventListener('pointerdown', (e) => {
+    button.setPointerCapture(e.pointerId);
+    setBeam(true);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    zone.addEventListener(type, releaseStick);
+    button.addEventListener(type, () => setBeam(false));
+  }
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  return { read: () => ({ move, beam }) };
+}

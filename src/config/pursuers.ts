@@ -1,0 +1,86 @@
+/**
+ * Anyone who hunts the ship, described as data. Later tiers (militia, FBI...)
+ * are new entries here, plus a line in a level's `response` list.
+ */
+export interface PursuerDef {
+  name: string;
+  massKg: number;
+  half: { width: number; height: number; length: number };
+  speed: number;
+  searchSpeed: number;
+  accel: number;
+  /** Steering, in radians per second. */
+  turnRate: number;
+  /** How far it can see the ship in the dark and in full light. */
+  sightDark: number;
+  sightBright: number;
+  /** Seconds of seeing the ship before it reacts, and of not seeing it before it loses track. */
+  spotSec: number;
+  loseSec: number;
+  /** Parks about this far from the spot below the ship. */
+  standOff: number;
+  searchRadius: number;
+  /** Who rides along, as an NPC archetype. Nobody shoots from a moving vehicle. */
+  crew: { archetype: string; count: number };
+  /** The car stops and lets the crew out once the ship is this close, and calls them back beyond `recallRange`. */
+  deployRange: number;
+  deploySec: number;
+  recallRange: number;
+  /** Used by the crew, on foot. */
+  gun: { range: number; everySec: number; damage: number; bulletSpeed: number; spread: number; lead: number };
+}
+
+export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
+  patrolCar: {
+    name: 'Police car',
+    massKg: 1200,
+    half: { width: 1.05, height: 0.75, length: 2.2 },
+    speed: 13,
+    searchSpeed: 8,
+    accel: 12,
+    turnRate: 2.4,
+    sightDark: 26,
+    sightBright: 44,
+    spotSec: 0.7,
+    loseSec: 3,
+    standOff: 9,
+    searchRadius: 28,
+    crew: { archetype: 'officer', count: 2 },
+    deployRange: 15,
+    deploySec: 0.9,
+    recallRange: 26,
+    // `lead` is how well they aim ahead of a moving ship: 0 = not at all, 1 = perfectly.
+    gun: { range: 20, everySec: 2.2, damage: 5, bulletSpeed: 30, spread: 1.6, lead: 0.5 },
+  },
+};
+
+export function getPursuer(id: string): PursuerDef {
+  const d = PURSUERS[id];
+  if (!d) throw new Error(`Unknown pursuer: ${id}`);
+  return d;
+}
+
+/** Driving habits shared by all ground pursuers. */
+export const DRIVING = {
+  lookAhead: 9,
+  whiskerAngle: 0.4,
+  /** Room left when driving around rock formations. */
+  mesaMargin: 5,
+  /** Close enough to its chosen spot to stop. */
+  parkDistance: 3,
+  /** Barely moving for this long counts as stuck, so it backs up for a moment. */
+  stuckSec: 0.6,
+  reverseSec: 1,
+  /** Stays this far outside the mothership's drop-off circle. */
+  mothershipMargin: 14,
+  /** How close officers must get to climb back in, and how long before they manage it regardless. */
+  boardRadius: 3,
+  boardTimeoutSec: 10,
+  /** Climbing in takes at least this long after being called back. */
+  boardSec: 1,
+  /** An abandoned car is towed away after this long, once the ship is out of view. */
+  towSec: 25,
+  towDistance: 45,
+  /** New arrivals appear at the map edge, at least this far from the ship. */
+  spawnDistance: 65,
+} as const;

@@ -1,0 +1,30 @@
+import type { SceneryKind } from '../../config/props';
+import type { SimEvent } from '../../core/events';
+import type { Vec2, Vec3 } from '../../core/math';
+import type { PersonEntity } from '../../entities/liftable';
+import type { Terrain } from '../../world/terrain';
+
+export interface Shelter extends Vec3 {
+  kind: SceneryKind;
+  name: string;
+  capacity: number;
+  /** How close to the middle someone must get to slip inside. */
+  enterRadius: number;
+  occupants: number;
+}
+
+/** What people can perceive and interact with. Rebuilt by the simulation every step. */
+export interface NpcWorld {
+  ship: Vec3;
+  beamOn: boolean;
+  /** The person being lifted right now, if any. */
+  victim: PersonEntity | null;
+  brightness: number;
+  people: readonly PersonEntity[];
+  shelters: Shelter[];
+  terrain: Terrain;
+  halfSize: number;
+  /** Someone got through to the authorities from this spot. */
+  reportCall: (at: Vec2) => void;
+  emit: (e: SimEvent) => void;
+}

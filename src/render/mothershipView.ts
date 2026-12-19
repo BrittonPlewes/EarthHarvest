@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import type { LevelConfig } from '../config/level';
+import { VIEW } from '../config/view';
+import type { GameSim } from '../core/sim';
+import { at, instanced, merged, painted, toonMaterial } from './geometry';
+
+const CYAN = 0x6be3ff;
+const LIGHTS = 18;
+const HULL_OFFSET = 17;
+
+/** The mothership, parked behind its drop-off circle so it never hides the player. */
+export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['mothership'], ground: number) {
+  const hull = new THREE.Group();
+  const body = new THREE.Mesh(
+    merged([
+      painted(new THREE.SphereGeometry(13, 28, 8), 0x8d95b8, at(0, 0, 0, 0, 0, 0, 1, 0.2, 1)),
+      painted(new THREE.CylinderGeometry(13.2, 13.2, 0.7, 28), 0x4b4370, at(0, 0, 0)),
+      painted(new THREE.SphereGeometry(6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c5fc7, at(0, 1.8, 0, 0, 0, 0, 1, 0.6, 1)),
+      painted(new THREE.CylinderGeometry(5, 3.5, 1.4, 18), 0x4b4370, at(0, -2.8, 0)),
+    ]),
+    toonMaterial(),
+  );
+  body.castShadow = true;
+  const lights = instanced(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), LIGHTS);
+  lights.castShadow = false;
+  hull.add(body, lights);
+  const x = dock.x - Math.sin(VIEW.camera.yaw) * HULL_OFFSET;
+  const z = dock.z - Math.cos(VIEW.camera.yaw) * HULL_OFFSET;
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(dock.dockRadius - 0.4, dock.dockRadius, 56).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, depthWrite: false }),
+  );
+  ring.position.set(dock.x, ground + 0.12, dock.z);
+  const column = new THREE.Mesh(
+    new THREE.CylinderGeometry(dock.dockRadius, dock.dockRadius, 16, 40, 1, true).translate(0, 8, 0),
+    new THREE.MeshBasicMaterial({
+      color: CYAN,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  column.position.set(dock.x, ground, dock.z);
+  scene.add(hull, ring, column);
+
+  const color = new THREE.Color();
+  return {
+    update(sim: GameSim, time: number): void {
+      hull.position.set(x, ground + 17 + Math.sin(time * 0.7) * 0.4, z);
+      for (let i = 0; i < LIGHTS; i++) {
+        const a = (i / LIGHTS) * Math.PI * 2;
+        lights.setMatrixAt(i, at(Math.cos(a) * 13.1, 0, Math.sin(a) * 13.1));
+        lights.setColorAt(i, color.set((i + Math.floor(time * 6)) % 3 ? 0x4a6fa8 : 0xbdf4ff));
+      }
+      lights.instanceMatrix.needsUpdate = true;
+      if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+      const unloading = sim.docked && sim.cargo.length > 0;
+      const pulse = 0.5 + Math.sin(time * (unloading ? 14 : 3)) * 0.5;
+      ring.material.opacity = 0.6 + pulse * 0.4;
+      column.material.opacity = (unloading ? 0.14 : 0.05) + pulse * 0.04;
+    },
+  };
+}

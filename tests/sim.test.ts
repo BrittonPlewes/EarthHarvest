@@ -1,0 +1,654 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
+import { HEAT } from '../src/config/heat';
+import { LOOP } from '../src/config/loop';
+import { dist2d, limitLength, type Vec2, type Vec3 } from '../src/core/math';
+import { GameSim } from '../src/core/sim';
+import { PROPS, type PropId } from '../src/config/props';
+import { initialTransform, isReachable, type Liftable, type PersonEntity } from '../src/entities/liftable';
+import type { Pursuer } from '../src/entities/pursuer';
+import { SHIP } from '../src/config/ship';
+import { addBoxBody, initPhysics, rayToGround } from '../src/physics/physics';
+import { enterShelter } from '../src/systems/npc/hiding';
+import type { NpcWorld } from '../src/systems/npc/npcWorld';
+import { reportCall } from '../src/systems/pursuit';
+import { generateLevel } from '../src/world/generateLevel';
+import type { Mesa } from '../src/world/terrain';
+
+const STILL = { x: 0, z: 0 };
+/** Open ground, for tests that need a clear view and a clear road. */
+const OPEN_LEVEL = { ...PROTOTYPE_LEVEL, mesas: [] };
+const aboveGround = (p: { pos: Vec3 }): number => p.pos.y - sim.terrain.heightAt(p.pos.x, p.pos.z);
+let sim: GameSim;
+
+beforeAll(initPhysics);
+afterEach(() => sim.dispose());
+
+const run = (seconds: number, move: Vec2, beam: boolean): void => {
+  for (let t = 0; t < seconds; t += LOOP.stepSec) sim.step({ move, beam });
+};
+const hoverOver = (item: Liftable): void => {
+  sim.ship.pos.x = item.pos.x;
+  sim.ship.pos.z = item.pos.z;
+  sim.ship.vel = { x: 0, z: 0 };
+};
+const firstPerson = (): PersonEntity => sim.items.find((i) => i.kind === 'person') as PersonEntity;
+const firstBox = (): Liftable => sim.items.find((i) => i.kind === 'prop' && i.prop === 'cargoBox')!;
+
+describe('abducting', () => {
+  it('lifts a person aboard, which makes the ship heavier', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = firstPerson();
+    hoverOver(p);
+    run(6, STILL, true);
+    expect(sim.cargo.length).toBeGreaterThan(0);
+    expect(sim.items).not.toContain(p);
+    expect(sim.load).toBeGreaterThan(0);
+  });
+
+  it('drops the target when the ship moves too much, and the person gets back up', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = firstPerson();
+    hoverOver(p);
+    run(1.4, STILL, true);
+    expect(p.npc.mode).toBe('lifted');
+    expect(aboveGround(p)).toBeGreaterThan(3);
+    // Fly toward the middle of the map, so the edge can't stop the ship.
+    run(1.5, limitLength({ x: -p.pos.x || 1, z: -p.pos.z }, 1), true);
+    expect(sim.drainEvents().map((e) => e.type)).toContain('dropped');
+    for (let t = 0; t < 8 && p.npc.mode !== 'walking'; t += LOOP.stepSec) run(LOOP.stepSec, STILL, false);
+    expect(p.npc.mode).toBe('walking');
+    expect(p.npc.level).toBe('aware');
+    expect(aboveGround(p)).toBeGreaterThan(0.5);
+    expect(aboveGround(p)).toBeLessThan(1.6);
+  });
+
+  it('gets everyone who is dropped back on their feet, also on slopes', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const people = sim.items.filter((i): i is PersonEntity => i.kind === 'person').slice(0, 16);
+    const spots = people.map((p, i) => {
+      const at = sim.terrain.pushOut({ x: Math.sin(i * 12.9) * 100, z: Math.sin(i * 78.2) * 100 }, 4);
+      p.body.lockRotations(false, true);
+      p.body.setTranslation({ ...at, y: sim.terrain.heightAt(at.x, at.z) + 9 }, true);
+      p.npc.mode = 'falling';
+      p.npc.timer = 0;
+      return at;
+    });
+    const stood = new Set<number>();
+    for (let t = 0; t < 8; t += LOOP.stepSec) {
+      run(LOOP.stepSec / 2, STILL, false);
+      people.forEach((p, i) => {
+        if (stood.has(i) || p.npc.mode !== 'walking') return;
+        stood.add(i);
+        expect(dist2d(p.pos, spots[i]!)).toBeLessThan(8);
+      });
+    }
+    expect(stood.size).toBe(people.length);
+  });
+
+  it('starts lifting as soon as the beam touches someone', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    hoverOver(firstPerson());
+    run(LOOP.stepSec, STILL, true);
+    expect(sim.beam.phase).toBe('lifting');
+  });
+
+  it('needs a fresh trigger press after a drop', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = firstPerson();
+    hoverOver(p);
+    run(1.5, STILL, true);
+    sim.beam.stability = 0.01;
+    sim.ship.vel = { x: 15, z: 0 };
+    run(0.1, STILL, true);
+    expect(sim.beam.needsRelease).toBe(true);
+    hoverOver(p);
+    run(0.2, STILL, true);
+    expect(sim.beam.phase).toBe('idle');
+    run(0.05, STILL, false);
+    hoverOver(p);
+    run(0.05, STILL, true);
+    expect(sim.beam.phase).toBe('lifting');
+  });
+
+  it('keeps an item dangling when the hold is full', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim.cargo.push({ name: 'ballast', kind: 'prop', massKg: 399, value: 0 });
+    const box = firstBox();
+    hoverOver(box);
+    run(8, STILL, true);
+    expect(sim.beam.blocked).toBe(true);
+    expect(sim.items).toContain(box);
+    run(3, STILL, false);
+    expect(aboveGround(box)).toBeLessThan(1.5);
+  });
+});
+
+describe('awareness', () => {
+  const people = (): PersonEntity[] => sim.items.filter((i): i is PersonEntity => i.kind === 'person');
+
+  it('worries nobody seriously while the ship is far away', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    run(20, STILL, false);
+    expect(people().every((p) => ['relaxed', 'curious'].includes(p.npc.level))).toBe(true);
+  });
+
+  it('makes people near a hovering ship hide, and come out after it leaves', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const van = sim.shelters.find((s) => s.kind === 'camperVan')!;
+    sim.ship.pos.x = van.x;
+    sim.ship.pos.z = van.z;
+    run(15, STILL, false);
+    const hidden = people().filter((p) => p.npc.mode === 'hidden');
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const s of sim.shelters) {
+      expect(s.occupants).toBeLessThanOrEqual(s.capacity);
+      expect(s.occupants).toBe(hidden.filter((p) => p.npc.shelter === s).length);
+    }
+    sim.ship.pos.x = sim.level.mothership.x;
+    sim.ship.pos.z = sim.level.mothership.z;
+    // They calm down little by little: out of hiding first, but still on edge.
+    let emerged = 0;
+    for (let t = 0; t < 60; t += LOOP.stepSec) {
+      const before = hidden.filter((p) => p.npc.mode === 'hidden');
+      run(LOOP.stepSec / 2, STILL, false);
+      for (const p of before.filter((x) => x.npc.mode !== 'hidden')) {
+        emerged++;
+        expect(p.npc.level).toBe('suspicious');
+        expect(p.npc.nerves).toBeGreaterThan(0.5);
+      }
+    }
+    expect(emerged).toBe(hidden.length);
+    expect(sim.shelters.every((s) => s.occupants === 0)).toBe(true);
+    expect(hidden.every((p) => ['relaxed', 'curious'].includes(p.npc.level))).toBe(true);
+  });
+
+  // The ship alone must alarm people, without the beam. A quick fly-by at night should not.
+  it.each([
+    ['sunset', 0, 2],
+    ['midnight', 0.45, 3.5],
+    ['near dawn', 0.9, 1.5],
+  ])('takes a camper 6 m from a hovering ship through every stage at %s', (label, progress, withinSec) => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = people().find((x) => x.npc.archetype === 'camper')!;
+    sim.items.splice(0, sim.items.length, p);
+    sim.elapsedSec = progress * sim.level.durationSec;
+    const times: Record<string, number> = {};
+    for (let t = 0; t < 30 && times['aware'] === undefined; t += LOOP.stepSec) {
+      hoverOver(p);
+      sim.ship.pos.x += 6;
+      run(LOOP.stepSec / 2, STILL, false);
+      times[p.npc.level] ??= t;
+    }
+    console.log(`${label}: ${Object.entries(times).map(([k, t]) => `${k} ${t.toFixed(1)}s`).join(', ')}`);
+    expect(Object.keys(times)).toEqual(['relaxed', 'curious', 'suspicious', 'alarmed', 'aware']);
+    expect(times['suspicious']).toBeLessThan(withinSec);
+    expect(times['aware']).toBeGreaterThan(withinSec);
+  });
+
+  it('lets the ship fly past quickly at midnight without making anyone suspicious', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = people().find((x) => x.npc.archetype === 'camper')!;
+    sim.items.splice(0, sim.items.length, p);
+    sim.elapsedSec = 0.45 * sim.level.durationSec;
+    for (let d = -30; d <= 30; d += 20 * LOOP.stepSec) {
+      hoverOver(p);
+      sim.ship.pos.x += d;
+      run(LOOP.stepSec / 2, STILL, false);
+      expect(['relaxed', 'curious']).toContain(p.npc.level);
+    }
+  });
+
+  it('cannot beam up someone in hiding', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const van = sim.shelters.find((s) => s.kind === 'camperVan')!;
+    const p = firstPerson();
+    sim.items.splice(0, sim.items.length, p);
+    p.body.setTranslation({ x: van.x + 4, y: van.y + 1, z: van.z + 4 }, true);
+    run(LOOP.stepSec, STILL, false);
+    p.npc.awareness = 1;
+    p.npc.level = 'aware';
+    run(4, STILL, false);
+    expect(p.npc.mode).toBe('hidden');
+    hoverOver(p);
+    run(1, STILL, true);
+    expect(sim.beam.phase).toBe('idle');
+  });
+});
+
+describe('police', () => {
+  const emptyDesert = (): void => {
+    sim = new GameSim(OPEN_LEVEL, 1);
+    sim.items.length = 0;
+    sim.ship.pos.x = 30;
+    sim.ship.pos.z = 30;
+  };
+  const types = (): string[] => sim.drainEvents().map((e) => e.type);
+  const runUntil = (done: () => boolean, maxSec: number): boolean => {
+    for (let t = 0; t < maxSec && !done(); t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, false);
+    return done();
+  };
+
+  it('are called by someone in hiding', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const p = firstPerson();
+    sim.items.splice(0, sim.items.length, p);
+    const tent = sim.shelters[0]!;
+    enterShelter(p, tent, { emit: () => {} } as unknown as NpcWorld); // only `emit` is used here
+    run(HEAT.callSec - 0.5, STILL, false);
+    expect(sim.pursuit.heat).toBe(0);
+    run(1, STILL, false);
+    expect(sim.pursuit.heat).toBeGreaterThan(0);
+    expect(types()).toContain('called');
+    run(1, STILL, false);
+    expect(sim.pursuit.pursuers.length).toBe(1);
+  });
+
+  it('find and shoot down a ship that just hovers there', () => {
+    emptyDesert();
+    reportCall(sim.pursuit, sim.ship.pos);
+    expect(runUntil(() => sim.status !== 'playing', 140)).toBe(true);
+    expect(sim.status).toBe('lost');
+    expect(sim.shotDown).toBe(true);
+    expect(types()).toEqual(expect.arrayContaining(['pursuer-arrived', 'spotted', 'ship-hit', 'shot-down', 'ended']));
+  });
+
+  it('lose a ship that leaves, then give up and drive away', () => {
+    emptyDesert();
+    reportCall(sim.pursuit, sim.ship.pos);
+    expect(runUntil(() => sim.pursuit.pursuers.some((p) => p.mode === 'chasing'), 40)).toBe(true);
+    sim.ship.pos.x = sim.level.mothership.x;
+    sim.ship.pos.z = sim.level.mothership.z;
+    expect(runUntil(() => sim.pursuit.pursuers.length === 0, 100)).toBe(true);
+    expect(types()).toContain('lost-them');
+  });
+
+  it('only shoot once officers are out of a stopped car', () => {
+    emptyDesert();
+    reportCall(sim.pursuit, sim.ship.pos);
+    expect(runUntil(() => sim.pursuit.bullets.length > 0, 60)).toBe(true);
+    const car = sim.pursuit.pursuers.find((p) => p.officers.length > 0)!;
+    expect(car.officers.length).toBe(2);
+    expect(car.aboard).toBe(0);
+    expect(Math.abs(car.speed)).toBeLessThan(0.5);
+  });
+
+  it('get back in before the car can follow', () => {
+    emptyDesert();
+    reportCall(sim.pursuit, sim.ship.pos);
+    runUntil(() => sim.pursuit.bullets.length > 0, 60);
+    const car = sim.pursuit.pursuers.find((p) => p.officers.length > 0)!;
+    sim.ship.pos.x -= 70;
+    run(LOOP.stepSec, STILL, false);
+    expect(car.recalling).toBe(true);
+    expect(car.officers.length).toBe(2);
+    expect(runUntil(() => car.officers.length === 0, 12)).toBe(true);
+    expect(car.aboard).toBe(2);
+    expect(sim.items.length).toBe(0);
+  });
+
+  it('can be abducted, which leaves their car abandoned', () => {
+    emptyDesert();
+    reportCall(sim.pursuit, sim.ship.pos);
+    runUntil(() => sim.pursuit.bullets.length > 0, 60);
+    const car = sim.pursuit.pursuers.find((p) => p.officers.length > 0)!;
+    for (let i = 0; i < 2; i++) {
+      hoverOver(car.officers[0]!.person);
+      for (let t = 0; t < 6 && sim.cargo.length === i; t += LOOP.stepSec) {
+        sim.ship.hull = SHIP.hull;
+        run(LOOP.stepSec / 2, STILL, true);
+      }
+      run(LOOP.stepSec / 2, STILL, false);
+    }
+    expect(sim.cargo.map((c) => c.name)).toEqual(['Police officer', 'Police officer']);
+    expect(car.mode).toBe('abandoned');
+  });
+
+  it('cannot hurt a docked ship, which gets repaired', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim.items.length = 0;
+    sim.ship.hull = 50;
+    sim.pursuit.heat = 1;
+    run(30, STILL, false);
+    expect(sim.ship.hull).toBe(SHIP.hull);
+  });
+
+  it('miss a ship that keeps moving more often than one that stays still', () => {
+    const hitsWhile = (move: (t: number) => Vec2): number => {
+      emptyDesert();
+      reportCall(sim.pursuit, sim.ship.pos);
+      runUntil(() => sim.pursuit.pursuers.some((p) => p.mode === 'chasing'), 40);
+      let damage = 0;
+      for (let t = 0; t < 20; t += LOOP.stepSec) {
+        sim.ship.hull = SHIP.hull;
+        run(LOOP.stepSec / 2, move(t), false);
+        damage += SHIP.hull - sim.ship.hull;
+      }
+      sim.dispose();
+      return damage;
+    };
+    const still = hitsWhile(() => STILL);
+    const circling = hitsWhile((t) => ({ x: Math.cos(t * 1.6), z: Math.sin(t * 1.6) }));
+    console.log(`damage in 20 s: still ${still}, circling ${circling}`);
+    expect(circling).toBeLessThan(still * 0.6);
+    emptyDesert();
+  });
+});
+
+describe('lifting and wrecking police cars', () => {
+  /** A car with its crew inside, right below the ship. */
+  const carAt = (x: number, z: number, level: LevelConfig = OPEN_LEVEL): Pursuer => {
+    sim = new GameSim(level, 1);
+    sim.items.length = 0;
+    reportCall(sim.pursuit, { x, z });
+    run(LOOP.stepSec / 2, STILL, false);
+    const car = sim.pursuit.pursuers[0]!;
+    sim.pursuit.heat = 0.12; // enough to keep it around, not to send more
+    place(car, x, z);
+    return car;
+  };
+  const place = (e: Liftable, x: number, z: number, above = 0.75): void => {
+    e.body.setTranslation({ x, y: sim.terrain.heightAt(x, z) + above, z }, true);
+    e.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    e.pos = e.body.translation();
+    Object.assign(sim.ship.pos, { x, y: sim.terrain.heightAt(x, z) + SHIP.altitude, z });
+    sim.ship.vel = { x: 0, z: 0 };
+  };
+  const addProp = (prop: PropId): Liftable => {
+    const { name, massKg, value, half } = PROPS[prop];
+    const body = addBoxBody(sim.world, { x: 0, y: 60, z: 0 }, 0, half, massKg);
+    const item: Liftable = { kind: 'prop', id: 900 + sim.items.length, prop, name, massKg, value, body, ...initialTransform(body) };
+    sim.items.push(item);
+    return item;
+  };
+  const types = (): string[] => sim.drainEvents().map((e) => e.type);
+  const liftToHatch = (): number => {
+    let t = 0;
+    for (; t < 15 && !sim.beam.blocked; t += LOOP.stepSec) {
+      sim.ship.hull = SHIP.hull;
+      run(LOOP.stepSec / 2, STILL, true);
+    }
+    return t;
+  };
+
+  it('a car rises to the ship but never fits aboard, and slows the ship', () => {
+    const car = carAt(30, 30);
+    const seconds = liftToHatch();
+    console.log(`lifting a car takes ${seconds.toFixed(1)} s`);
+    expect(seconds).toBeLessThan(9);
+    expect(car.air).toBe('lifted');
+    expect(sim.cargo.length).toBe(0);
+    expect(types()).toContain('too-heavy');
+    run(2.5, { x: -1, z: 0 }, true);
+    expect(car.air).toBe('lifted'); // can be carried along at full speed
+    expect(Math.abs(sim.ship.vel.x)).toBeGreaterThan(5);
+    expect(Math.abs(sim.ship.vel.x)).toBeLessThanOrEqual(SHIP.haulSpeed + 0.01);
+    expect(dist2d(car.pos, sim.ship.pos)).toBeLessThan(4);
+  });
+
+  it('a drop from high up wrecks it, and the crew climbs out dazed', () => {
+    const car = carAt(30, 30);
+    liftToHatch();
+    run(1.6, STILL, false);
+    expect(car.mode).toBe('wrecked');
+    expect(car.officers.length).toBe(2);
+    for (const o of car.officers) expect(['falling', 'dazed']).toContain(o.person.npc.mode);
+    expect(types()).toContain('vehicle-wrecked');
+    sim.ship.pos.x -= 90;
+    run(5, STILL, false);
+    for (const o of car.officers) {
+      expect(o.person.npc.mode).toBe('walking');
+      expect(aboveGround(o.person)).toBeLessThan(1.6);
+    }
+    expect(aboveGround(car)).toBeLessThan(2);
+  });
+
+  it('a drop from high up wrecks it on any slope', () => {
+    for (let i = 0; i < 12; i++) {
+      if (i > 0) sim.dispose(); // the last one is cleaned up by afterEach
+      const x = Math.sin(i * 12.9) * 120;
+      const z = Math.sin(i * 78.2) * 120;
+      const car = carAt(x, z);
+      place(car, x, z, 11);
+      sim.ship.pos.y += 2;
+      liftToHatch();
+      run(1.6, STILL, false);
+      expect(car.mode).toBe('wrecked');
+    }
+  });
+
+  it('a drop from low down only shakes it, and it drives on', () => {
+    const car = carAt(30, 30);
+    run(1.2, STILL, true);
+    expect(aboveGround(car)).toBeGreaterThan(1.5);
+    run(4, STILL, false);
+    expect(car.mode).not.toBe('wrecked');
+    expect(car.loose).toBe(false);
+    sim.ship.pos.x -= 40;
+    const from = { ...car.pos };
+    reportCall(sim.pursuit, sim.ship.pos);
+    run(8, STILL, false);
+    expect(dist2d(from, car.pos)).toBeGreaterThan(8);
+  });
+
+  it('a car dropped on a mesa is stranded there, and cannot hurt anyone', () => {
+    const car = carAt(0, 0, PROTOTYPE_LEVEL);
+    const mesa = sim.terrain.mesas.filter((m) => m.height < 8).sort((a, b) => b.radius - a.radius)[0]!;
+    place(car, mesa.x, mesa.z, mesa.height + 1);
+    sim.ship.pos.y = mesa.top + 9;
+    liftToHatch();
+    run(3, STILL, false);
+    expect(car.mode).toBe('stranded');
+    expect(types()).toContain('vehicle-stranded');
+    const { x, y, z } = car.pos;
+    sim.ship.hull = SHIP.hull;
+    sim.pursuit.pursuers.splice(1);
+    run(12, STILL, false);
+    expect(dist2d(car.pos, { x, z })).toBeLessThan(0.5);
+    expect(Math.abs(car.pos.y - y)).toBeLessThan(0.3);
+    expect(car.aboard).toBe(2);
+  });
+
+  it.each([
+    ['crate', 20, 70],
+    ['cargoBox', 0, 0],
+  ] as const)('a %s dropped on a car damages it', (prop, low, high) => {
+    const car = carAt(30, 30);
+    const item = addProp(prop);
+    item.body.setTranslation({ x: 30, y: sim.ship.pos.y - 1.8, z: 30 }, true);
+    for (let t = 0; t < 1.4; t += LOOP.stepSec) {
+      if (car.health === 100) place(car, 30, 30);
+      run(LOOP.stepSec / 2, STILL, false);
+    }
+    console.log(`${prop}: car health ${car.health.toFixed(0)}`);
+    expect(car.health).toBeGreaterThanOrEqual(low);
+    expect(car.health).toBeLessThanOrEqual(high);
+  });
+
+  it('a car dropped on another car wrecks both', () => {
+    const a = carAt(30, 30);
+    liftToHatch();
+    sim.pursuit.heat = 0.6;
+    sim.pursuit.dispatchSec = 0;
+    run(LOOP.stepSec / 2, STILL, true);
+    const b = sim.pursuit.pursuers.find((p) => p !== a)!;
+    for (let t = 0; t < 1.5; t += LOOP.stepSec) {
+      if (b.health === 100) {
+        b.body.setTranslation({ x: 30, y: sim.terrain.heightAt(30, 30) + 0.75, z: 30 }, true);
+        b.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      }
+      run(LOOP.stepSec / 2, STILL, false);
+    }
+    expect([a.mode, b.mode]).toEqual(['wrecked', 'wrecked']);
+  });
+});
+
+describe('level outcome', () => {
+  it('is lost at dawn without the quota', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    run(PROTOTYPE_LEVEL.durationSec + 0.1, STILL, false);
+    expect(sim.status).toBe('lost');
+  });
+
+  it('cannot be finished early before the quota is met', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim.finishEarly();
+    expect(sim.status).toBe('playing');
+  });
+
+  // A simple bot that flies to the nearest person and hauls them back.
+  // It guards the tuning: if numbers change so the quota can't be reached, this fails.
+  const flyToward = (goal: Vec2): Vec2 => {
+    // Steer around tall rock the way a player would.
+    const next = sim.terrain.routeTo(sim.ship.pos, goal, 5);
+    return limitLength({ x: (next.x - sim.ship.pos.x) / 8, z: (next.z - sim.ship.pos.z) / 8 }, 1);
+  };
+  it.each([1, 2, 3, 4, 5])('is winnable by a simple bot (seed %i)', (seed) => {
+    sim = new GameSim(PROTOTYPE_LEVEL, seed);
+    let returning = false;
+    while (sim.status === 'playing' && !sim.quotaMet) {
+      if (sim.load > 0.8 || sim.ship.hull < 45) returning = true;
+      if (sim.cargo.length === 0 && sim.ship.hull > 95) returning = false;
+      const people = sim.items.filter((i) => i.kind === 'person' && !i.npc.orders && isReachable(i));
+      const goal = returning
+        ? sim.level.mothership
+        : people.length === 0
+          ? sim.ship.pos
+          : people.reduce((a, b) => (dist2d(a.pos, sim.ship.pos) < dist2d(b.pos, sim.ship.pos) ? a : b)).pos;
+      const d = dist2d(goal, sim.ship.pos);
+      const move =
+        sim.beam.phase === 'lifting'
+          ? STILL
+          : flyToward(goal);
+      // It isn't interested in cars, so it lets go of any it catches.
+      sim.step({ move, beam: !returning && !sim.hauling && (sim.beam.phase === 'lifting' || d < 2.5) });
+    }
+    const count = (type: string): number => log.filter((e) => e.type === type).length;
+    const log = sim.drainEvents();
+    console.log(
+      `seed ${seed}: ${sim.quotaMet ? 'met' : sim.shotDown ? 'SHOT DOWN' : 'missed'} at ${sim.elapsedSec.toFixed(0)}s, ` +
+        `${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
+    );
+    expect(sim.quotaMet).toBe(true);
+    sim.finishEarly();
+    expect(sim.status).toBe('won');
+  });
+});
+
+describe('terrain', () => {
+  it('has the same height in physics as in the game', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 3);
+    sim.world.step(); // makes the ground visible to ray casts
+    let lowest = Infinity;
+    let highest = -Infinity;
+    for (let i = 0; i < 400; i++) {
+      const x = Math.sin(i * 12.9) * 125;
+      const z = Math.sin(i * 78.2) * 125;
+      const y = sim.terrain.heightAt(x, z);
+      expect(rayToGround(sim.world, x, z)).toBeCloseTo(y, 1);
+      lowest = Math.min(lowest, y);
+      highest = Math.max(highest, y);
+    }
+    expect(highest - lowest).toBeGreaterThan(4);
+  });
+
+  it('has both mesas to fly over and mesas to fly around', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const { mesas } = generateLevel(PROTOTYPE_LEVEL, seed);
+      const tall = mesas.filter((m) => m.height > SHIP.altitude + 4).length;
+      const low = mesas.filter((m) => m.height < SHIP.altitude - 4).length;
+      expect(tall).toBeGreaterThan(7);
+      expect(low).toBeGreaterThan(6);
+      expect(tall + low).toBe(mesas.length);
+    }
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+  });
+
+  it('lets the ship cross low mesas, and slides it around tall ones without entering them', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    sim.items.length = 0;
+    const cross = (m: Mesa): boolean => {
+      // Slightly off center, so a blocked ship slides past instead of stopping dead.
+      Object.assign(sim.ship.pos, { x: m.x - m.radius - 6, z: m.z + 0.5, y: m.base + SHIP.altitude });
+      sim.ship.vel = { x: 0, z: 0 };
+      let overTop = false;
+      for (let t = 0; t < 2.5; t += LOOP.stepSec) {
+        run(LOOP.stepSec / 2, { x: 1, z: 0 }, false);
+        if (dist2d(sim.ship.pos, m) < m.radius * 0.5) overTop = true;
+      }
+      return overTop;
+    };
+    for (const m of sim.terrain.mesas) expect(cross(m)).toBe(m.height < SHIP.altitude);
+  });
+
+  it('keeps people and ship on the map, and nobody falls through the ground', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 2);
+    run(60, STILL, false);
+    for (const item of sim.items) {
+      expect(aboveGround(item)).toBeGreaterThan(0.2);
+      expect(Math.abs(item.pos.x)).toBeLessThan(sim.level.halfSize);
+    }
+  });
+
+  it('hides the ship from people and police behind tall rock', () => {
+    sim = new GameSim(PROTOTYPE_LEVEL, 1);
+    const tall = sim.terrain.mesas.find((m) => m.height > 20)!;
+    const y = tall.base + 1;
+    const ship = { x: tall.x + tall.radius + 4, y: tall.base + SHIP.altitude, z: tall.z };
+    expect(sim.terrain.blocks({ x: tall.x - tall.radius - 4, y, z: tall.z }, ship)).toBe(true);
+    expect(sim.terrain.blocks({ x: tall.x + tall.radius + 8, y, z: tall.z }, ship)).toBe(false);
+  });
+
+  it('gets patrol cars to a reported spot across a map full of rock', () => {
+    const times: string[] = [];
+    for (let seed = 1; seed <= 4; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      sim = new GameSim(PROTOTYPE_LEVEL, seed);
+      sim.items.length = 0;
+      const target = sim.terrain.pushOut({ x: 50, z: 50 }, 6);
+      sim.pursuit.heat = 0.3;
+      sim.pursuit.lastKnown = target;
+      let t = 0;
+      while (t < 60 && !sim.pursuit.pursuers.some((p) => dist2d(p.pos, target) < 14)) {
+        sim.pursuit.heat = 0.3;
+        run(LOOP.stepSec / 2, STILL, false);
+        t += LOOP.stepSec;
+      }
+      times.push(t.toFixed(0));
+      expect(t).toBeLessThan(60);
+    }
+    console.log(`cars arrive after ${times.join(', ')} s`);
+  });
+
+  it('carries the ship and people over hills without jolts', () => {
+    sim = new GameSim(OPEN_LEVEL, 1);
+    let shipJolt = 0;
+    let personJolt = 0;
+    let creep = 0;
+    const people = sim.items.filter((i): i is PersonEntity => i.kind === 'person');
+    const last = new Map<number, { vy: number; mode: string }>();
+    let shipVy = 0;
+    sim.ship.pos.x = sim.ship.pos.z = -100;
+    run(3, STILL, false);
+    for (let t = 0; t < 24; t += LOOP.stepSec) {
+      const leg = Math.floor(t / 6) % 4;
+      const before = { ship: sim.ship.pos.y, people: people.map((p) => ({ ...p.pos })) };
+      run(LOOP.stepSec / 2, { x: [1, 0, -1, 0.7][leg]!, z: [0, 1, 0.3, -0.7][leg]! }, false);
+      const vy = (sim.ship.pos.y - before.ship) / LOOP.stepSec;
+      if (t > 0.1) shipJolt = Math.max(shipJolt, Math.abs(vy - shipVy) / LOOP.stepSec);
+      shipVy = vy;
+      people.forEach((p, i) => {
+        const was = before.people[i]!;
+        const v = (p.pos.y - was.y) / LOOP.stepSec;
+        const prev = last.get(p.id);
+        last.set(p.id, { vy: v, mode: p.npc.mode });
+        if (p.npc.mode !== 'walking' || prev?.mode !== 'walking' || t < 0.1) return;
+        personJolt = Math.max(personJolt, Math.abs(v - prev.vy));
+        if (p.npc.wish.x === 0 && p.npc.wish.z === 0) creep = Math.max(creep, dist2d(p.pos, was) / LOOP.stepSec);
+      });
+    }
+    console.log(`jolts: ship ${shipJolt.toFixed(1)} m/s2, people ${personJolt.toFixed(2)} m/s, creep ${creep.toFixed(2)} m/s`);
+    expect(shipJolt).toBeLessThan(6);
+    expect(personJolt).toBeLessThan(1);
+  });
+});

@@ -1,0 +1,124 @@
+import { setGroundPhysics } from '../../physics/physics';
+import { getArchetype, NPC_BODY } from '../../config/npcs';
+import { yawQuat, type Vec3 } from '../../core/math';
+import type { Rng } from '../../core/rng';
+import type { NpcMode, PersonEntity } from '../../entities/liftable';
+import { stepAwareness } from './awareness';
+import { BEHAVIORS } from './behaviors';
+import { stepHidden } from './hiding';
+import type { NpcWorld } from './npcWorld';
+
+/** Height still to go to stand on the ground where this person will be next. */
+function riseNeeded(p: PersonEntity, scale: number, { terrain }: NpcWorld, dt: number): number {
+  const stand = (NPC_BODY.radius + NPC_BODY.halfSegment) * scale + NPC_BODY.footGap;
+  const { pos, npc } = p;
+  return terrain.heightAt(pos.x + npc.wish.x * dt, pos.z + npc.wish.z * dt) + stand - pos.y;
+}
+
+function setMode(p: PersonEntity, mode: NpcMode): void {
+  setGroundPhysics(p.body, mode !== 'walking');
+  p.npc.mode = mode;
+  p.npc.timer = 0;
+}
+
+export function onNpcLifted(p: PersonEntity): void {
+  setMode(p, 'lifted');
+  p.body.setEnabledRotations(true, true, true, true);
+}
+
+export function onNpcReleased(p: PersonEntity): void {
+  setMode(p, 'falling');
+  // Nobody shrugs off being abducted.
+  p.npc.awareness = 1;
+  p.npc.level = 'aware';
+}
+
+/** Thrown to the ground by something violent. Gets up again after a while. */
+export function knockDown(p: PersonEntity, velocity: Vec3): void {
+  setMode(p, 'falling');
+  p.body.setEnabledRotations(true, true, true, true);
+  p.body.setLinvel(velocity, true);
+  p.body.setAngvel({ x: velocity.z, y: 0, z: -velocity.x }, true);
+}
+
+function standUp(p: PersonEntity): void {
+  setMode(p, 'walking');
+  const { pos, body, npc } = p;
+  // Lying down, the body's center is low; raise it so nobody stands up into the ground.
+  const lift = NPC_BODY.halfSegment * getArchetype(npc.archetype).look.scale;
+  body.setTranslation({ x: pos.x, y: pos.y + lift, z: pos.z }, true);
+  body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  body.setRotation(yawQuat(npc.yaw), true);
+  body.setEnabledRotations(false, false, false, true);
+  // Wherever they landed is home now.
+  npc.home = { x: pos.x, z: pos.z };
+  npc.wander.target = null;
+}
+
+/** Walks around whatever is in the way: if barely moving, veer off to one side for a moment. */
+function avoidObstacles(p: PersonEntity, rng: Rng, dt: number): void {
+  const { npc, body } = p;
+  const wanted = Math.hypot(npc.wish.x, npc.wish.z);
+  if (npc.detour.sec > 0) {
+    npc.detour.sec -= dt;
+    const c = Math.cos(npc.detour.angle);
+    const s = Math.sin(npc.detour.angle);
+    npc.wish = { x: npc.wish.x * c - npc.wish.z * s, z: npc.wish.x * s + npc.wish.z * c };
+    return;
+  }
+  const v = body.linvel();
+  const blocked = wanted > 0 && Math.hypot(v.x, v.z) < wanted * NPC_BODY.blockedSpeedShare;
+  npc.detour.blockedSec = blocked ? npc.detour.blockedSec + dt : 0;
+  if (npc.detour.blockedSec < NPC_BODY.blockedSec) return;
+  npc.detour = {
+    blockedSec: 0,
+    sec: NPC_BODY.detourSec,
+    angle: rng.next() < 0.5 ? NPC_BODY.detourAngle : -NPC_BODY.detourAngle,
+  };
+}
+
+export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number): void {
+  const { npc, body } = p;
+  const archetype = getArchetype(npc.archetype);
+  stepAwareness(p, archetype, world, dt);
+  switch (npc.mode) {
+    case 'lifted':
+      return;
+    case 'hidden':
+      stepHidden(p, world, dt);
+      return;
+    case 'falling': {
+      const v = body.linvel();
+      if (p.pos.y - world.terrain.surfaceAt(p.pos.x, p.pos.z) < NPC_BODY.groundDragHeight) {
+        const keep = Math.exp(-NPC_BODY.groundDrag * dt);
+        body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
+      }
+      npc.timer = Math.hypot(v.x, v.y, v.z) < NPC_BODY.landedSpeed ? npc.timer + dt : 0;
+      if (npc.timer >= NPC_BODY.landedSec) setMode(p, 'dazed');
+      return;
+    }
+    case 'dazed':
+      npc.timer += dt;
+      if (npc.timer >= NPC_BODY.stunSec) standUp(p);
+      return;
+    case 'walking': {
+      npc.wish = { x: 0, z: 0 };
+      const yawBefore = npc.yaw;
+      for (const id of archetype.behaviors[npc.level]) {
+        if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;
+      }
+      if (!body.isEnabled()) return; // just went into hiding
+      avoidObstacles(p, rng, dt);
+      const moving = npc.wish.x !== 0 || npc.wish.z !== 0;
+      if (moving) npc.yaw = Math.atan2(npc.wish.x, npc.wish.z);
+      const v = body.linvel();
+      const rise = riseNeeded(p, archetype.look.scale, world, dt);
+      if (!moving && npc.yaw === yawBefore && Math.abs(rise) < 0.01 && Math.hypot(v.x, v.y, v.z) < 0.05) return; // let idle bodies sleep
+      // Someone above the ground, such as on a crate that was pulled away, drops down to it.
+      const y = Math.max((rise / dt) * 0.3, -NPC_BODY.stepDownSpeed);
+      body.setLinvel({ x: npc.wish.x, y, z: npc.wish.z }, true);
+      body.setRotation(yawQuat(npc.yaw), true);
+    }
+  }
+}

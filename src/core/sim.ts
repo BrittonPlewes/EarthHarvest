@@ -1,0 +1,244 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { LevelConfig } from '../config/level';
+import { LOOP } from '../config/loop';
+import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
+import { SHIP } from '../config/ship';
+import { initialTransform, syncTransform, type Liftable, type PersonEntity } from '../entities/liftable';
+import { createPerson } from '../entities/person';
+import { avoidRock, createShip, followGround, stepShip, type Ship } from '../entities/ship';
+import type { InputState } from '../input/InputState';
+import { addBoxBody, addObstacle, createWorld } from '../physics/physics';
+import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/beam';
+import { brightness } from '../systems/dayClock';
+import { stepNpc } from '../systems/npc/npcSystem';
+import type { NpcWorld, Shelter } from '../systems/npc/npcWorld';
+import { createPursuit, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
+import { stepImpacts } from '../systems/impacts';
+import { loseOfficer } from '../systems/vehicles';
+import { cargoMass, fitsAboard, type CargoItem } from '../systems/payload';
+import { generateLevel, type LevelLayout } from '../world/generateLevel';
+import { Terrain } from '../world/terrain';
+import type { SimEvent } from './events';
+import { dist2d, type Vec2, type Vec3 } from './math';
+import { createRng, type Rng } from './rng';
+
+/** Height of the ship's middle when it lies on the ground. */
+const WRECK_HEIGHT = 0.8;
+
+export type SimStatus = 'playing' | 'won' | 'lost';
+
+/** One level in progress. Knows nothing about rendering, so it also runs in tests. */
+export class GameSim {
+  readonly world: RAPIER.World;
+  readonly layout: LevelLayout;
+  readonly terrain: Terrain;
+  readonly ship: Ship;
+  readonly beam: BeamState = createBeam();
+  readonly pursuit: PursuitState = createPursuit();
+  readonly items: Liftable[] = [];
+  readonly shelters: Shelter[] = [];
+  readonly cargo: CargoItem[] = [];
+  readonly delivered: CargoItem[] = [];
+  readonly level: LevelConfig;
+  readonly seed: number;
+  deliveredValue = 0;
+  elapsedSec = 0;
+  status: SimStatus = 'playing';
+  private readonly rng: Rng;
+  private events: SimEvent[] = [];
+  private unloadTimer = 0;
+  private crashTimer = 0;
+
+  constructor(level: LevelConfig, seed: number) {
+    this.level = level;
+    this.seed = seed;
+    this.layout = generateLevel(level, seed);
+    const { flats, mesas, rim } = this.layout;
+    this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim);
+    this.world = createWorld(this.terrain);
+    this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
+    this.ship = createShip(this.onGround(level.mothership));
+    this.spawn();
+  }
+
+  /** Level progress: 0 = sunset, 1 = dawn. */
+  get progress(): number {
+    return Math.min(1, this.elapsedSec / this.level.durationSec);
+  }
+  get load(): number {
+    return cargoMass(this.cargo) / SHIP.capacityKg;
+  }
+  /** True while a vehicle hangs in the beam. */
+  get hauling(): boolean {
+    return this.beam.target?.kind === 'vehicle';
+  }
+  /** Everything the beam can pick up right now. */
+  get liftables(): Liftable[] {
+    return [...this.items, ...this.pursuit.pursuers];
+  }
+  get quotaMet(): boolean {
+    return this.deliveredValue >= this.level.quota;
+  }
+  get shotDown(): boolean {
+    return this.ship.hull <= 0;
+  }
+  get docked(): boolean {
+    return dist2d(this.ship.pos, this.level.mothership) <= this.level.mothership.dockRadius;
+  }
+
+  /** `input.move` must already be a world-space direction. */
+  step(input: InputState): void {
+    if (this.status !== 'playing') return;
+    const dt = LOOP.stepSec;
+    const move = this.shotDown ? { x: 0, z: 0 } : input.move;
+    const { hauling } = this;
+    stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, hauling ? SHIP.haulSpeed : undefined);
+    avoidRock(this.ship, this.terrain);
+    if (!this.shotDown) followGround(this.ship, this.terrain, dt);
+
+    const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg);
+    const caught = stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt);
+    if (caught) this.takeAboard(caught);
+
+    const world = this.npcWorld();
+    for (const p of world.people) stepNpc(p, world, this.rng, dt);
+    const pursuit = this.pursuitContext(dt);
+    this.takeFire(pursuit);
+    this.world.step();
+    for (const item of this.items) syncTransform(item);
+    syncPursuers(this.pursuit);
+    stepImpacts(this.pursuit, pursuit);
+
+    if (this.shotDown) {
+      this.crash(dt);
+      return;
+    }
+    if (this.docked) this.ship.hull = Math.min(SHIP.hull, this.ship.hull + SHIP.repairPerSec * dt);
+    this.unload(dt);
+    this.elapsedSec += dt;
+    if (this.elapsedSec >= this.level.durationSec) this.end();
+  }
+
+  /** Leave before dawn. Only allowed once the quota is met. */
+  finishEarly(): void {
+    if (this.status === 'playing' && this.quotaMet) this.end();
+  }
+
+  drainEvents(): SimEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  dispose(): void {
+    this.world.free();
+  }
+
+  private readonly emit = (e: SimEvent): void => void this.events.push(e);
+
+  private npcWorld(): NpcWorld {
+    const { target } = this.beam;
+    return {
+      ship: this.ship.pos,
+      beamOn: this.beam.on,
+      victim: target?.kind === 'person' ? target : null,
+      brightness: brightness(this.progress),
+      people: this.items.filter((i): i is PersonEntity => i.kind === 'person'),
+      shelters: this.shelters,
+      terrain: this.terrain,
+      halfSize: this.level.halfSize,
+      reportCall: (at) => reportCall(this.pursuit, at),
+      emit: this.emit,
+    };
+  }
+
+  private pursuitContext(dt: number): PursuitContext {
+    return {
+      world: this.world,
+      level: this.level,
+      terrain: this.terrain,
+      ship: this.ship,
+      items: this.items,
+      docked: this.docked,
+      brightness: brightness(this.progress),
+      rng: this.rng,
+      emit: this.emit,
+      dt,
+    };
+  }
+
+  private takeFire(ctx: PursuitContext): void {
+    const damage = stepPursuit(this.pursuit, ctx);
+    if (damage === 0 || this.shotDown) return;
+    this.ship.hull = Math.max(0, this.ship.hull - damage);
+    this.emit({ type: 'ship-hit', damage });
+    if (this.shotDown) {
+      releaseBeam(this.beam);
+      this.beam.on = false;
+      this.emit({ type: 'shot-down' });
+    }
+  }
+
+  /** Falls to the ground, then ends the level. */
+  private crash(dt: number): void {
+    this.crashTimer += dt;
+    const { pos } = this.ship;
+    // Falling speed grows with time, so height lost per step does too.
+    pos.y = Math.max(this.terrain.surfaceAt(pos.x, pos.z) + WRECK_HEIGHT, pos.y - SHIP.crashGravity * this.crashTimer * dt);
+    if (this.crashTimer >= SHIP.crashSec) this.end();
+  }
+
+  private onGround({ x, z }: Vec2): Vec3 {
+    return { x, y: this.terrain.heightAt(x, z), z };
+  }
+
+  private spawn(): void {
+    let id = 0;
+    for (const p of this.layout.people) {
+      this.items.push(createPerson(this.world, id++, p.archetype, this.onGround(p), this.rng));
+    }
+    for (const p of this.layout.props) {
+      const { name, massKg, value, half } = PROPS[p.prop];
+      const body = addBoxBody(this.world, this.onGround(p), p.yaw, half, massKg);
+      this.items.push({ kind: 'prop', id: id++, prop: p.prop, name, massKg, value, body, ...initialTransform(body) });
+    }
+    for (const s of this.layout.scenery) {
+      addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
+      const shelter = SHELTERS[s.kind];
+      if (shelter) this.shelters.push({ ...this.onGround(s), kind: s.kind, occupants: 0, ...shelter });
+    }
+  }
+
+  private takeAboard(item: Liftable): void {
+    if (item.kind === 'vehicle') return; // never fits
+    this.items.splice(this.items.indexOf(item), 1);
+    if (item.kind === 'person') loseOfficer(this.pursuit, item);
+    this.world.removeRigidBody(item.body);
+    this.cargo.push({ name: item.name, kind: item.kind, massKg: item.massKg, value: item.value });
+    this.emit({ type: 'captured', name: item.name });
+  }
+
+  private unload(dt: number): void {
+    if (!this.docked || this.cargo.length === 0) {
+      this.unloadTimer = 0;
+      return;
+    }
+    this.unloadTimer += dt;
+    if (this.unloadTimer < this.level.mothership.secPerUnload) return;
+    this.unloadTimer = 0;
+    const item = this.cargo.pop()!;
+    const metBefore = this.quotaMet;
+    this.delivered.push(item);
+    this.deliveredValue += item.value;
+    this.emit({ type: 'unloaded', name: item.name, value: item.value });
+    if (!metBefore && this.quotaMet) this.emit({ type: 'quota-met' });
+  }
+
+  private end(): void {
+    releaseBeam(this.beam);
+    this.beam.on = false;
+    const won = this.quotaMet && !this.shotDown;
+    this.status = won ? 'won' : 'lost';
+    this.emit({ type: 'ended', won });
+  }
+}

@@ -1,0 +1,80 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { PropId } from '../config/props';
+import type { Quat, Vec2, Vec3 } from '../core/math';
+import type { AwarenessLevel } from '../systems/npc/awareness';
+import type { Shelter } from '../systems/npc/npcWorld';
+import type { Pursuer } from './pursuer';
+
+/** walking → lifted → falling → dazed → walking, or walking → hidden → walking */
+export type NpcMode = 'walking' | 'hidden' | 'lifted' | 'falling' | 'dazed';
+
+export interface NpcState {
+  archetype: string;
+  mode: NpcMode;
+  /** Seconds spent in the current mode (or at rest, while falling). */
+  timer: number;
+  home: Vec2;
+  /** 0 = relaxed, 1 = panic. */
+  awareness: number;
+  level: AwarenessLevel;
+  /** 1 right after a panic, then slowly fading. Makes them quicker to alarm. */
+  nerves: number;
+  /** Where they are hiding, if they are. */
+  shelter: Shelter | null;
+  /** Seconds spent phoning since they went into hiding. Null once the call is made. */
+  callingSec: number | null;
+  /** Set by behaviors each step; the NPC system turns it into motion. */
+  wish: Vec2;
+  yaw: number;
+  wander: { target: Vec2 | null; waitSec: number; walkSec: number };
+  /** For officers: where to go and what to look at. Set by the pursuit system. */
+  orders: { goal: Vec2 | null; aiming: boolean } | null;
+  /** Steering around obstacles. */
+  detour: { blockedSec: number; sec: number; angle: number };
+}
+
+export interface LiftableBase {
+  id: number;
+  name: string;
+  massKg: number;
+  value: number;
+  body: RAPIER.RigidBody;
+  /** Transforms from the last two steps, so rendering can interpolate. */
+  pos: Vec3;
+  prevPos: Vec3;
+  rot: Quat;
+  prevRot: Quat;
+  /** How fast it was falling in the last step. */
+  fallSpeed: number;
+  /** While it is hitting something: its speed before, how long ago that was, and what it touched. */
+  landing: { speed: number; steps: number; hit: Set<Pursuer> } | null;
+}
+export interface PersonEntity extends LiftableBase {
+  kind: 'person';
+  npc: NpcState;
+  /** Index into the archetype's shirt colors. */
+  shirt: number;
+}
+export interface PropEntity extends LiftableBase {
+  kind: 'prop';
+  prop: PropId;
+}
+
+/** Anything the tractor beam can pick up. */
+export type Liftable = PersonEntity | PropEntity | Pursuer;
+
+/** People in hiding are out of reach. */
+export const isReachable = (e: Liftable): boolean => e.kind !== 'person' || e.npc.mode !== 'hidden';
+
+export function initialTransform(body: RAPIER.RigidBody): Pick<LiftableBase, 'pos' | 'prevPos' | 'rot' | 'prevRot' | 'fallSpeed' | 'landing'> {
+  const pos = body.translation();
+  const rot = body.rotation();
+  return { pos, prevPos: pos, rot, prevRot: rot, fallSpeed: 0, landing: null };
+}
+
+export function syncTransform(e: Liftable): void {
+  e.prevPos = e.pos;
+  e.prevRot = e.rot;
+  e.pos = e.body.translation();
+  e.rot = e.body.rotation();
+}
