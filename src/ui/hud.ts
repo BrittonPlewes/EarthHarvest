@@ -11,6 +11,8 @@ const TOAST_MS = 2200;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
+/** Keeps it above the messages at the bottom, and above the thumb controls on an upright phone. */
+const ARROW_MARGIN_BOTTOM = { normal: 150, uprightPhone: 300 };
 /** Events that are bad news for the player. */
 const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
 
@@ -132,7 +134,8 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     const cy = window.innerHeight / 2;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
-    const marginY = dy < 0 ? ARROW_MARGIN_TOP : ARROW_MARGIN;
+    const upright = document.body.classList.contains('touch') && window.innerWidth < 640;
+    const marginY = dy < 0 ? ARROW_MARGIN_TOP : ARROW_MARGIN_BOTTOM[upright ? 'uprightPhone' : 'normal'];
     const k = Math.min((cx - ARROW_MARGIN) / Math.max(Math.abs(dx), 1e-6), (cy - marginY) / Math.max(Math.abs(dy), 1e-6));
     arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px)`;
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
