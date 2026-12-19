@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { getArchetype, HAIR_COLORS, SKIN_TONES, type Gear, type HairStyle, type Headwear } from '../config/npcs';
-import { VIEW } from '../config/view';
 import { dist2d, type Vec2 } from '../core/math';
 import { isReachable, type Liftable, type PersonEntity } from '../entities/liftable';
+import { drawDistance } from './device';
 import { instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { modelMaterial } from './modelMaterial';
@@ -133,7 +133,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     update(items: readonly Liftable[], riders: readonly Figure[], alpha: number, time: number, focus: Vec2): void {
       for (const m of all) m.count = 0;
       for (const p of items) {
-        if (p.kind !== 'person' || !isReachable(p) || dist2d(p.pos, focus) > VIEW.drawDistance) continue;
+        if (p.kind !== 'person' || !isReachable(p) || dist2d(p.pos, focus) > drawDistance()) continue;
         interpolate(p, alpha, pos, rot);
         walker.id = p.id;
         walker.archetype = p.npc.archetype;
@@ -142,7 +142,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
         walker.worried = p.npc.level !== 'relaxed' && !p.npc.orders;
         draw(walker, time);
       }
-      for (const r of riders) if (dist2d(r.pos, focus) <= VIEW.drawDistance) draw(r, time);
+      for (const r of riders) if (dist2d(r.pos, focus) <= drawDistance()) draw(r, time);
       for (const m of all) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;

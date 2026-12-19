@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SceneryKind } from '../config/props';
-import { VIEW } from '../config/view';
+import { drawDistance } from './device';
 import { dist2d, type Vec2 } from '../core/math';
 import { WRECKING } from '../config/structures';
 import type { Structure } from '../entities/structure';
@@ -95,7 +95,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
     drawnAround.z = focus.z;
     for (const m of models) m.count = 0;
     for (const { item, model, matrix, tint: color } of standing.values()) {
-      if (dist2d(item, focus) > VIEW.drawDistance + REDRAW_AFTER) continue;
+      if (dist2d(item, focus) > drawDistance() + REDRAW_AFTER) continue;
       model.setMatrixAt(model.count, matrix);
       model.setColorAt(model.count++, color);
     }

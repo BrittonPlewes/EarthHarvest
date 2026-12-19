@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { SKY_BODIES, SKY_KEYS, VIEW } from '../config/view';
 import { clamp01, lerp } from '../core/math';
+import { hazeAmount, isTouchDevice } from './device';
 import { createHaze } from './haze';
 import { directionAt, shineAt } from './skyPath';
+
+/** Nothing closer than this is hazy. */
+const HAZE_NEAR = 55;
 
 /** Sun, moon, sky and fog, all driven by how far the night has progressed. */
 export function createLighting(scene: THREE.Scene) {
@@ -10,7 +14,7 @@ export function createLighting(scene: THREE.Scene) {
   const light = new THREE.DirectionalLight();
   light.castShadow = true;
   light.shadow.mapSize.setScalar(
-    window.matchMedia('(pointer: coarse)').matches ? VIEW.shadowMapSize.touch : VIEW.shadowMapSize.desktop,
+    isTouchDevice ? VIEW.shadowMapSize.touch : VIEW.shadowMapSize.desktop,
   );
   light.shadow.bias = -0.0004;
   light.shadow.normalBias = 0.05;
@@ -21,7 +25,7 @@ export function createLighting(scene: THREE.Scene) {
   cam.far = VIEW.shadowReach + 110;
   const ambient = new THREE.HemisphereLight();
   const sky = new THREE.Color();
-  const fog = new THREE.Fog(0, 55, 190);
+  const fog = new THREE.Fog(0);
   const haze = createHaze(SKY_BODIES.length);
   scene.background = sky;
   scene.fog = fog;
@@ -43,7 +47,8 @@ export function createLighting(scene: THREE.Scene) {
     out.copy(a.set(from)).lerp(b.set(to), f);
 
   return {
-    update(progress: number, ship: THREE.Vector3): void {
+    /** `extraDistance` is how far the camera was moved back, which shouldn't add any haze. */
+    update(progress: number, ship: THREE.Vector3, extraDistance: number): void {
       const focus = middle.copy(ship).add(ahead);
       let i = 0;
       while (i < SKY_KEYS.length - 2 && progress > SKY_KEYS[i + 1]!.t) i++;
@@ -52,7 +57,8 @@ export function createLighting(scene: THREE.Scene) {
       const f = clamp01((progress - from.t) / (to.t - from.t));
       blend(sky, from.sky, to.sky, f);
       fog.color.copy(sky);
-      fog.far = lerp(from.hazeFar, to.hazeFar, f);
+      fog.near = HAZE_NEAR + extraDistance;
+      fog.far = fog.near + (lerp(from.hazeFar, to.hazeFar, f) - HAZE_NEAR) / hazeAmount;
       blend(ambient.color, from.ambient, to.ambient, f);
       ambient.groundColor.copy(ambient.color).multiplyScalar(0.55);
       ambient.intensity = lerp(from.ambientIntensity, to.ambientIntensity, f);
@@ -61,7 +67,7 @@ export function createLighting(scene: THREE.Scene) {
       SKY_BODIES.forEach((body, n) => {
         const toward = directionAt(body, progress);
         const shine = shineAt(body, Math.asin(toward.y));
-        haze.set(n, toward, blend(glow, body.glow[0], body.glow[1], shine.high), shine.glow);
+        haze.set(n, toward, blend(glow, body.glow[0], body.glow[1], shine.high), shine.glow * hazeAmount);
         if (shine.light <= light.intensity) return;
         light.intensity = shine.light;
         blend(light.color, body.color[0], body.color[1], shine.high);

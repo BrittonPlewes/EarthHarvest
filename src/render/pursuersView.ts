@@ -29,6 +29,41 @@ const glow = (opacity: number, color = 0xffffff): THREE.MeshBasicMaterial =>
     side: THREE.DoubleSide,
   });
 
+/** A beam of light that fades toward its edges and its far end, so it looks like lit-up dust instead of a solid cone. */
+const searchlight = (): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(0xffe9b0) }, strength: { value: 0.3 } },
+    vertexShader: /* glsl */ `
+      varying float vAlong;
+      varying vec3 vNormal;
+      varying vec3 vToEye;
+      void main() {
+        vAlong = position.z;
+        // Instances are stretched, which turns normals the other way.
+        mat3 turn = mat3(instanceMatrix);
+        vec3 n = normal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2]));
+        vNormal = normalMatrix * (turn * n);
+        vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vToEye = -seen.xyz;
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      uniform float strength;
+      varying float vAlong;
+      varying vec3 vNormal;
+      varying vec3 vToEye;
+      void main() {
+        // Thickest through the middle, nothing left at the outline.
+        float middle = abs(dot(normalize(vNormal), normalize(vToEye)));
+        float far = 1.0 - vAlong;
+        gl_FragColor = vec4(color, strength * middle * middle * (0.25 * far + 0.75 * far * far));
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
 /** Pickups, and police cars with flashing lights and searchlights, plus the bullets they fire. */
 export function createPursuersView(scene: THREE.Object3D) {
   const paint = modelMaterial();
@@ -37,11 +72,18 @@ export function createPursuersView(scene: THREE.Object3D) {
     militia: instanced(pickup(), paint, MAX_CARS),
   };
   const beacons = instanced(roundBox(0.6, 0.2, 0.3, 0.07), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
-  const pools = instanced(new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), glow(0.16), MAX_CARS);
+  // Light from the siren on the ground, bright in the middle (the first point) and gone at the rim.
+  const pool = new THREE.CircleGeometry(6, 28).rotateX(-Math.PI / 2);
+  const shades = new Float32Array(pool.getAttribute('position').count * 3).fill(0, 3);
+  shades.fill(1, 0, 3);
+  pool.setAttribute('color', new THREE.BufferAttribute(shades, 3));
+  const poolLight = glow(0.4);
+  poolLight.vertexColors = true;
+  const pools = instanced(pool, poolLight, MAX_CARS);
   // A cone one unit long with its tip at the origin, opening toward +Z.
   const searchlights = instanced(
-    new THREE.CylinderGeometry(0.12, 1, 1, 18, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2),
-    glow(0.06, 0xffe9b0),
+    new THREE.CylinderGeometry(0.06, 1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2),
+    searchlight(),
     MAX_CARS,
   );
   const bullets = instanced(
@@ -146,9 +188,10 @@ export function createPursuersView(scene: THREE.Object3D) {
           const a = p.yaw + Math.sin(time * 0.9 + p.id * 2) * 1.2;
           aim.set(Math.sin(a) * 13, 8, Math.cos(a) * 13);
         }
-        const length = aim.length();
-        rot.setFromUnitVectors(forward, aim.divideScalar(length));
-        searchlights.setMatrixAt(i, m.compose(pos, rot, size.set(length * 0.11, length * 0.11, flashing ? length : 0.001)));
+        // It carries on past the ship, so that it only fades out behind it.
+        const length = aim.length() * 1.5;
+        rot.setFromUnitVectors(forward, aim.normalize());
+        searchlights.setMatrixAt(i, m.compose(pos, rot, size.set(length * 0.12, length * 0.12, flashing ? length : 0.001)));
       }
       pools.count = searchlights.count = n;
       smoke.count = puffs;

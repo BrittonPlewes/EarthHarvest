@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHIP } from '../config/ship';
 import { VIEW } from '../config/view';
+import { zoomOut } from './device';
 import { clamp01, lerp, type Vec2, type Vec3 } from '../core/math';
 
 /** Fixed-angle 3/4 camera that follows the ship. */
@@ -17,10 +18,12 @@ export function createFollowCamera() {
 
   return {
     camera,
+    /** How much farther away the camera stands because of the wider view on phones. */
+    extraDistance: (): number => distance * (1 - 1 / zoomOut),
     resize(width: number, height: number): void {
       camera.aspect = width / height;
       // Narrow screens see less to the sides, so pull back.
-      distance = lerp(c.portraitDistance, c.distance, clamp01((camera.aspect - 0.5) / 0.9));
+      distance = lerp(c.portraitDistance, c.distance, clamp01((camera.aspect - 0.5) / 0.9)) * zoomOut;
       camera.updateProjectionMatrix();
     },
     /** `snap` jumps straight to the ship, for the start of a level. */

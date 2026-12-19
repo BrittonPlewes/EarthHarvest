@@ -25,6 +25,20 @@ export const VIEW = {
   shadowReach: 170,
   /** People and things further from the ship than this are out of view, so they aren't drawn. */
   drawDistance: 100,
+  /** Phones and tablets: a wider view, and thinner haze because contrast is harder to see on a small screen. */
+  touch: { zoomOut: 1.3, haze: 0.75, sidewaysDrawDistance: 120 },
+} as const;
+
+/** Glows of nearby lights, also from just outside the picture, so you know they are there. */
+export const GLOWS = {
+  /** Meters outside the picture at which a glow has faded away. */
+  police: { reach: 36, size: 0.8, strength: 1.5 },
+  headlights: { reach: 26, size: 0.5, strength: 0.7 },
+  truckStop: { reach: 36, size: 0.85, strength: 0.8 },
+  /** How much of the glow is left around a light that is in the picture itself. */
+  inView: 0.2,
+  /** How much of the glow is left in full daylight. */
+  inDaylight: 0.3,
 } as const;
 
 /** The sky's own color and light through the night. `t` is level progress: 0 = evening, 1 = morning. */
