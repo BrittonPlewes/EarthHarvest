@@ -104,7 +104,7 @@ async function start(): Promise<void> {
     last = now;
     const alpha = advance(dt);
     renderer.render(sim, playing ? alpha : 1, Math.min(dt, 0.1));
-    hud.update(sim, (p) => renderer.toScreen(p));
+    hud.update(sim, (p) => renderer.bearingTo(p));
     hud.notify(sim.drainEvents());
     debug.update(sim, dt);
     if (playing && sim.status !== 'playing') finish();

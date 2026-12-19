@@ -2,7 +2,7 @@ import { STRUCTURES } from '../config/structures';
 import type { SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
-import type { ScreenPoint } from '../render/gameRenderer';
+import type { Bearing } from '../render/bearing';
 import { clockLabel } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
 import { cargoMass } from '../systems/payload';
@@ -11,7 +11,6 @@ const TOAST_MS = 2200;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
-const MAX_POLICE_ARROWS = 7;
 /** Events that are bad news for the player. */
 const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
 
@@ -87,7 +86,6 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
     <div class="toast" data-id="toast" role="status"></div>
     <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
-    ${'<div class="home-arrow police" data-police hidden><i></i></div>'.repeat(MAX_POLICE_ARROWS)}
     <div class="hurt" data-id="hurt"></div>`;
   const el = (id: string): HTMLElement => {
     const found = root.querySelector<HTMLElement>(`[data-id="${id}"]`);
@@ -126,19 +124,18 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
   const fill = (node: HTMLElement, amount: number): void => {
     node.style.transform = `scaleX(${Math.min(1, amount).toFixed(3)})`;
   };
-  const policeArrows = [...root.querySelectorAll<HTMLElement>('[data-police]')];
-  /** Places an arrow at the edge of the screen, pointing at something out of view. */
-  const pointAt = (arrow: HTMLElement, target: ScreenPoint | null): void => {
-    arrow.hidden = !target || target.visible;
-    if (!target || target.visible) return;
+  /** Places the arrow at the edge of the screen, pointing at something out of view. */
+  const pointAt = (arrow: HTMLElement, { visible, angle }: Bearing): void => {
+    arrow.hidden = visible;
+    if (visible) return;
     const cx = window.innerWidth / 2;
     const cy = window.innerHeight / 2;
-    const dx = target.x - cx;
-    const dy = target.y - cy;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
     const marginY = dy < 0 ? ARROW_MARGIN_TOP : ARROW_MARGIN;
-    const k = Math.min((cx - ARROW_MARGIN) / Math.abs(dx || 1), (cy - marginY) / Math.abs(dy || 1));
+    const k = Math.min((cx - ARROW_MARGIN) / Math.max(Math.abs(dx), 1e-6), (cy - marginY) / Math.max(Math.abs(dy), 1e-6));
     arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px)`;
-    arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
   let toastTimer = 0;
 
@@ -161,7 +158,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     },
     clearToast: (): void => ui.toast.classList.remove('show'),
 
-    update(sim: GameSim, toScreen: (p: Vec3) => ScreenPoint): void {
+    update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {
       text(ui.quota, `${sim.deliveredValue} / ${sim.level.quota}`);
       fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
@@ -196,13 +193,9 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       }
 
       const { x, z } = sim.level.mothership;
-      pointAt(ui.arrow, toScreen({ x, y: sim.terrain.heightAt(x, z), z }));
+      pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
       arrowText.style.opacity = sim.load > 0.6 ? '1' : '0.75';
       ui.arrow.classList.toggle('urgent', sim.load > 0.6);
-      policeArrows.forEach((arrow, i) => {
-        const p = hunters[i];
-        pointAt(arrow, p ? toScreen(p.pos) : null);
-      });
     },
   };
 }

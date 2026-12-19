@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VIEW } from '../config/view';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
+import { bearingTo, type Bearing } from './bearing';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
 import { disposeTree } from './geometry';
@@ -20,13 +21,6 @@ import { createWreckingView } from './wreckingView';
 /** Room for police on foot, on top of the people who start in the level. */
 const MAX_OFFICERS = 24;
 
-/** Where something is on screen, in pixels, and whether it can be seen. */
-export interface ScreenPoint {
-  x: number;
-  y: number;
-  visible: boolean;
-}
-
 /** Draws a GameSim. Reads the simulation, and never changes it. */
 export class GameRenderer {
   private readonly gl: THREE.WebGLRenderer;
@@ -36,7 +30,6 @@ export class GameRenderer {
   private readonly debug = createPhysicsDebugView(this.scene);
   private level: ReturnType<GameRenderer['buildLevel']> | null = null;
   private readonly shipPos = new THREE.Vector3();
-  private readonly projected = new THREE.Vector3();
   private time = 0;
   private snap = true;
 
@@ -80,13 +73,9 @@ export class GameRenderer {
     this.gl.render(this.scene, this.follow.camera);
   }
 
-  toScreen(p: Vec3): ScreenPoint {
-    const v = this.projected.set(p.x, p.y, p.z).project(this.follow.camera);
-    return {
-      x: ((v.x + 1) / 2) * window.innerWidth,
-      y: ((1 - v.y) / 2) * window.innerHeight,
-      visible: Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.88,
-    };
+  /** Where something is, as seen from the ship. */
+  bearingTo(target: Vec3): Bearing {
+    return bearingTo(this.follow.camera, this.shipPos, target);
   }
 
   togglePhysicsWireframe(): void {

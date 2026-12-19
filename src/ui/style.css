@@ -109,9 +109,6 @@ button {
 .heat .dots.seen {
   color: var(--red);
 }
-.home-arrow.police {
-  color: var(--red);
-}
 .hurt {
   position: absolute;
   inset: 0;
