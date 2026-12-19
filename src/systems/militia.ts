@@ -6,14 +6,16 @@ import type { Pursuer } from '../entities/pursuer';
 import { leaveShelter } from './npc/hiding';
 import type { Shelter } from './npc/npcWorld';
 import type { PursuitContext, PursuitState } from './pursuit';
-import { enlist } from './vehicles';
+import { enlist, isActive } from './vehicles';
 
 /**
  * When somebody runs into a shelter where enough of the right people already sit,
  * they grab their guns and set off in a pickup parked outside. Without a pickup
- * they stay put, so taking it away in time stops them.
+ * they stay put and call the police after all, so taking it away in time stops them.
+ * The police leave it to the militia for as long as it is out.
  */
 export function stepMilitia(state: PursuitState, shelters: readonly Shelter[], ctx: PursuitContext): void {
+  state.policeHeld = state.pursuers.some((p) => p.tier === null && isActive(p));
   for (const s of shelters) {
     const rally = SHELTERS[s.kind]?.rally;
     if (!rally) continue;
@@ -31,9 +33,13 @@ export function stepMilitia(state: PursuitState, shelters: readonly Shelter[], c
     }
     if (!ride) {
       s.rallySec = null;
+      if (regulars[0]) regulars[0].npc.callingSec = 0;
       ctx.emit({ type: 'militia-foiled' });
       continue;
     }
+    // They deal with this themselves, so nobody in there calls the police.
+    state.policeHeld = true;
+    for (const i of ctx.items) if (i.kind === 'person' && i.npc.shelter === s) i.npc.callingSec = null;
     s.rallySec += ctx.dt;
     if (s.rallySec < rally.readySec) continue;
     s.rallySec = null;

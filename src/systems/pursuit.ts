@@ -31,6 +31,8 @@ export interface PursuitState {
   lastKnown: Vec2 | null;
   dispatchSec: number;
   nextId: number;
+  /** No new police set off while a militia handles things. */
+  policeHeld: boolean;
 }
 
 export const createPursuit = (): PursuitState => ({
@@ -40,6 +42,7 @@ export const createPursuit = (): PursuitState => ({
   lastKnown: null,
   dispatchSec: 0,
   nextId: 0,
+  policeHeld: false,
 });
 
 export interface PursuitContext {
@@ -80,7 +83,7 @@ function dispatch(state: PursuitState, ctx: PursuitContext): void {
   ctx.level.response.forEach((tier, index) => {
     const active = state.pursuers.filter((p) => p.tier === index && isActive(p));
     const wanted = wantedCount(tier, state.heat, active.length);
-    if (active.length < wanted && state.dispatchSec === 0) {
+    if (active.length < wanted && state.dispatchSec === 0 && !state.policeHeld) {
       state.dispatchSec = HEAT.dispatchSec;
       spawn(state, ctx, tier.pursuer, index);
     }

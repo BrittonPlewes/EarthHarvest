@@ -455,8 +455,27 @@ describe('militia', () => {
     hoverOver(pickup());
     run(7, STILL, true);
     expect(pickup().air).toBe('lifted');
-    expect(types()).toContain('militia-foiled');
     expect(militia()).toEqual([]);
+    run(4, STILL, true);
+    expect(types()).toEqual(expect.arrayContaining(['militia-foiled', 'called'])); // so the police come after all
+    expect(sim.pursuit.heat).toBeGreaterThan(0);
+  });
+
+  it('comes instead of the police, who only take over once it is gone', () => {
+    const runner = setUp(withPickup(1));
+    const police = (): number => sim.pursuit.pursuers.filter((p) => p.tier !== null).length;
+    runIn(runner);
+    run(16, STILL, false);
+    expect(types()).not.toContain('called');
+    expect(sim.pursuit.heat).toBe(0);
+    // Calls from elsewhere have to wait too.
+    reportCall(sim.pursuit, sim.ship.pos);
+    sim.pursuit.heat = 0.6;
+    run(10, STILL, false);
+    expect(police()).toBe(0);
+    pickup().mode = 'leaving';
+    run(2, STILL, false);
+    expect(police()).toBeGreaterThan(0);
   });
 
   it('shoots, and goes home after losing the ship', () => {
