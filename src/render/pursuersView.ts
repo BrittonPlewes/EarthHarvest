@@ -19,16 +19,6 @@ const MAX_BULLETS = 40;
 const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
 
-const glow = (opacity: number, color = 0xffffff): THREE.MeshBasicMaterial =>
-  new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-
 /** A beam of light that fades toward its edges and its far end, so it looks like lit-up dust instead of a solid cone. */
 const searchlight = (): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({
@@ -72,14 +62,6 @@ export function createPursuersView(scene: THREE.Object3D) {
     militia: instanced(pickup(), paint, MAX_CARS),
   };
   const beacons = instanced(roundBox(0.6, 0.2, 0.3, 0.07), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
-  // Light from the siren on the ground, bright in the middle (the first point) and gone at the rim.
-  const pool = new THREE.CircleGeometry(6, 28).rotateX(-Math.PI / 2);
-  const shades = new Float32Array(pool.getAttribute('position').count * 3).fill(0, 3);
-  shades.fill(1, 0, 3);
-  pool.setAttribute('color', new THREE.BufferAttribute(shades, 3));
-  const poolLight = glow(0.4);
-  poolLight.vertexColors = true;
-  const pools = instanced(pool, poolLight, MAX_CARS);
   // A cone one unit long with its tip at the origin, opening toward +Z.
   const searchlights = instanced(
     new THREE.CylinderGeometry(0.06, 1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2),
@@ -91,7 +73,7 @@ export function createPursuersView(scene: THREE.Object3D) {
     new THREE.MeshBasicMaterial({ color: 0xfff08a }),
     MAX_BULLETS,
   );
-  const flat = [beacons, pools, searchlights, bullets];
+  const flat = [beacons, searchlights, bullets];
   for (const m of flat) m.castShadow = m.receiveShadow = false;
   const smoke = instanced(
     new THREE.IcosahedronGeometry(0.6, 2),
@@ -177,10 +159,6 @@ export function createPursuersView(scene: THREE.Object3D) {
           beacons.setMatrixAt(beacons.count, m.makeTranslation(side ? 0.36 : -0.36, half.height + 0.18, -0.25).premultiply(car));
           beacons.setColorAt(beacons.count++, color.set(side ? BLUE : RED).multiplyScalar(on ? 1.6 : 0.25));
         }
-        // Slopes tilt both the car and its pool of light.
-        pools.setMatrixAt(i, m.compose(aim.set(pos.x, pos.y - half.height + 0.3, pos.z), tilt, one));
-        pools.setColorAt(i, color.set(redOn ? RED : BLUE).multiplyScalar(flashing && force === 'police' && p.air === 'grounded' ? 1 : 0));
-
         // The searchlight points at the ship, or sweeps the sky while searching.
         pos.y += half.height;
         if (p.mode === 'chasing') aim.set(ship.x, ship.y, ship.z).sub(pos);
@@ -193,7 +171,7 @@ export function createPursuersView(scene: THREE.Object3D) {
         rot.setFromUnitVectors(forward, aim.normalize());
         searchlights.setMatrixAt(i, m.compose(pos, rot, size.set(length * 0.12, length * 0.12, flashing ? length : 0.001)));
       }
-      pools.count = searchlights.count = n;
+      searchlights.count = n;
       smoke.count = puffs;
 
       const b = Math.min(shots.length, MAX_BULLETS);

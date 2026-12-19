@@ -35,8 +35,8 @@ export const GLOWS = {
   police: { reach: 36, size: 0.8, strength: 1.5 },
   headlights: { reach: 26, size: 0.5, strength: 0.7 },
   truckStop: { reach: 36, size: 0.85, strength: 0.8 },
-  /** How much of the glow is left around a light that is in the picture itself. */
-  inView: 0.2,
+  /** Around a light that is in the picture itself, the glow is this much smaller and fainter. */
+  inView: { size: 0.42, strength: 0.6 },
   /** How much of the glow is left in full daylight. */
   inDaylight: 0.3,
 } as const;

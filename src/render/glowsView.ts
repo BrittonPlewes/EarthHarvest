@@ -71,12 +71,12 @@ export function createGlowsView(scene: THREE.Object3D) {
     if (near === 0) return;
     // Grows from a small halo to the full glow as the light leaves the picture.
     const leaving = clamp01(Math.max(Math.abs(seen.x) / wide, Math.abs(seen.y) / high) * 4 - 3);
-    const radius = size * lerp(0.6, 1, leaving);
+    const radius = size * lerp(GLOWS.inView.size, 1, leaving);
     const short = Math.min(1, camera.aspect);
     matrix.makeScale((radius * short) / camera.aspect, radius * short, 1);
     matrix.setPosition(Math.max(-1, Math.min(1, seen.x / wide)), Math.max(-1, Math.min(1, seen.y / high)), 0);
     mesh.setMatrixAt(mesh.count, matrix);
-    mesh.setColorAt(mesh.count++, color.copy(glow).multiplyScalar(strength * near * dim * lerp(GLOWS.inView, 1, leaving)));
+    mesh.setColorAt(mesh.count++, color.copy(glow).multiplyScalar(strength * near * dim * lerp(GLOWS.inView.strength, 1, leaving)));
   };
 
   const spot = { x: 0, y: 0, z: 0 };
