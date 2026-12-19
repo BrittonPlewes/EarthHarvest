@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SKY_KEYS, VIEW } from '../config/view';
 import { clamp01, lerp } from '../core/math';
+import { createHaze } from './haze';
 
 /** Sun, moon, sky and fog, all driven by how far the night has progressed. */
 export function createLighting(scene: THREE.Scene) {
@@ -18,9 +19,12 @@ export function createLighting(scene: THREE.Scene) {
   cam.far = 220;
   const ambient = new THREE.HemisphereLight();
   const sky = new THREE.Color();
+  const glow = new THREE.Color();
   scene.background = sky;
-  scene.fog = new THREE.Fog(0, 70, 190);
-  scene.add(sun, sun.target, ambient);
+  const fog = new THREE.Fog(0, 55, 190);
+  scene.fog = fog;
+  const haze = createHaze();
+  scene.add(sun, sun.target, ambient, haze.mesh);
 
   const toSun = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -46,7 +50,8 @@ export function createLighting(scene: THREE.Scene) {
       const f = clamp01((progress - from.t) / (to.t - from.t));
 
       blend(sky, from.sky, to.sky, f);
-      scene.fog!.color.copy(sky);
+      fog.color.copy(sky);
+      fog.far = lerp(from.hazeFar, to.hazeFar, f);
       blend(sun.color, from.sun, to.sun, f);
       sun.intensity = lerp(from.sunIntensity, to.sunIntensity, f);
       blend(ambient.color, from.ambient, to.ambient, f);
@@ -54,12 +59,13 @@ export function createLighting(scene: THREE.Scene) {
       ambient.intensity = lerp(from.ambientIntensity, to.ambientIntensity, f);
 
       const elevation = lerp(from.elevation, to.elevation, f);
-      const azimuth = lerp(-1.1, 1.9, progress); // light swings from one side to the other
+      const azimuth = lerp(from.azimuth, to.azimuth, f);
       toSun.set(
         Math.sin(azimuth) * Math.cos(elevation),
         Math.sin(elevation),
         Math.cos(azimuth) * Math.cos(elevation),
       );
+      haze.update(azimuth, blend(glow, from.glow, to.glow, f), lerp(from.glowStrength, to.glowStrength, f));
       // Move the shadow area by whole shadow pixels, so shadow edges don't shimmer while flying.
       right.crossVectors(THREE.Object3D.DEFAULT_UP, toSun).normalize();
       up.crossVectors(toSun, right);
