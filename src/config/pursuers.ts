@@ -1,5 +1,15 @@
 import type { Vec3 } from '../core/math';
 
+export interface GunDef {
+  range: number;
+  everySec: number;
+  damage: number;
+  bulletSpeed: number;
+  spread: number;
+  /** How well they aim ahead of a moving ship: 0 = not at all, 1 = perfectly. */
+  lead: number;
+}
+
 /**
  * Anyone who hunts the ship, described as data. Later tiers (militia, FBI...)
  * are new entries here, plus a line in a level's `response` list.
@@ -42,7 +52,7 @@ export interface PursuerDef {
   deploySec: number;
   recallRange: number;
   /** Used by the crew, on foot. */
-  gun: { range: number; everySec: number; damage: number; bulletSpeed: number; spread: number; lead: number };
+  gun: GunDef;
 }
 
 export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
@@ -65,7 +75,6 @@ export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
     deployRange: 15,
     deploySec: 0.9,
     recallRange: 26,
-    // `lead` is how well they aim ahead of a moving ship: 0 = not at all, 1 = perfectly.
     gun: { range: 20, everySec: 2.2, damage: 5, bulletSpeed: 30, spread: 1.6, lead: 0.5 },
   },
   // Faster than the police and shooting on the move, but with a shorter reach and a wilder aim.

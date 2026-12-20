@@ -4,7 +4,7 @@ import { clamp01 } from '../core/math';
 
 export interface CargoItem {
   name: string;
-  kind: 'person' | 'prop';
+  kind: 'person' | 'animal' | 'prop';
   massKg: number;
   value: number;
   /** Set for crates, which can be dropped again. */

@@ -1,5 +1,5 @@
 import { SHIP } from '../config/ship';
-import type { PursuerDef } from '../config/pursuers';
+import type { GunDef } from '../config/pursuers';
 import type { Vec2, Vec3 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { Bullet } from '../entities/pursuer';
@@ -8,7 +8,7 @@ import type { Terrain } from '../world/terrain';
 const LIFE_SEC = 2;
 
 /** Aims at the ship, leading it only partly, so a fast-moving ship is hard to hit. */
-export function fireBullet(id: number, from: Vec3, ship: Vec3, shipVel: Vec2, gun: PursuerDef['gun'], rng: Rng): Bullet {
+export function fireBullet(id: number, from: Vec3, ship: Vec3, shipVel: Vec2, gun: GunDef, rng: Rng): Bullet {
   const flight = Math.hypot(ship.x - from.x, ship.y - from.y, ship.z - from.z) / gun.bulletSpeed;
   const dir = {
     x: ship.x + shipVel.x * flight * gun.lead + rng.range(-gun.spread, gun.spread) - from.x,

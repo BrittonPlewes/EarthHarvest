@@ -43,3 +43,35 @@ export function lightBeams(color: number, strength: number, count: number): THRE
   mesh.castShadow = mesh.receiveShadow = false;
   return mesh;
 }
+
+/** Round, soft glares that always face the camera, for lights that shine right at it. Each is as wide as its matrix is scaled. */
+export function glares(color: number, strength: number, count: number): THREE.InstancedMesh {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(color) }, strength: { value: strength } },
+    vertexShader: /* glsl */ `
+      varying vec2 vAt;
+      void main() {
+        vAt = position.xy * 2.0;
+        vec4 seen = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        seen.xy += position.xy * length(instanceMatrix[0].xyz);
+        seen.z += 0.6; // in front of whoever holds the light
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 color;
+      uniform float strength;
+      varying vec2 vAt;
+      void main() {
+        float near = max(0.0, 1.0 - length(vAt));
+        // A white-hot middle in a wide halo, with a faint cross.
+        float cross = max(0.0, 1.0 - abs(vAt.x * vAt.y) * 60.0) * near;
+        gl_FragColor = vec4(color, strength * (near * near * 0.45 + pow(near, 8.0) * 1.5 + cross * near * 0.35));
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const mesh = instanced(new THREE.PlaneGeometry(1, 1), material, count);
+  mesh.castShadow = mesh.receiveShadow = false;
+  return mesh;
+}

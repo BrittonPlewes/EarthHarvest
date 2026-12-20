@@ -1,3 +1,5 @@
+import type { GunDef } from '../pursuers';
+import { ANIMALS, type SpeciesId } from './animals';
 import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
@@ -5,14 +7,14 @@ import type { StimulusId } from '../../systems/npc/stimuli';
 export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
 export const HAIR_COLORS = [0x3a2620, 0x5a3825, 0x8a5a30, 0xc99548, 0x1f1a20, 0x9a4a28] as const;
 
 /**
- * A kind of person, described entirely as data.
+ * A kind of person or animal, described entirely as data.
  * To add one: add an entry here, then list it in a level's roster.
  */
 export interface NpcArchetype {
@@ -28,6 +30,26 @@ export interface NpcArchetype {
   senses: Record<StimulusId | 'crowd', number>;
   /** Seconds they need to call the authorities, if not the usual time. */
   callSec?: number;
+  /**
+   * Keeps watch with a flashlight: sees the ship from this much further away in the direction they face.
+   * Once they suspect something, they hold the light on it, which makes it easier for everybody to see.
+   */
+  watch?: { extraReach: number; angle: number };
+  /** For those who stand their ground. */
+  gun?: GunDef & {
+    /** Pellets per shot. `damage` is for each of them. */
+    pellets: number;
+    /** From taking aim to the first shot. */
+    aimSec: number;
+    /** They only chase the ship while it is this close to their home. */
+    guardRadius: number;
+  };
+  /** How fast they turn around, in radians per second. Instantly, if not given. */
+  turnRate?: number;
+  /** Set for animals. */
+  species?: SpeciesId;
+  /** For those on four legs (or very short ones): a body that lies flat instead of standing up. */
+  body?: { radius: number; halfSegment: number };
   /** How far they will run to reach a shelter. */
   shelterRange: number;
   /** What they do at each awareness level. The first behavior that applies wins. */
@@ -61,6 +83,24 @@ const MELLOW: NpcArchetype['behaviors'] = {
   suspicious: ['greet', 'stare'],
   alarmed: ['stare'],
   aware: ['hideInShelter', 'fleeShip'],
+};
+
+/** On the lookout: they walk their rounds, and take cover only when it gets serious. */
+const WATCHFUL: NpcArchetype['behaviors'] = {
+  relaxed: ['patrol', 'wander'],
+  curious: ['glance', 'patrol', 'wander'],
+  suspicious: ['stare'],
+  alarmed: ['retreat', 'stare'],
+  aware: ['hideInShelter', 'fleeShip'],
+};
+
+/** This is their land, and they'll defend it. Aiming comes first, as a warning. */
+const ARMED: NpcArchetype['behaviors'] = {
+  relaxed: ['patrol', 'wander'],
+  curious: ['glance', 'patrol', 'wander'],
+  suspicious: ['stare'],
+  alarmed: ['takeAim', 'stare'],
+  aware: ['defend', 'stare'],
 };
 
 /** Trained people who do as they are told, however frightening things get. */
@@ -136,9 +176,27 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     senses: { ship: 1.5, beam: 1.4, witness: 1.2, crash: 1.2, crowd: 1 },
     shelterRange: 45,
     wanderRadius: 9,
-    pauseSec: [2, 6],
-    behaviors: CIVILIAN,
-    look: { shirts: [0xc8443a, 0x3f6fb5, 0x5f8f4a, 0xd9a23c], pants: [0x35507f, 0x4a5f8f], scale: 1.08, build: 1.12, hair: [['short'], ['short', 'beard'], ['ponytail']], headwear: 'sunHat' },
+    pauseSec: [2, 5],
+    watch: { extraReach: 10, angle: 0.6 },
+    turnRate: 5,
+    behaviors: WATCHFUL,
+    look: { shirts: [0xc8443a, 0x3f6fb5, 0x5f8f4a, 0xd9a23c], pants: [0x35507f, 0x4a5f8f], scale: 1.08, build: 1.12, hair: [['short'], ['short', 'beard'], ['ponytail']], headwear: 'sunHat', gear: ['flashlight'] },
+  },
+  armedFarmer: {
+    name: 'Armed farmer',
+    massKg: 95,
+    value: 20,
+    walkSpeed: 1.6,
+    runSpeed: 4,
+    senses: { ship: 1.6, beam: 1.6, witness: 1.6, crash: 1.4, crowd: 1.4 },
+    shelterRange: 0,
+    wanderRadius: 10,
+    pauseSec: [1.5, 4],
+    turnRate: 5,
+    // A cloud of pellets: every shot is likely to hit a ship that stays put, but each pellet only scratches it.
+    gun: { range: 17, everySec: 3, damage: 1.5, bulletSpeed: 30, spread: 3, lead: 0.4, pellets: 5, aimSec: 1.2, guardRadius: 32 },
+    behaviors: ARMED,
+    look: { shirts: [0x7a3b34, 0x4a5f3a, 0x5a4a3a], pants: [0x35507f, 0x4a4a55], scale: 1.14, build: 1.2, hair: [['short', 'beard']], headwear: 'huntingCap', gear: ['shotgun'] },
   },
   townsperson: {
     name: 'Villager',
@@ -180,6 +238,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     behaviors: ON_DUTY,
     look: { shirts: [0x3f66c8], pants: [0x1c2748], scale: 1.08, build: 1.05, hair: [['short'], ['ponytail']], headwear: 'policeCap', gear: ['dutyBelt', 'pistol'] },
   },
+  ...ANIMALS,
 };
 
 /** Shared by every person, whatever the archetype. */
@@ -209,6 +268,13 @@ export const NPC_BODY = {
   detourSec: 0.6,
   detourAngle: 1.2,
 } as const;
+
+/** The size of a person or animal. `stand` is how high its middle is when it is on its feet. */
+export function bodyOf({ body, look }: NpcArchetype): { radius: number; halfSegment: number; flat: boolean; stand: number } {
+  const radius = (body ?? NPC_BODY).radius * look.scale;
+  const halfSegment = (body ?? NPC_BODY).halfSegment * look.scale;
+  return { radius, halfSegment, flat: body !== undefined, stand: body ? radius : radius + halfSegment };
+}
 
 export function getArchetype(id: string): NpcArchetype {
   const a = NPC_ARCHETYPES[id];

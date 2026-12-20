@@ -1,4 +1,5 @@
 import { AWARENESS } from '../../config/awareness';
+import { getArchetype } from '../../config/npcs';
 import { WRECKING } from '../../config/structures';
 import { clamp01, dist2d, lerp, type Vec3 } from '../../core/math';
 import type { PersonEntity } from '../../entities/liftable';
@@ -21,11 +22,21 @@ const falloff = (distance: number, radius: number): number => clamp01(1 - distan
 const hidden = (p: PersonEntity, at: Vec3, radius: number, w: NpcWorld): boolean =>
   dist2d(p.pos, at) >= radius || w.terrain.blocks(p.pos, at);
 
+/** How far this person can see the ship. Those with a flashlight see further where they point it. */
+function sight(p: PersonEntity, w: NpcWorld): number {
+  const { radiusDark, radiusBright } = AWARENESS.ship;
+  const radius = lerp(radiusDark, radiusBright, w.exposure);
+  const { watch } = getArchetype(p.npc.archetype);
+  if (!watch) return radius;
+  const off = Math.atan2(w.ship.x - p.pos.x, w.ship.z - p.pos.z) - p.npc.yaw;
+  return Math.cos(off) > Math.cos(watch.angle) ? radius + watch.extraReach : radius;
+}
+
 /** Register new stimuli here. Each archetype can react to them more or less strongly. */
 export const STIMULI = {
   ship: (p, w) => {
     const c = AWARENESS.ship;
-    const radius = lerp(c.radiusDark, c.radiusBright, w.exposure);
+    const radius = sight(p, w);
     if (hidden(p, w.ship, radius, w)) return NOTHING;
     return { closeness: falloff(dist2d(p.pos, w.ship), radius), rate: lerp(c.rateDark, c.rateBright, w.exposure) };
   },

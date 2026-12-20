@@ -1,18 +1,18 @@
 import { setGroundPhysics } from '../../physics/physics';
-import { getArchetype, NPC_BODY } from '../../config/npcs';
-import { yawQuat, type Vec3 } from '../../core/math';
+import { bodyOf, getArchetype, NPC_BODY, type NpcArchetype } from '../../config/npcs';
+import { clamp, yawQuat, type Vec3 } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import type { NpcMode, PersonEntity } from '../../entities/liftable';
 import { stepAwareness } from './awareness';
 import { BEHAVIORS } from './behaviors';
 import { stepHidden } from './hiding';
 import type { NpcWorld } from './npcWorld';
+import { seesShip } from './stimuli';
 
 /** Height still to go to stand on the ground where this person will be next. */
-function riseNeeded(p: PersonEntity, scale: number, { terrain }: NpcWorld, dt: number): number {
-  const stand = (NPC_BODY.radius + NPC_BODY.halfSegment) * scale + NPC_BODY.footGap;
+function riseNeeded(p: PersonEntity, stand: number, { terrain }: NpcWorld, dt: number): number {
   const { pos, npc } = p;
-  return terrain.heightAt(pos.x + npc.wish.x * dt, pos.z + npc.wish.z * dt) + stand - pos.y;
+  return terrain.heightAt(pos.x + npc.wish.x * dt, pos.z + npc.wish.z * dt) + stand + NPC_BODY.footGap - pos.y;
 }
 
 function setMode(p: PersonEntity, mode: NpcMode): void {
@@ -45,7 +45,8 @@ function standUp(p: PersonEntity): void {
   setMode(p, 'walking');
   const { pos, body, npc } = p;
   // Lying down, the body's center is low; raise it so nobody stands up into the ground.
-  const lift = NPC_BODY.halfSegment * getArchetype(npc.archetype).look.scale;
+  const size = bodyOf(getArchetype(npc.archetype));
+  const lift = size.stand - size.radius;
   body.setTranslation({ x: pos.x, y: pos.y + lift, z: pos.z }, true);
   body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -54,6 +55,15 @@ function standUp(p: PersonEntity): void {
   // Wherever they landed is home now.
   npc.home = { x: pos.x, z: pos.z };
   npc.wander.target = null;
+}
+
+/** Turns toward where they want to face. Most people do that at once. */
+function turn(p: PersonEntity, from: number, { turnRate }: NpcArchetype, dt: number): void {
+  const { npc } = p;
+  npc.heading = npc.yaw;
+  if (turnRate === undefined) return;
+  const gap = Math.atan2(Math.sin(npc.heading - from), Math.cos(npc.heading - from));
+  npc.yaw = Math.abs(gap) < 1e-3 ? from : from + clamp(gap, -turnRate * dt, turnRate * dt);
 }
 
 /** Walks around whatever is in the way: if barely moving, veer off to one side for a moment. */
@@ -90,6 +100,7 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
   const { npc, body } = p;
   const archetype = getArchetype(npc.archetype);
   stepAwareness(p, archetype, world, dt);
+  npc.shining = false;
   switch (npc.mode) {
     case 'lifted':
       return;
@@ -112,6 +123,7 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
       npc.wish = { x: 0, z: 0 };
       npc.gesture = null;
       const yawBefore = npc.yaw;
+      npc.yaw = npc.heading;
       for (const id of archetype.behaviors[npc.level]) {
         if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;
       }
@@ -119,8 +131,10 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
       avoidObstacles(p, rng, dt);
       const moving = npc.wish.x !== 0 || npc.wish.z !== 0;
       if (moving) npc.yaw = Math.atan2(npc.wish.x, npc.wish.z);
+      turn(p, yawBefore, archetype, dt);
+      npc.shining = archetype.watch !== undefined && (npc.level === 'suspicious' || npc.level === 'alarmed') && !moving && seesShip(p, world);
       const v = body.linvel();
-      const rise = riseNeeded(p, archetype.look.scale, world, dt);
+      const rise = riseNeeded(p, bodyOf(archetype).stand, world, dt);
       if (!moving && npc.yaw === yawBefore && Math.abs(rise) < 0.01 && Math.hypot(v.x, v.y, v.z) < 0.05) return; // let idle bodies sleep
       // Someone above the ground, such as on a crate that was pulled away, drops down to it.
       const y = Math.max((rise / dt) * 0.3, -NPC_BODY.stepDownSpeed);

@@ -197,7 +197,9 @@ describe('level generation', () => {
         }
       }
       for (const s of scenery) expect(roadGap(road, s)).toBeGreaterThan(1);
-      expect(people.filter((p) => p.archetype === 'farmer').length).toBeGreaterThanOrEqual(9);
+      expect(people.filter((p) => p.archetype === 'farmer').length).toBeGreaterThanOrEqual(10);
+      expect(people.filter((p) => p.archetype === 'armedFarmer').length).toBe(5);
+      expect(people.filter((p) => ['cow', 'sheep', 'pig'].includes(p.archetype)).length).toBeGreaterThanOrEqual(25);
       expect(people.filter((p) => p.archetype === 'townsperson').length).toBeGreaterThanOrEqual(6);
       expect(rim.length + mesas.length).toBe(0);
     }

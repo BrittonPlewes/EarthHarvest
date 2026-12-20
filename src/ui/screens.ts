@@ -89,16 +89,18 @@ export function createScreens(root: HTMLElement) {
       root.querySelector('.card')!.append(again);
     },
     result(sim: GameSim, earned: Earnings, next: () => void): void {
-      const people = sim.delivered.filter((c) => c.kind === 'person').length;
+      const count = (kind: string): number => sim.delivered.filter((c) => c.kind === kind).length;
+      const animals = count('animal');
       const won = sim.status === 'won';
       const lostAboard = sim.cargo.length;
       show({
         title: won ? `${sim.level.name} survived` : sim.shotDown ? 'Shot down' : 'The sun is up',
         bodyHtml: `
-          <p>${won ? 'The mothership is pleased.' : sim.shotDown ? 'The police got you. Dodge their shots, and repair at the mothership.' : `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.`}</p>
+          <p>${won ? 'The mothership is pleased.' : sim.shotDown ? 'You took too many hits. Keep moving to dodge shots, and repair at the mothership.' : `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.`}</p>
           <dl>
-            <div><dt>People</dt><dd>${people}</dd></div>
-            <div><dt>Cargo</dt><dd>${sim.delivered.length - people}</dd></div>
+            <div><dt>People</dt><dd>${count('person')}</dd></div>
+            ${animals ? `<div><dt>Animals</dt><dd>${animals}</dd></div>` : ''}
+            <div><dt>Cargo</dt><dd>${count('prop')}</dd></div>
             <div><dt>Points</dt><dd>${sim.deliveredValue} / ${sim.level.quota}</dd></div>
           </dl>
           <p class="earned"><b class="credits">+${earned.total} credits</b>${

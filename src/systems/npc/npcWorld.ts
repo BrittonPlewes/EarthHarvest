@@ -1,5 +1,6 @@
 import type { SceneryKind } from '../../config/props';
 import type { SimEvent } from '../../core/events';
+import type { NpcArchetype } from '../../config/npcs';
 import type { Vec2, Vec3 } from '../../core/math';
 import type { PersonEntity } from '../../entities/liftable';
 import type { Burst } from '../../entities/structure';
@@ -34,5 +35,7 @@ export interface NpcWorld {
   halfSize: number;
   /** Someone got through to the authorities from this spot. */
   reportCall: (at: Vec2) => void;
+  /** Someone standing here fires at the ship. */
+  shoot: (from: Vec3, gun: NonNullable<NpcArchetype['gun']>) => void;
   emit: (e: SimEvent) => void;
 }

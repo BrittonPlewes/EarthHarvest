@@ -13,6 +13,12 @@ export interface FarmConfig {
   /** In the yard. Others work in the fields. */
   people: [number, number];
   roster: Roster;
+  /** How many of them walk a round through the yard, and how many stand guard with a gun. */
+  patrols: number;
+  guards: number;
+  /** One kind of animal lives in the paddock. */
+  livestock: Roster;
+  chickens: [number, number];
   fields: number;
   /** Chance that someone is out in a field. */
   workerChance: number;
@@ -23,6 +29,8 @@ export interface FarmConfig {
 export interface CountrysideConfig {
   town: TownConfig;
   farms: FarmConfig;
+  /** Animals out in the meadows, some with a farmer who keeps watch. */
+  herds: { count: number; size: [number, number]; radius: number; roster: Roster; watchChance: number; watcher: string };
   groves: { count: number; trees: [number, number]; spread: number; pineShare: number };
 }
 
@@ -70,6 +78,9 @@ export const FARMYARD: {
   /** A square of fences, counted in pieces of fence. */
   paddock: { right: number; forward: number; across: number; down: number; segment: number };
   pickup: { right: number; forward: number };
+  /** A round through the yard, past everything worth stealing. */
+  round: readonly { right: number; forward: number }[];
+  chickens: { right: number; forward: number; roam: number };
 } = {
   items: [
     { kind: 'barn', right: -7.5, forward: -5.5 },
@@ -80,6 +91,16 @@ export const FARMYARD: {
   ],
   paddock: { right: 8, forward: -10, across: 4, down: 3, segment: 3 },
   pickup: { right: -5, forward: 9 },
+  round: [
+    { right: 0, forward: 3 },
+    { right: 0, forward: -9 },
+    { right: 0, forward: -17 },
+    { right: 9, forward: -17 },
+    { right: 16.3, forward: -9 },
+    { right: 9, forward: -3.4 },
+    { right: 1, forward: 11 },
+  ],
+  chickens: { right: 0, forward: 4, roam: 6 },
 };
 
 interface TownItem {

@@ -23,6 +23,9 @@ export const LIGHTS = {
   campfire: { reach: 8, exposes: 0.35 },
 } as const satisfies Partial<Record<SceneryKind, LightDef>>;
 
+/** A flashlight held on the ship takes away this much of the darkness, however many there are. */
+export const FLASHLIGHT_EXPOSES = 0.3;
+
 export const lightOf = (kind: SceneryKind): LightDef | undefined => (LIGHTS as Partial<Record<SceneryKind, LightDef>>)[kind];
 
 /** Lamps look this much weaker in full daylight. */

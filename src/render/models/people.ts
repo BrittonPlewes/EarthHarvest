@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Gear, HairStyle, Headwear } from '../../config/npcs';
 import { at, merged, painted } from '../geometry';
-import { CHROME, SATIN } from '../modelMaterial';
+import { CHROME, NEON, SATIN } from '../modelMaterial';
 import { ball, bar, hose, loft, roundBox } from './shapes';
 
 type Geo = THREE.BufferGeometry;
@@ -162,6 +162,24 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
         bar([0, -0.3, 0.06], [0, -0.95, 0.08], 0.022, 0x2a2a36, CHROME),
         painted(roundBox(0.06, 0.4, 0.07, 0.02), 0x8a5530, at(0, -0.42, 0.05), SATIN),
         painted(roundBox(0.06, 0.3, 0.12, 0.03), 0x8a5530, at(0, -0.08, 0.02, 0.15), SATIN),
+      ]),
+  },
+  shotgun: {
+    held: true,
+    make: () =>
+      merged([
+        ...[-0.022, 0.022].map((x) => bar([x, -0.3, 0.07], [x, -0.88, 0.085], 0.026, 0x3a3a46, CHROME)),
+        painted(roundBox(0.085, 0.24, 0.08, 0.025), 0x9a6238, at(0, -0.5, 0.05), SATIN),
+        painted(roundBox(0.065, 0.32, 0.13, 0.03), 0x9a6238, at(0, -0.1, 0.02, 0.18), SATIN),
+      ]),
+  },
+  flashlight: {
+    held: true,
+    make: () =>
+      merged([
+        bar([0, -0.24, 0.02], [0, -0.44, 0.02], 0.04, 0xffc83d, SATIN),
+        bar([0, -0.44, 0.02], [0, -0.52, 0.02], 0.045, 0x2a2a36, SATIN, 0.075),
+        painted(new THREE.CylinderGeometry(0.068, 0.068, 0.02, 12), 0xfff3c8, at(0, -0.525, 0.02), NEON),
       ]),
   },
 };

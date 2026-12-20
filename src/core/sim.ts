@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelConfig } from '../config/level';
-import { lightOf } from '../config/lights';
+import { FLASHLIGHT_EXPOSES, lightOf } from '../config/lights';
 import { LOOP } from '../config/loop';
 import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
 import type { ShipStats } from '../config/progression';
@@ -15,9 +15,11 @@ import { addBoxBody, addObstacle, createWorld } from '../physics/physics';
 import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
 import { exposureAt, type LightSource } from '../systems/exposure';
+import { getArchetype } from '../config/npcs';
+import { fireBullet } from '../systems/projectiles';
 import { stepNpc } from '../systems/npc/npcSystem';
 import type { NpcWorld, Shelter } from '../systems/npc/npcWorld';
-import { createPursuit, createVehicle, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
+import { createPursuit, createVehicle, GUN_HEIGHT, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
 import { stepMilitia } from '../systems/militia';
 import { settleInside } from '../systems/npc/hiding';
 import { stepImpacts } from '../systems/impacts';
@@ -80,9 +82,11 @@ export class GameSim {
   get progress(): number {
     return Math.min(1, this.elapsedSec / this.level.durationSec);
   }
-  /** How well lit the ship is, 0..1, by the sky and by lamps and fires nearby. More makes it easier to spot. */
+  /** How well lit the ship is, 0..1, by the sky, by lamps and fires nearby, and by flashlights. More makes it easier to spot. */
   get exposure(): number {
-    return exposureAt(this.ship.pos, brightness(this.progress), this.lights);
+    const exposure = exposureAt(this.ship.pos, brightness(this.progress), this.lights);
+    const caught = this.items.some((i) => i.kind === 'person' && i.npc.shining);
+    return caught ? 1 - (1 - exposure) * (1 - FLASHLIGHT_EXPOSES) : exposure;
   }
   get load(): number {
     return cargoMass(this.cargo) / this.ship.stats.capacityKg;
@@ -174,6 +178,14 @@ export class GameSim {
       terrain: this.terrain,
       halfSize: this.level.halfSize,
       reportCall: (at) => reportCall(this.pursuit, at),
+      shoot: (from, gun) => {
+        if (this.shotDown) return;
+        const muzzle = { x: from.x, y: from.y + GUN_HEIGHT, z: from.z };
+        for (let i = 0; i < gun.pellets; i++) {
+          this.pursuit.bullets.push(fireBullet(this.pursuit.nextId++, muzzle, this.ship.pos, this.ship.vel, gun, this.rng));
+        }
+        this.emit({ type: 'shot-fired' });
+      },
       emit: this.emit,
     };
   }
@@ -221,7 +233,10 @@ export class GameSim {
   private spawn(): void {
     let id = 0;
     for (const p of this.layout.people) {
-      this.items.push(createPerson(this.world, id++, p.archetype, this.onGround(p), this.rng));
+      const person = createPerson(this.world, id++, p.archetype, this.onGround(p), this.rng);
+      if (p.pen) Object.assign(person.npc, { home: { x: p.pen.x, z: p.pen.z }, roam: p.pen.roam });
+      if (p.route) person.npc.route = { ...p.route };
+      this.items.push(person);
     }
     for (const p of this.layout.props) {
       const { name, massKg, value, half } = PROPS[p.prop];
@@ -278,7 +293,8 @@ export class GameSim {
     this.items.splice(this.items.indexOf(item), 1);
     if (item.kind === 'person') loseOfficer(this.pursuit, item);
     this.world.removeRigidBody(item.body);
-    this.cargo.push({ name: item.name, kind: item.kind, massKg: item.massKg, value: item.value, ...(item.kind === 'prop' && { prop: item.prop }) });
+    const kind = item.kind === 'person' && getArchetype(item.npc.archetype).species ? 'animal' : item.kind;
+    this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'prop' && { prop: item.prop }) });
     this.emit({ type: 'captured', name: item.name });
   }
 

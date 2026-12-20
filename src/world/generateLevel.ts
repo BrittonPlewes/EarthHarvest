@@ -6,6 +6,7 @@ import { createRng, type Rng } from '../core/rng';
 import { BROADSIDE, FORMATIONS, TERRAIN } from '../config/terrain';
 import { placeCountryside, placeGroves, type Field, type Site } from './countryside';
 import { createRoad, roadGap, type Road } from './road';
+import { pickWeighted } from './roster';
 import type { FormationSpot, MesaSpot } from './terrain';
 
 export interface SceneryItem extends Vec2 {
@@ -14,7 +15,13 @@ export interface SceneryItem extends Vec2 {
   scale: number;
 }
 export interface LevelLayout {
-  people: (Vec2 & { archetype: string })[];
+  people: (Vec2 & {
+    archetype: string;
+    /** Keeps them close to a spot other than where they start. */
+    pen?: Vec2 & { roam: number };
+    /** Stops of a round they walk, and which one comes first. */
+    route?: { stops: readonly Vec2[]; next: number };
+  })[];
   props: (Vec2 & { prop: PropId; yaw: number })[];
   scenery: SceneryItem[];
   /** People who start the night inside a piece of scenery. */
@@ -35,15 +42,6 @@ const EDGE = 6;
 const TRIES = 60;
 /** Room left between the road and the things beside it. */
 const ROADSIDE = 1;
-
-function pickWeighted(rng: Rng, roster: Roster): string {
-  let roll = rng.next() * roster.reduce((s, r) => s + r.weight, 0);
-  for (const r of roster) {
-    roll -= r.weight;
-    if (roll < 0) return r.archetype;
-  }
-  throw new Error('Level roster is empty');
-}
 
 /** A wall of cliffs just outside the playable area, close enough together to leave no gaps, except where the road leaves. */
 function createRim(config: LevelConfig, road: Road | null, rng: Rng): MesaSpot[] {

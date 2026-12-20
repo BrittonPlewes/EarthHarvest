@@ -15,6 +15,10 @@ export interface NpcState {
   /** Seconds spent in the current mode (or at rest, while falling). */
   timer: number;
   home: Vec2;
+  /** How far they stray from home. */
+  roam: number;
+  /** The stops of their round, and which one is next, if they patrol. */
+  route: { stops: readonly Vec2[]; next: number } | null;
   /** 0 = relaxed, 1 = panic. */
   awareness: number;
   level: AwarenessLevel;
@@ -29,11 +33,17 @@ export interface NpcState {
   /** Set by behaviors each step; the NPC system turns it into motion. */
   wish: Vec2;
   yaw: number;
+  /** Where they want to face. Those who turn slowly get there a bit later. */
+  heading: number;
   /** What they do with their body while standing still. Set by behaviors each step. */
-  gesture: 'dance' | 'wave' | null;
+  gesture: 'dance' | 'wave' | 'aim' | 'graze' | null;
   wander: { target: Vec2 | null; waitSec: number; walkSec: number };
   /** For officers: where to go and what to look at. Set by the pursuit system. */
   orders: { goal: Vec2 | null; aiming: boolean } | null;
+  /** True while they hold a flashlight on the ship. */
+  shining: boolean;
+  /** For those with a gun of their own. */
+  reloadSec: number;
   /** Steering around obstacles. */
   detour: { blockedSec: number; sec: number; angle: number };
 }

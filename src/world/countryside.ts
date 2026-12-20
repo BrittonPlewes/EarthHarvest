@@ -5,6 +5,7 @@ import { dist2d, type Vec2 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { LevelLayout, SceneryItem } from './generateLevel';
 import { nearestOnRoad, roadGap, type Road } from './road';
+import { pickWeighted } from './roster';
 
 /** A rectangle of crops. Its rows run forward, the way it faces. */
 export interface Field extends Vec2 {
@@ -33,6 +34,10 @@ export interface Site {
   findSpot: (r: number, near?: Vec2 & { within: number }) => Vec2 | null;
   addPerson: (p: Vec2, roster: Roster) => void;
 }
+
+/** Where animals start in a paddock, as shares of its half size, and the room they keep to the fence. */
+const PEN_SPOTS = [[-0.6, -0.4], [0.6, -0.4], [0, 0.1], [-0.6, 0.5], [0.6, 0.5]] as const;
+const PEN_MARGIN = 1.7;
 
 /** Turns a spot given as "right" and "forward" into a place on the map. */
 const placer =
@@ -204,10 +209,55 @@ function fillFarm(site: Site, farm: Vec2 & { yaw: number }, config: FarmConfig):
   const around = { x: farm.x, z: farm.z, within: FARM.radius * 0.75 };
   addProps(site, 'hayBale', config.hayBales, around);
   const people = rng.int(...config.people);
+  const stops = FARMYARD.round.map((s) => spot(s.right * flip, s.forward));
+  /** Each starts at another stop, so they don't walk in a line. */
+  const addPatrol = (archetype: string, index: number): void => {
+    const next = Math.round((index * stops.length) / (config.patrols + config.guards)) % stops.length;
+    layout.people.push({ ...stops[next]!, archetype, route: { stops, next } });
+    claim(stops[next]!, 0.8);
+  };
+  for (let i = 0; i < config.guards; i++) addPatrol('armedFarmer', i);
   for (let i = 0; i < people; i++) {
+    if (i < config.patrols) {
+      addPatrol(pickWeighted(rng, config.roster), config.guards + i);
+      continue;
+    }
     const p = site.findSpot(0.8, around);
     if (p) site.addPerson(p, config.roster);
   }
+
+  // Livestock in the paddock, and chickens all over the yard.
+  const animal = pickWeighted(rng, config.livestock);
+  const pen = { ...spot(right * flip, forward), roam: Math.min(halfWidth, halfLength) - PEN_MARGIN };
+  for (const [r, f] of PEN_SPOTS) layout.people.push({ ...spot(right * flip + r * halfWidth, forward + f * halfLength), archetype: animal, pen });
+  const coop = spot(FARMYARD.chickens.right * flip, FARMYARD.chickens.forward);
+  const chickens = rng.int(...config.chickens);
+  for (let i = 0; i < chickens; i++) {
+    const p = site.findSpot(0.5, { ...coop, within: FARMYARD.chickens.roam });
+    if (p) layout.people.push({ ...p, archetype: 'chicken', pen: { ...coop, roam: FARMYARD.chickens.roam } });
+  }
+}
+
+/** Animals in an open meadow. Keeps the space free, and returns a function that fills it in later. */
+function placeHerd(site: Site, { size, radius, roster, watchChance, watcher }: CountrysideConfig['herds']): (() => void) | null {
+  const { layout, rng, findSpot, claim } = site;
+  const c = findSpot(radius);
+  if (!c) return null;
+  claim(c, radius);
+  return () => {
+    site.unclaim(c, radius);
+    const around = { ...c, within: radius * 0.8 };
+    const animal = pickWeighted(rng, roster);
+    const count = rng.int(...size);
+    for (let i = 0; i < count; i++) {
+      const p = findSpot(1.4, around);
+      if (!p) continue;
+      layout.people.push({ ...p, archetype: animal, pen: { ...c, roam: radius * 0.8 } });
+      claim(p, 1.4);
+    }
+    const p = rng.next() < watchChance ? findSpot(0.8, around) : null;
+    if (p) layout.people.push({ ...p, archetype: watcher });
+  };
 }
 
 /**
@@ -222,9 +272,11 @@ export function placeCountryside(site: Site, config: CountrysideConfig): () => v
     if (farm) farms.push(farm);
   }
   for (const farm of farms) placeFields(site, farm, config.farms);
+  const herds = Array.from({ length: config.herds.count }, () => placeHerd(site, config.herds));
   return () => {
     peopleTown?.();
     for (const farm of farms) fillFarm(site, farm, config.farms);
+    for (const fill of herds) fill?.();
   };
 }
 

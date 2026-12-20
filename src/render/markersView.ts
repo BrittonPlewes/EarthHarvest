@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bodyOf, getArchetype } from '../config/npcs';
 import { OBSTACLES } from '../config/props';
 import { VIEW } from '../config/view';
 import type { GameSim } from '../core/sim';
@@ -106,9 +107,13 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
       };
       for (const p of sim.items) {
         if (p.kind !== 'person' || p.npc.mode !== 'walking' || p.npc.level === 'relaxed' || p.npc.orders) continue;
+        const archetype = getArchetype(p.npc.archetype);
+        // Animals are always a bit nervous, so only their fear gets a sign.
+        if (archetype.species && p.npc.level !== 'aware') continue;
         pos.set(p.prevPos.x, p.prevPos.y, p.prevPos.z).lerp(p.pos, alpha);
-        pos.y += 2.1;
-        const { mesh, size } = signs[p.npc.level];
+        pos.y += archetype.species ? bodyOf(archetype).stand + 0.9 : 2.1;
+        const { mesh } = signs[p.npc.level];
+        const size = signs[p.npc.level].size * (archetype.species ? 0.6 : 1);
         put(mesh, p.npc.level === 'aware' ? size + Math.sin(time * 12) * 0.15 : size);
       }
       const onPhone = new Set(

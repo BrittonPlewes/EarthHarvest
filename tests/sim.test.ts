@@ -927,7 +927,8 @@ describe('level outcome', () => {
     sim = land === 'desert' ? new GameSim(PROTOTYPE_LEVEL, seed) : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
-      if (sim.load > 0.8 || sim.ship.hull < 45) returning = true;
+      // Like a player, it heads home with whatever it has once something doesn't fit.
+      if (sim.load > 0.8 || sim.ship.hull < 45 || (sim.beam.blocked && !sim.hauling)) returning = true;
       if (sim.cargo.length === 0 && sim.ship.hull > sim.ship.stats.hull - 5) returning = false;
       const people = sim.items.filter((i) => i.kind === 'person' && !i.npc.orders && isReachable(i));
       const goal = returning
@@ -952,6 +953,131 @@ describe('level outcome', () => {
     expect(sim.quotaMet).toBe(true);
     sim.finishEarly();
     expect(sim.status).toBe('won');
+  });
+});
+
+describe('the farm', () => {
+  const of = (archetype: string): PersonEntity[] => sim.items.filter((i): i is PersonEntity => i.kind === 'person' && i.npc.archetype === archetype);
+  /** A quiet valley at midnight with only these left in it. */
+  const only = (...keep: PersonEntity[]): void => {
+    sim.items.splice(0, sim.items.length, ...keep);
+    sim.elapsedSec = sim.level.durationSec * 0.45;
+  };
+  /** Puts the ship this far in front of somebody, or behind with a negative distance. */
+  const shipAhead = (p: PersonEntity, distance: number): void => {
+    Object.assign(sim.ship.pos, { x: p.pos.x + Math.sin(p.npc.yaw) * distance, z: p.pos.z + Math.cos(p.npc.yaw) * distance });
+    sim.ship.vel = { x: 0, z: 0 };
+  };
+  const away = (): void => void Object.assign(sim.ship.pos, { x: -25, z: -25 });
+
+  it('keeps animals calm and in their paddock while nothing happens', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 2);
+    const penned = sim.items.filter((i): i is PersonEntity => i.kind === 'person' && i.npc.roam < 3);
+    expect(penned.length).toBe(25);
+    run(30, STILL, false);
+    for (const a of penned) {
+      expect(dist2d(a.pos, a.npc.home)).toBeLessThan(7);
+      expect(a.npc.level).toBe('relaxed');
+    }
+  });
+
+  it('gives up its cows, which rise slowly and weigh a lot', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+    const cow = of('cow')[0]!;
+    only(cow);
+    hoverOver(cow);
+    run(3, STILL, true);
+    expect(sim.cargo.length).toBe(0);
+    run(6, STILL, true);
+    expect(sim.cargo).toMatchObject([{ kind: 'animal', name: 'Cow' }]);
+    expect(sim.load).toBeGreaterThan(0.6);
+  });
+
+  it('puts a dropped cow back on its feet', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+    const cow = of('cow')[0]!;
+    only(cow);
+    hoverOver(cow);
+    run(2.5, STILL, true);
+    run(0.1, STILL, false);
+    away();
+    expect(runUntil(() => cow.npc.mode === 'walking', 8)).toBe(true);
+    run(1, STILL, false);
+    expect(aboveGround(cow)).toBeGreaterThan(0.6);
+    expect(aboveGround(cow)).toBeLessThan(1.1);
+    expect(Math.abs(cow.rot.x) + Math.abs(cow.rot.z)).toBeLessThan(0.05);
+  });
+
+  it('wakes up its farmer when the animals panic', () => {
+    const worry = (spooked: boolean): number => {
+      if (spooked) sim.dispose();
+      sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+      const [farmer, sheep] = [of('farmer')[0]!, of('sheep')[0]!];
+      only(farmer, sheep);
+      away();
+      sheep.body.setTranslation({ x: farmer.pos.x + 3, y: farmer.pos.y, z: farmer.pos.z }, true);
+      if (spooked) sheep.npc.awareness = 1;
+      run(2, STILL, false);
+      return farmer.npc.awareness;
+    };
+    expect(worry(false)).toBe(0);
+    expect(worry(true)).toBeGreaterThan(0.2);
+  });
+
+  it('has farmers who walk their rounds, and see further where their flashlight points', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+    const farmer = of('farmer').find((f) => f.npc.route)!;
+    only(farmer);
+    away();
+    const seen = new Set<number>();
+    for (let t = 0; t < 60; t++) {
+      run(1, STILL, false);
+      seen.add(farmer.npc.route!.next);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    only(farmer); // turns the clock back to midnight
+    sim.lights.length = 0;
+    const noticed = (distance: number): boolean => {
+      farmer.npc.awareness = 0;
+      shipAhead(farmer, distance);
+      run(0.2, STILL, false);
+      return farmer.npc.awareness > 0;
+    };
+    expect(noticed(-24)).toBe(false);
+    expect(noticed(24)).toBe(true);
+  });
+
+  it('has flashlights that make the ship easier to see', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+    const farmer = of('farmer')[0]!;
+    only(farmer);
+    sim.lights.length = 0;
+    shipAhead(farmer, 12);
+    const dark = sim.exposure;
+    expect(runUntil(() => farmer.npc.shining, 10)).toBe(true);
+    expect(sim.exposure).toBeGreaterThan(dark + 0.2);
+  });
+
+  it('has armed farmers who aim first, then shoot, and calm down once the ship is gone', () => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, 1);
+    const guard = of('armedFarmer')[0]!;
+    only(guard);
+    shipAhead(guard, 9);
+    expect(runUntil(() => guard.npc.gesture === 'aim', 15)).toBe(true);
+    expect(sim.pursuit.bullets.length).toBe(0);
+    run(1, STILL, false);
+    expect(sim.ship.hull).toBe(sim.ship.stats.hull);
+    const log: string[] = [];
+    run(12, STILL, false);
+    log.push(...sim.drainEvents().map((e) => e.type));
+    expect(log.filter((t) => t === 'shot-fired').length).toBeGreaterThanOrEqual(2);
+    expect(sim.ship.hull).toBeLessThan(sim.ship.stats.hull);
+    away();
+    run(25, STILL, false);
+    sim.drainEvents();
+    run(5, STILL, false);
+    expect(sim.drainEvents().map((e) => e.type)).not.toContain('shot-fired');
+    expect(['relaxed', 'curious']).toContain(guard.npc.level);
   });
 });
 

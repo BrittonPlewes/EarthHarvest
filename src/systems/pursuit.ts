@@ -18,7 +18,7 @@ import { gunnersOf, isActive, isForgotten, isOutOfAction, letCrewOut, OFFICER_ID
 
 const EDGE = 3;
 /** Officers hold their guns this far above the middle of their body. */
-const GUN_HEIGHT = 0.7;
+export const GUN_HEIGHT = 0.7;
 /** Cars drop off ledges no faster than this. */
 const MAX_DROP_SPEED = 8;
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));

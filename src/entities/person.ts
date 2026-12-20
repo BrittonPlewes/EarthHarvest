@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { getArchetype } from '../config/npcs';
+import { bodyOf, getArchetype } from '../config/npcs';
 import type { Vec3 } from '../core/math';
 import type { Rng } from '../core/rng';
 import { addPersonBody } from '../physics/physics';
@@ -7,7 +7,8 @@ import { initialTransform, type PersonEntity } from './liftable';
 
 export function createPerson(world: RAPIER.World, id: number, archetype: string, at: Vec3, rng: Rng): PersonEntity {
   const a = getArchetype(archetype);
-  const body = addPersonBody(world, at, a.look.scale, a.massKg);
+  const yaw = a.species ? rng.range(-Math.PI, Math.PI) : 0;
+  const body = addPersonBody(world, at, bodyOf(a), a.massKg);
   return {
     kind: 'person',
     id,
@@ -23,7 +24,12 @@ export function createPerson(world: RAPIER.World, id: number, archetype: string,
       timer: 0,
       home: { x: at.x, z: at.z },
       wish: { x: 0, z: 0 },
-      yaw: 0,
+      yaw,
+      heading: yaw,
+      roam: a.wanderRadius,
+      route: null,
+      shining: false,
+      reloadSec: 0,
       gesture: null,
       awareness: 0,
       level: 'relaxed',

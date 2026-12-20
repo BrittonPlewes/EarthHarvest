@@ -66,14 +66,15 @@ export function addObstacle(world: RAPIER.World, shape: ObstacleShape, at: Vec3,
   return world.createCollider(desc.setTranslation(at.x, at.y + h, at.z).setRotation(yawQuat(yaw)));
 }
 
-export function addPersonBody(world: RAPIER.World, { x, y, z }: Vec3, scale: number, massKg: number): RAPIER.RigidBody {
-  const r = NPC_BODY.radius * scale;
-  const h = NPC_BODY.halfSegment * scale;
+export function addPersonBody(world: RAPIER.World, { x, y, z }: Vec3, size: { radius: number; halfSegment: number; flat: boolean; stand: number }, massKg: number): RAPIER.RigidBody {
+  const { radius, halfSegment, flat, stand } = size;
   const body = world.createRigidBody(
-    RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + r + h + 0.02, z).lockRotations().setAngularDamping(NPC_BODY.angularDamping).setCcdEnabled(true),
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + stand + 0.02, z).lockRotations().setAngularDamping(NPC_BODY.angularDamping).setCcdEnabled(true),
   );
   // Low friction, because people are moved by setting their speed directly.
-  world.createCollider(RAPIER.ColliderDesc.capsule(h, r).setMass(massKg).setFriction(0.3), body);
+  const shape = RAPIER.ColliderDesc.capsule(halfSegment, radius).setMass(massKg).setFriction(0.3);
+  if (flat) shape.setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
+  world.createCollider(shape, body);
   setGroundPhysics(body, false);
   return body;
 }

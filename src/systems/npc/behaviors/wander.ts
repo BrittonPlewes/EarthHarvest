@@ -1,23 +1,16 @@
 import { NPC_BODY } from '../../../config/npcs';
-import { clamp } from '../../../core/math';
+import { clamp, type Vec2 } from '../../../core/math';
 import { headFor } from './steer';
-import type { Behavior } from './types';
+import type { Behavior, BehaviorContext } from './types';
 
-/** Stroll to a random spot near home, stand around for a bit, repeat. */
-export const wander: Behavior = ({ person, archetype, rng, world, dt }) => {
+/** Walk to a spot, stand around for a bit, and go to the next one. */
+export function stroll({ person, archetype, rng, world, dt }: BehaviorContext, nextSpot: () => Vec2): void {
   const { npc, pos } = person;
   const w = npc.wander;
-  const { halfSize } = world;
   if (!w.target) {
     w.waitSec -= dt;
-    if (w.waitSec > 0) return true;
-    const angle = rng.range(0, Math.PI * 2);
-    const r = Math.sqrt(rng.next()) * archetype.wanderRadius;
-    const spot = {
-      x: clamp(npc.home.x + Math.cos(angle) * r, -halfSize, halfSize),
-      z: clamp(npc.home.z + Math.sin(angle) * r, -halfSize, halfSize),
-    };
-    w.target = world.terrain.pushOut(spot, NPC_BODY.mesaMargin);
+    if (w.waitSec > 0) return;
+    w.target = world.terrain.pushOut(nextSpot(), NPC_BODY.mesaMargin);
     w.walkSec = 0;
   }
   const dx = w.target.x - pos.x;
@@ -28,8 +21,22 @@ export const wander: Behavior = ({ person, archetype, rng, world, dt }) => {
   if (dist < NPC_BODY.arriveDistance || w.walkSec > NPC_BODY.wanderTimeoutSec) {
     w.target = null;
     w.waitSec = rng.range(...archetype.pauseSec);
-    return true;
+    return;
   }
   headFor(person, w.target, archetype.walkSpeed, world);
+}
+
+/** Stroll between random spots near home. */
+export const wander: Behavior = (ctx) => {
+  const { rng, world } = ctx;
+  const { home, roam } = ctx.person.npc;
+  stroll(ctx, () => {
+    const angle = rng.range(0, Math.PI * 2);
+    const r = Math.sqrt(rng.next()) * roam;
+    return {
+      x: clamp(home.x + Math.cos(angle) * r, -world.halfSize, world.halfSize),
+      z: clamp(home.z + Math.sin(angle) * r, -world.halfSize, world.halfSize),
+    };
+  });
   return true;
 };

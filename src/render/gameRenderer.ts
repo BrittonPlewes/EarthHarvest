@@ -4,6 +4,7 @@ import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
+import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
@@ -69,6 +70,7 @@ export class GameRenderer {
       this.level.ship.update(sim, this.shipPos, this.time, dt);
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.shipPos);
+      this.level.animals.update(sim.items, alpha, this.time, this.shipPos);
       this.level.lamps.update(brightness(sim.progress), this.shipPos);
       this.level.glows.update(sim, this.follow.camera, this.time);
       this.level.wrecking.update(sim, this.time);
@@ -99,6 +101,7 @@ export class GameRenderer {
       countryside: sim.level.biome === 'rural' ? createCountrysideView(root, sim.layout, sim.terrain, sim.level.halfSize, sim.seed) : null,
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
+      animals: createAnimalsView(root, sim.items, sim.terrain),
       props: createPropsView(root, sim.layout.props.length),
       markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
