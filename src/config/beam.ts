@@ -21,6 +21,8 @@ export const BEAM = {
   hatchDrop: 1.8,
   /** Vehicles hang lower, so they stay in view. */
   vehicleDrop: 3,
+  /** Each extra thing in the beam slows every one of them by this share. */
+  sharedSlowdown: 0.15,
   tumbleSpeed: 1.6,
   /** Vehicles stay level and turn slowly instead. */
   vehicleSpin: 0.5,

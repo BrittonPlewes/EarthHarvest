@@ -110,6 +110,26 @@ describe('abducting', () => {
     expect(sim.beam.phase).toBe('lifting');
   });
 
+  it('lifts several things at once with the multi-beam', () => {
+    for (const grip of [0, 2]) {
+      const zero = { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0 };
+      sim = new GameSim(PROTOTYPE_LEVEL, 1, shipStats({ ...zero, beamGrip: grip }));
+      const people = sim.items.filter((i) => i.kind !== 'vehicle').slice(0, 3);
+      const at = { x: people[0]!.pos.x, y: people[0]!.pos.y, z: people[0]!.pos.z };
+      people.forEach((p, i) => {
+        p.body.setTranslation({ x: at.x + i * 0.9, y: at.y + 0.5, z: at.z }, true);
+        Object.assign(p.pos, { x: at.x + i * 0.9, z: at.z });
+      });
+      sim.ship.pos.x = at.x + 0.9;
+      sim.ship.pos.z = at.z;
+      sim.ship.vel = { x: 0, z: 0 };
+      run(0.2, STILL, true);
+      expect(sim.beam.held.length).toBe(grip + 1);
+      run(12, STILL, true);
+      expect(sim.cargo.length).toBeGreaterThanOrEqual(grip === 0 ? 1 : 3);
+    }
+  });
+
   it('needs a fresh trigger press after a drop', () => {
     sim = new GameSim(PROTOTYPE_LEVEL, 1);
     const p = firstPerson();
@@ -1022,7 +1042,7 @@ describe('level outcome', () => {
     return limitLength({ x: (next.x - sim.ship.pos.x) / 8, z: (next.z - sim.ship.pos.z) / 8 }, 1);
   };
   /** What a player may have bought by the first night in the countryside. */
-  const upgraded = shipStats({ speed: 2, capacity: 2, beamStrength: 2, beamSteadiness: 1, hull: 2 });
+  const upgraded = shipStats({ speed: 2, capacity: 2, beamStrength: 2, beamSteadiness: 1, hull: 2, beamGrip: 0 });
   it.each([
     ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),

@@ -52,7 +52,7 @@ describe('upgrades', () => {
   });
   it('reach the ship', async () => {
     await initPhysics();
-    const upgrades = { speed: 5, capacity: 5, beamStrength: 5, beamSteadiness: 5, hull: 5 };
+    const upgrades = { speed: 5, capacity: 5, beamStrength: 5, beamSteadiness: 5, hull: 5, beamGrip: 3 };
     const sim = new GameSim(PROTOTYPE_LEVEL, 1, shipStats(upgrades));
     sim.items.length = 0;
     expect(sim.ship.hull).toBe(200);
@@ -106,7 +106,7 @@ describe('saves', () => {
     const text = JSON.stringify({ version: 1, credits: -5, night: 'x', upgrades: { speed: 99, hull: 2.7, gone: 3 } });
     const p = parseSave(text)!;
     expect(p).toMatchObject({ credits: 0, night: 1 });
-    expect(p.upgrades).toEqual({ speed: 5, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 2 });
+    expect(p.upgrades).toEqual({ speed: 5, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 2, beamGrip: 0 });
   });
   it('that cannot be read are kept aside, not overwritten', () => {
     for (const text of ['{oops', '[]', 'null', JSON.stringify({ version: SAVE_VERSION + 1, credits: 5 })]) {

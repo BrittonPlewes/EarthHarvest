@@ -108,7 +108,7 @@ describe('a night on the road', () => {
     sim.ship.vel = { x: 0, z: 0 }; // a cloud has to hold still
     sim.cargo.push({ name: 'Cow', kind: 'animal', massKg: 280, value: 35 });
     const before = sim.load;
-    const stats = shipStats({ speed: 1, capacity: 2, beamStrength: 0, beamSteadiness: 0, hull: 1 });
+    const stats = shipStats({ speed: 1, capacity: 2, beamStrength: 0, beamSteadiness: 0, hull: 1, beamGrip: 0 });
     sim.refit(stats, 'cloud');
     expect(sim.ship.hull).toBe(40 + stats.hull - BASE_STATS.hull);
     expect(sim.load).toBeLessThan(before);

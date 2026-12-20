@@ -19,7 +19,7 @@ export interface WreckingContext extends PursuitContext {
   pursuit: PursuitState;
   shelters: Shelter[];
   /** Whatever hangs in the beam. */
-  held: Liftable | null;
+  held: readonly Liftable[];
   lights: LightSource[];
   /** Brings out whatever was hidden in a building. */
   reveal: (item: SceneryItem) => void;
@@ -128,7 +128,7 @@ export function blast(from: Vec3, source: Structure | null, { radius, damage }: 
     const out = (WRECKING.blasted.out * power) / d;
     const velocity = { x: (p.pos.x - from.x) * out, y: WRECKING.blasted.up * power, z: (p.pos.z - from.z) * out };
     if (p.kind === 'person') knockDown(p, velocity);
-    else if (p !== ctx.held && p.kind === 'prop') {
+    else if (!ctx.held.includes(p) && p.kind === 'prop') {
       p.body.setLinvel(velocity, true);
       if (propDef(p.prop).spills && power >= SPILLS.chain.power) p.fuseSec ??= SPILLS.chain.fuseSec;
     }

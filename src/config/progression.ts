@@ -18,6 +18,8 @@ export interface ShipStats {
   callTime: number;
   /** Hull that grows back per second, away from home. */
   selfRepair: number;
+  /** How many things the beam holds at once. */
+  beamGrip: number;
 }
 
 export const BASE_STATS: Readonly<ShipStats> = {
@@ -30,6 +32,7 @@ export const BASE_STATS: Readonly<ShipStats> = {
   shine: 1,
   callTime: 1,
   selfRepair: 0,
+  beamGrip: 1,
 };
 
 export interface UpgradeDef {
@@ -79,6 +82,14 @@ export const UPGRADES = {
     perLevel: 0.25,
     prices: [70, 120, 190, 280, 400],
     format: percent,
+  },
+  beamGrip: {
+    name: 'Multi-beam',
+    blurb: 'Lift more than one thing at a time',
+    stat: 'beamGrip',
+    perLevel: 1,
+    prices: [180, 320, 500],
+    format: (v) => `${v} at once`,
   },
   hull: {
     name: 'Hull plating',

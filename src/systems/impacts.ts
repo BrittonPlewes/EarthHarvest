@@ -42,7 +42,7 @@ export function stepImpacts(ctx: WreckingContext): void {
     f.landing = null;
     const lost = landing.speed - f.fallSpeed;
     // The beam catches things softly.
-    if (f.kind === 'prop' && f !== ctx.held && breaksOpen(f, lost)) broken.push(f);
+    if (f.kind === 'prop' && !ctx.held.includes(f) && breaksOpen(f, lost)) broken.push(f);
     for (const p of landing.hit) {
       hits.push([p, crushDamage(f.massKg, lost)]);
       if (f.kind === 'vehicle' && p.kind === 'vehicle') hits.push([f, crushDamage(p.massKg, lost)]); // a crash hurts both

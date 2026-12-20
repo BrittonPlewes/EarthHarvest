@@ -23,7 +23,7 @@ export interface Progress {
 export const newProgress = (seed: number): Progress => ({
   credits: 0,
   night: 1,
-  upgrades: { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0 },
+  upgrades: { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0, beamGrip: 0 },
   finds: [],
   extras: [],
   disguises: [],

@@ -185,8 +185,7 @@ export class GameSim {
     }
 
     const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg, this.ship.stats.capacityKg);
-    const caught = stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt);
-    if (caught) this.takeAboard(caught);
+    for (const caught of stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt)) this.takeAboard(caught);
 
     const world = this.npcWorld();
     for (const p of world.people) stepNpc(p, world, this.rng, dt);
@@ -196,7 +195,7 @@ export class GameSim {
     this.world.step();
     for (const item of this.items) syncTransform(item);
     syncPursuers(this.pursuit);
-    const wrecking = { ...pursuit, town: this.town, pursuit: this.pursuit, shelters: this.shelters, held: this.beam.target, lights: this.lights, reveal: this.reveal };
+    const wrecking = { ...pursuit, town: this.town, pursuit: this.pursuit, shelters: this.shelters, held: this.beam.held, lights: this.lights, reveal: this.reveal };
     stepImpacts(wrecking);
     stepWrecking(wrecking);
     stepSpills(wrecking);
@@ -246,11 +245,11 @@ export class GameSim {
   private readonly emit = (e: SimEvent): void => void this.events.push(e);
 
   private npcWorld(): NpcWorld {
-    const { target } = this.beam;
+    const victim = this.beam.held.find((h): h is PersonEntity => h.kind === 'person') ?? null;
     return {
       ship: this.ship.pos,
       beamOn: this.beam.on,
-      victim: target?.kind === 'person' ? target : null,
+      victim,
       exposure: this.exposure,
       disguise: this.disguisedAs,
       people: this.items.filter((i): i is PersonEntity => i.kind === 'person'),

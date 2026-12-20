@@ -58,7 +58,7 @@ export function stepSpills(ctx: WreckingContext): void {
   for (const p of [...ctx.items]) {
     if (p.kind !== 'prop' || p.fuseSec === undefined) continue;
     p.fuseSec -= dt;
-    if (p.fuseSec <= 0 && p !== ctx.held) burstTank(p, ctx);
+    if (p.fuseSec <= 0 && !ctx.held.includes(p)) burstTank(p, ctx);
   }
   for (const p of town.puddles) {
     p.ageSec += dt;

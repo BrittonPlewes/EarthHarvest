@@ -218,7 +218,7 @@ export function createScreens(root: HTMLElement) {
           bodyHtml: `
             <div class="orders hive">
               <p class="whisper">You have found us. Good.</p>
-              <p>The hive hungers. Gather <em>${level.quota} units</em> of earthlings, their domesticated animals and their belongings.</p>
+              <p>The hive hungers. Collect <em>${level.quota} units</em> of earthlings, their domesticated animals and their belongings, and return them to us here.</p>
               ${requests.map(({ def, count }) => `<p>${def.story}. <em>${count > 1 ? `${count} ${def.wants}` : def.wants[0]!.toUpperCase() + def.wants.slice(1)}. +${def.credits} credits</em></p>`).join('')}
               <p>Then follow the black ribbon to the place they call ${level.journey?.next ?? 'the next place'}. Do not let the sun find you.</p>
             </div>`,
