@@ -14,7 +14,7 @@ export function createRaceHud(root: HTMLElement, skip: () => void) {
     </div>
     <div class="race-way"><span data-id="place"></span><div class="bar"><i data-id="way"></i></div></div>
     <button type="button" class="race-skip">Skip</button>
-    <div class="arrival" data-id="title"><span>The night road</span><b>Race the sunrise!</b><span class="keys-only">Arrow keys steer, climb and dive. Hold Space to snatch from above.</span><span class="touch-only">Drag to steer, climb and dive. Hold the beam to snatch from above.</span></div>
+    <div class="arrival" data-id="title"><span>The night road</span><b>Race the sunrise!</b><span class="keys-only">Arrow keys steer, climb and dive. Hold Space to snatch from above. A green outline means you'll fit.</span><span class="touch-only">Drag to steer, climb and dive. Hold the beam to snatch from above. A green outline means you'll fit.</span></div>
     <div class="race-pops" aria-live="polite"></div>`;
   const get = (id: string): HTMLElement => root.querySelector(`[data-id="${id}"]`)!;
   const ui = { bonus: get('bonus'), beam: get('beam'), place: get('place'), way: get('way'), title: get('title') };

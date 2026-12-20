@@ -64,12 +64,12 @@ const ALL_ACROSS = [-30, 30] as const;
 export const OBSTACLE_KINDS = {
   /** Wires: go under or over. */
   powerLine: { blocks: [{ x: ALL_ACROSS, y: [4.3, 6.3] }], depth: 0.4, weight: 3, from: 0 },
-  /** Police cars across the road: go over. */
-  roadblock: { blocks: [{ x: [-9.5, 9.5], y: [0, 4.2] }], depth: 1.6, weight: 3, from: 0 },
+  /** A dug-up road behind a barrier: go over. */
+  roadWorks: { blocks: [{ x: [-9.5, 9.5], y: [0, 3.2] }], depth: 1.8, weight: 2, from: 0 },
   /** Only the space below it, between its legs, is free. */
-  bridge: { blocks: [{ x: ALL_ACROSS, y: [5.2, 14] }, { x: [-30, -7], y: [0, 5.2] }, { x: [7, 30], y: [0, 5.2] }], depth: 3.2, weight: 2, from: 0.15 },
+  bridge: { blocks: [{ x: ALL_ACROSS, y: [6.3, 15] }, { x: [-30, -7], y: [0, 6.3] }, { x: [7, 30], y: [0, 6.3] }], depth: 3.2, weight: 2, from: 0.15 },
   /** Blocks one side of the road, from the ground up. */
-  billboard: { blocks: [{ x: [0.6, 12], y: [0, 14] }], depth: 0.5, weight: 3, from: 0, sided: true },
+  roadSign: { blocks: [{ x: [0.6, 12], y: [0, 14] }], depth: 0.5, weight: 3, from: 0, sided: true },
 } as const satisfies Record<string, ObstacleDef>;
 export type ObstacleKind = keyof typeof OBSTACLE_KINDS;
 
@@ -88,6 +88,20 @@ export const CATCHES = {
   truck: { name: 'Donut truck', credits: 12, speed: 10, weight: 1 },
 } as const satisfies Record<string, CatchDef>;
 export type CatchKind = keyof typeof CATCHES;
+
+/** What the signs along the road say, besides the towns ahead. */
+export const ROAD_SIGNS = {
+  services: [
+    ['Truck stop', 'Fuel · Donuts', '2 miles'],
+    ['Rest area', 'Next exit'],
+    ['Big Dipper Diner', 'Open all night', '5 miles'],
+    ['Last fuel', 'for 40 miles'],
+    ['Donuts', 'Fresh at 5 AM', 'Next exit'],
+  ],
+  /** The only one that hints at us. At most once per race, and not in every race. */
+  notice: ['See something odd?', 'Report it!', "It's your civic duty."],
+  noticeChance: 0.6,
+} as const;
 
 /** Things beside the road, only for looks. `gap` is the room along the road for each, `from` and `to` how far from its middle. */
 export interface Roadside {
@@ -117,7 +131,9 @@ export const ROADSIDE: Record<'desert' | 'rural', readonly Roadside[]> = {
 export const RACE_VIEW = {
   /** The night is nearly over: the race ends at sunrise. Moments in `SKY_KEYS`. */
   sky: [0.74, 0.97],
-  camera: { back: 19, up: 11.5, lookAhead: 34, lookUp: 1.6, fov: 52, portraitFov: 70, followX: 0.8, followY: 0.55 },
+  camera: { back: 19, up: 10, lookAhead: 34, lookUp: 1.4, fov: 52, portraitFov: 70, followX: 0.8, followY: 0.75 },
+  /** An outline shows where the ship will pass the next obstacle. It fades in between these distances. */
+  outline: { from: 90, clear: 60 },
   /** How much of the glow around the sun is left. Looking right at it, all of it would be blinding. */
   glow: 0.42,
   /** Nothing is drawn further ahead than this, where the haze has swallowed it. */

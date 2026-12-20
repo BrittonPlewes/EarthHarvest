@@ -5,7 +5,8 @@ import { SKY_BODIES } from '../config/view';
 import { clamp, clamp01, lerp } from '../core/math';
 import { createRng } from '../core/rng';
 import type { SceneryKind } from '../config/props';
-import type { RaceSim } from '../systems/race';
+import { wouldHit, type RaceSim } from '../systems/race';
+import type { RoadSign } from '../systems/roadSigns';
 import { createMesaShape } from '../world/mesaShape';
 import type { Mesa } from '../world/terrain';
 import { isTouchDevice } from './device';
@@ -18,7 +19,7 @@ import { modelMaterial } from './modelMaterial';
 import { oak } from './models/plants';
 import { camperVan, pickup, truck } from './models/vehicles';
 import { fractal } from './noise';
-import { BOARD, crates, OBSTACLE_MODELS, POSTER_COUNT, posterTexture, roadPost } from './raceModels';
+import { BOARD, crates, OBSTACLE_MODELS, roadPost, signTexture } from './raceModels';
 import { GEOMETRY, TINTS } from './sceneryView';
 import { createSaucer } from './shipView';
 import { directionAt } from './skyPath';
@@ -95,7 +96,7 @@ function createSky() {
 }
 
 /** Draws a race. Reads it, and never changes it. Forward along the road is -z. */
-export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome; to: Biome }) {
+export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome; to: Biome }, signs: readonly RoadSign[]) {
   const scene = new THREE.Scene();
   const root = new THREE.Group();
   scene.add(root);
@@ -250,32 +251,28 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
     const list = road.obstacles.filter((o) => o.kind === kind);
     const mesh = instanced(OBSTACLE_MODELS[kind](), material, Math.max(1, list.length));
     root.add(mesh);
-    return { kind, list, mesh };
+    return { list, mesh };
   });
   /** Where an obstacle stands. One on the left is turned around, so that its model isn't inside out. */
   const placeOf = (o: (typeof road.obstacles)[number]): THREE.Matrix4 => {
     const matrix = at(road.middle(o.s), road.height(o.s), -o.s);
     if (o.side === -1) matrix.multiply(at(-BOARD.x * 2, 0, 0));
     if (!race.broken.has(o)) return matrix;
-    if (o.kind === 'billboard') return matrix.multiply(at(0, 0.2, 0, -1.35));
-    if (o.kind === 'roadblock') return matrix.multiply(at(0, -0.1, -2, -0.35, 0.12, 0.05));
+    if (o.kind === 'roadSign') return matrix.multiply(at(0, 0.2, 0, -1.35));
+    if (o.kind === 'roadWorks') return matrix.multiply(at(0, -0.1, -2, -0.35, 0.12, 0.05));
     if (o.kind === 'powerLine') return matrix.multiply(at(0, -3.8, -1, -0.25));
     return matrix;
   };
   const faces = road.obstacles
-    .filter((o) => o.kind === 'billboard')
+    .filter((o) => o.kind === 'roadSign')
     .map((o, i) => {
-      const map = posterTexture(i % POSTER_COUNT);
+      const map = signTexture(signs[i]!);
       maps.push(map);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.width, BOARD.height).translate(BOARD.x, BOARD.y, 0.13), new THREE.MeshBasicMaterial({ map }));
       mesh.matrixAutoUpdate = false;
       root.add(mesh);
       return { o, mesh };
     });
-  const beacons = instanced(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial(), road.obstacles.length * 6);
-  beacons.castShadow = beacons.receiveShadow = false;
-  root.add(beacons);
-
   // --- To snatch ---
   const traffic = (Object.keys(CATCHES) as CatchKind[]).map((kind) => {
     const list = race.targets.filter((t) => t.kind === kind);
@@ -293,7 +290,17 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.9, RACE.beam.radius, 1, 28, 1, true), shine(0.35));
   const spot = new THREE.Mesh(new THREE.RingGeometry(RACE.beam.radius - 0.16, RACE.beam.radius, 48).rotateX(-Math.PI / 2), shine(0.8));
   const shade = new THREE.Mesh(new THREE.CircleGeometry(2.3, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0618, transparent: true, opacity: 0.4, depthWrite: false }));
-  root.add(saucer.ship, cone, spot, shade);
+  // Where the ship will pass the next obstacle: how high something in the distance hangs is hard to judge.
+  const through = (geometry: THREE.BufferGeometry, opacity: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity, depthTest: false, depthWrite: false, fog: false }));
+    mesh.renderOrder = 6; // also in front of what is in the way
+    return mesh;
+  };
+  const outline = new THREE.Group();
+  const rim = through(new THREE.RingGeometry(0.88, 1, 48), 1);
+  const fill = through(new THREE.CircleGeometry(0.88, 48), 0.3);
+  outline.add(fill, rim);
+  root.add(saucer.ship, cone, spot, shade, outline);
 
   const pos = new THREE.Vector3();
   const eye = new THREE.Vector3();
@@ -376,29 +383,33 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
         }
       }
 
-      beacons.count = 0;
-      for (const { kind, list, mesh } of obstacles) {
+      for (const { list, mesh } of obstacles) {
         mesh.count = 0;
         for (const o of list) {
           if (!near(o.s)) continue;
-          const place = placeOf(o);
-          mesh.setMatrixAt(mesh.count++, place);
-          if (kind !== 'roadblock') continue;
-          for (let i = 0; i < 6; i++) {
-            const lit = (Math.floor(time * 5) + i) % 2 === 0;
-            beacons.setMatrixAt(beacons.count, at((Math.floor(i / 2) - 1) * 6.2 + (i % 2 ? 0.45 : -0.45), 1.8, -0.5, 0, 0, 0, lit ? 1.5 : 0.8).premultiply(place));
-            beacons.setColorAt(beacons.count++, color.set(i % 2 ? 0x3f7bff : 0xff3b4e).multiplyScalar(lit ? 1 : 0.4));
-          }
+          mesh.setMatrixAt(mesh.count++, placeOf(o));
         }
         drawn(mesh);
       }
-      drawn(beacons);
       for (const { o, mesh } of faces) {
         mesh.visible = near(o.s);
         if (mesh.visible) {
           mesh.matrix.copy(placeOf(o));
           mesh.matrixWorldNeedsUpdate = true;
         }
+      }
+
+      const { from, clear } = RACE_VIEW.outline;
+      const next = road.obstacles.find((o) => o.s > s);
+      const gap = next ? next.s - s : Infinity;
+      outline.visible = gap < from && !race.done && race.safeSec === 0;
+      if (next && outline.visible) {
+        outline.position.set(road.middle(next.s) + x, road.height(next.s) + y, -next.s + OBSTACLE_KINDS[next.kind].depth);
+        outline.scale.set(RACE.ship.x + 0.5, RACE.ship.y + 0.35, 1);
+        const shown = clamp01((from - gap) / (from - clear)) * clamp01((gap - 4) / 8);
+        for (const part of [rim, fill]) part.material.color.set(wouldHit(next, x, y) ? 0xff2a3a : GREEN);
+        rim.material.opacity = shown;
+        fill.material.opacity = shown * 0.3;
       }
 
       headlights.count = marks.count = 0;

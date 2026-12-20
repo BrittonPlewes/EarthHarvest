@@ -3,6 +3,8 @@ import { CATCHES, OBSTACLE_KINDS, RACE } from '../src/config/race';
 import { LOOP } from '../src/config/loop';
 import { clamp } from '../src/core/math';
 import { RaceSim } from '../src/systems/race';
+import { planSigns } from '../src/systems/roadSigns';
+import { landFor } from '../src/systems/progression';
 import { blocksOf, planRace, type RaceObstacle } from '../src/world/raceRoad';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -72,17 +74,17 @@ describe('the road between two nights', () => {
     }
   });
 
-  it('meets all traffic before the next obstacle, so nothing drives through a roadblock', () => {
+  it('meets all traffic before the next obstacle, so nothing drives through road works', () => {
     for (const night of [1, 30]) {
       for (const seed of SEEDS.slice(0, 30)) {
         const race = new RaceSim(seed, night);
-        const blocks = race.road.obstacles.filter((o) => o.kind === 'roadblock');
+        const blocks = race.road.obstacles.filter((o) => o.kind === 'roadWorks');
         const from = race.targets.map((t) => t.s);
         while (!race.done) {
           race.safeSec = 1; // straight through everything
           race.step(STILL);
           const through = race.targets.some((t, i) => t.s > race.ship.s && blocks.some((b) => from[i]! < b.s && t.s > b.s - 5));
-          if (through) throw new Error(`Traffic reached a roadblock on seed ${seed}`);
+          if (through) throw new Error(`Traffic reached road works on seed ${seed}`);
         }
       }
     }
@@ -101,6 +103,28 @@ describe('the road between two nights', () => {
     expect(mean(times)).toBeLessThan(46);
     expect(mean(pay)).toBeGreaterThan(45);
     expect(mean(pay)).toBeLessThan(110);
+  });
+});
+
+describe('road signs', () => {
+  it('name the towns ahead, and hint at strange things at most once', () => {
+    let notices = 0;
+    for (const seed of SEEDS) {
+      const { obstacles } = planRace(seed);
+      const signs = planSigns(obstacles, 4, seed);
+      expect(signs).toHaveLength(obstacles.filter((o) => o.kind === 'roadSign').length);
+      const odd = signs.filter((s) => s.style === 'notice').length;
+      expect(odd).toBeLessThanOrEqual(1);
+      notices += odd;
+      const towns = signs.flatMap((s) => (s.style === 'towns' ? [s.towns] : []));
+      for (const [i, list] of towns.entries()) {
+        expect(list.map((t) => t.name)).toEqual([4, 5, 6].map((n) => landFor(n).place));
+        expect(list[0]!.miles).toBeLessThan(list[1]!.miles);
+        if (i > 0) expect(list[0]!.miles).toBeLessThan(towns[i - 1]![0]!.miles); // closer every time
+      }
+    }
+    expect(notices).toBeGreaterThan(0);
+    expect(notices).toBeLessThan(SEEDS.length);
   });
 });
 

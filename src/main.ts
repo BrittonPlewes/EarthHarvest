@@ -27,6 +27,7 @@ import {
   type Progress,
 } from './systems/progression';
 import { RaceSim } from './systems/race';
+import { planSigns } from './systems/roadSigns';
 import { createDebugOverlay } from './ui/debugOverlay';
 import { createHud } from './ui/hud';
 import { createRaceHud } from './ui/raceHud';
@@ -110,7 +111,7 @@ async function start(): Promise<void> {
     const seed = nightSeed(progress);
     race = new RaceSim(seed, progress.night);
     sinceFinish = 0;
-    renderer.setRace(race, seed, { from: landOf(Math.max(1, progress.night - 1)).level.biome, to: level.biome });
+    renderer.setRace(race, seed, { from: landOf(Math.max(1, progress.night - 1)).level.biome, to: level.biome }, planSigns(race.road.obstacles, progress.night, seed));
     raceHud.show(place);
   };
   /** Pays what was won so far. */

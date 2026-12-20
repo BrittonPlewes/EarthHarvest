@@ -12,6 +12,10 @@ export interface Target extends RaceCatch {
   lift: number | null;
 }
 
+/** Whether the ship hits an obstacle if it passes at this spot. */
+export const wouldHit = (o: RaceObstacle, x: number, y: number): boolean =>
+  blocksOf(o).some((b) => x + RACE.ship.x > b.x[0] && x - RACE.ship.x < b.x[1] && y + RACE.ship.y > b.y[0] && y - RACE.ship.y < b.y[1]);
+
 /**
  * The dash between two nights: the ship flies along the road by itself, and the player steers
  * across and up and down. Costs nothing but a bit of the bonus when it goes wrong.
@@ -113,11 +117,10 @@ export class RaceSim {
   private crashIfHit(): void {
     if (this.safeSec > 0) return;
     const { ship, prev } = this;
-    const half = RACE.ship;
     const hit = this.road.obstacles.find((o) => {
-      const deep = OBSTACLE_KINDS[o.kind].depth + half.s;
+      const deep = OBSTACLE_KINDS[o.kind].depth + RACE.ship.s;
       if (ship.s < o.s - deep || prev.s > o.s + deep) return false;
-      return blocksOf(o).some(({ x, y }) => ship.x + half.x > x[0] && ship.x - half.x < x[1] && ship.y + half.y > y[0] && ship.y - half.y < y[1]);
+      return wouldHit(o, ship.x, ship.y);
     });
     if (!hit) return;
     // Never below zero: a bad race is no worse than skipping it.

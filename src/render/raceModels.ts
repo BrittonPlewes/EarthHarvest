@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import type { ObstacleKind } from '../config/race';
+import type { RoadSign } from '../systems/roadSigns';
 import { at, dusty, merged, painted } from './geometry';
 import { CHROME, LIT, MATTE, NEON, PAINT, SATIN } from './modelMaterial';
-import { ball, bar, hose, roundBox } from './models/shapes';
-import { patrolCar } from './models/vehicles';
+import { ball, bar, hose, loft, roundBox } from './models/shapes';
 
 type Geo = THREE.BufferGeometry;
 const BOTH = [-1, 1] as const;
 const WOOD = 0x8a6242;
 const STEEL = 0x8d93a5;
 const CONCRETE = 0xbfb4ae;
-const [YELLOW, BLACK, RED, WHITE] = [0xf6c62f, 0x2a2438, 0xe8453a, 0xf8f4ec];
+const [YELLOW, BLACK, WHITE] = [0xf6c62f, 0x2a2438, 0xf8f4ec];
 
 const box = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, finish = MATTE, turn = 0): Geo => painted(roundBox(w, h, d, 0.05), color, at(x, y, z, 0, 0, turn), finish);
 /** A board in two colors, from `from` to `to`. Shines a little, so it is seen in time. */
@@ -49,25 +49,39 @@ function bridge(): Geo {
     ]),
     ...[-26, -8.3, 8.3, 26].flatMap((x) => [box(1.9, 12, 5, CONCRETE, x, -0.4, 0), box(2.7, 0.7, 5.9, 0xa89c98, x, 5.2, 0)]),
     ...BOTH.flatMap((s) => BOTH.map((z) => painted(ball(0.2, 8), 0xff4030, at(s * 7.3, 4, z * 2.6), NEON))),
-  ]);
+  ]).translate(0, 1, 0);
 }
 
-/** Patrol cars side by side behind a high barrier. */
-function roadblock(): Geo {
-  const car = patrolCar();
-  const cars = [-6.2, 0, 6.2].map((x, i) => car.clone().applyMatrix4(at(x, 0.8, -0.6, 0, i % 2 ? Math.PI / 2 + 0.12 : -Math.PI / 2 + 0.1)));
-  car.dispose();
+/** A barrier with a dug-up road behind it: heaps of dirt, cones and a roller. */
+function roadWorks(): Geo {
+  const ORANGE = 0xff7a2a;
+  const heap = (x: number, z: number, w: number, h: number): Geo =>
+    painted(loft([{ at: -0.5, w, d: w * 0.75 }, { at: h * 0.5, w: w * 0.62, d: w * 0.48 }, { at: h, w: 0.15, d: 0.15 }], { sides: 14, smooth: 2, ripple: (a) => 1 + Math.sin(a * 3 + x) * 0.09 }), 0x8a6a4c, at(x, 0, z));
+  const cone = (x: number, z: number): Geo[] => [
+    box(0.75, 0.08, 0.75, ORANGE, x, 0.2, z),
+    painted(new THREE.CylinderGeometry(0.06, 0.28, 1, 12), ORANGE, at(x, 0.7, z), { gloss: 0.1, glow: 0.3 }),
+    painted(new THREE.CylinderGeometry(0.135, 0.185, 0.24, 12), WHITE, at(x, 0.78, z), { gloss: 0.1, glow: 0.4 }),
+  ];
   return merged([
-    ...cars,
-    ...[-9.4, -3.1, 3.1, 9.4].flatMap((x) => [bar([x, -0.5, 1.5], [x, 4.1, 1.5], 0.1, STEEL, SATIN), bar([x, 0, 2.3], [x, 3, 1.5], 0.06, STEEL, SATIN), painted(ball(0.24, 10), 0xffa52e, at(x, 4.25, 1.5), NEON)]),
-    ...stripes(-9.4, 9.4, 3.55, 0.65, 1.5, [RED, WHITE], 1.2),
-    ...stripes(-9.4, 9.4, 1.7, 0.45, 1.5, [WHITE, RED], 1.2),
+    heap(-6.8, -1.2, 2.6, 2.3),
+    heap(-2.9, -1.6, 1.9, 1.5),
+    heap(8.4, -1.4, 1.7, 1.7),
+    // The roller.
+    painted(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 24), STEEL, at(1.6, 1, -1.3, 0, 0, Math.PI / 2), SATIN),
+    box(2, 0.9, 2.4, YELLOW, 3.2, 1.35, -1.3, PAINT),
+    box(1.3, 0.14, 1.9, YELLOW, 4.2, 2.95, -1.3, PAINT),
+    ...BOTH.flatMap((z) => [bar([3.75, 1.7, -1.3 + z * 0.8], [3.75, 2.95, -1.3 + z * 0.8], 0.06, BLACK), bar([4.65, 1.7, -1.3 + z * 0.8], [4.65, 2.95, -1.3 + z * 0.8], 0.06, BLACK)]),
+    painted(new THREE.CylinderGeometry(0.85, 0.85, 1.8, 20), BLACK, at(4.7, 0.9, -1.3, Math.PI / 2), MATTE),
+    ...[-9.4, -3.1, 3.1, 9.4].flatMap((x) => [bar([x, -0.5, 1.5], [x, 2.7, 1.5], 0.1, STEEL, SATIN), painted(ball(0.24, 10), 0xffa52e, at(x, 2.9, 1.5), NEON)]),
+    ...stripes(-9.4, 9.4, 2.2, 0.55, 1.5, [ORANGE, WHITE], 1.2),
+    ...stripes(-9.4, 9.4, 1.1, 0.4, 1.5, [WHITE, ORANGE], 1.2),
+    ...[-7.8, -4.7, 0, 4.7, 7.8].flatMap((x) => cone(x, 2.6)),
   ]);
 }
 
-/** Where the picture goes on the billboard, which stands to the right of the road's middle. */
+/** Where the picture goes on a road sign, which stands to the right of the road's middle. */
 export const BOARD = { x: 6.3, y: 8.2, width: 11, height: 7.4 } as const;
-function billboard(): Geo {
+function roadSign(): Geo {
   const { x, y, width, height } = BOARD;
   const low = y - height / 2;
   return dusty(
@@ -86,7 +100,7 @@ function billboard(): Geo {
   );
 }
 
-export const OBSTACLE_MODELS: Record<ObstacleKind, () => Geo> = { powerLine, bridge, roadblock, billboard };
+export const OBSTACLE_MODELS: Record<ObstacleKind, () => Geo> = { powerLine, bridge, roadWorks, roadSign };
 
 /** Stacked crates, with a green band so they stand out from the rocks. */
 export const crates = (): Geo => {
@@ -102,48 +116,42 @@ export const crates = (): Geo => {
 /** A post with a reflector, to show where the road goes in the dark. */
 export const roadPost = (): Geo => merged([box(0.16, 1.1, 0.1, WHITE, 0, 0.5, 0, PAINT), painted(new THREE.BoxGeometry(0.18, 0.22, 0.14), 0xffb13d, at(0, 0.82, 0), NEON)]);
 
-const POSTERS = [
-  { back: '#f7c948', ink: '#3a2352', lines: ['HAVE YOU SEEN', 'THIS SAUCER?'], saucer: true },
-  { back: '#ff7fb5', ink: '#fffaf0', lines: ["DON'T LOOK UP!", 'DONUTS AHEAD'], saucer: false },
-  { back: '#2f9c95', ink: '#fffbe6', lines: ['KEEP OUR SKIES', 'UFO-FREE'], saucer: true },
-  { back: '#5a4fb5', ink: '#ffe46b', lines: ['MISSING: 1 COW', 'ANSWERS TO "MOO"'], saucer: false },
-] as const;
-export const POSTER_COUNT = POSTERS.length;
+const SIGN_COLORS = { towns: ['#0f6b45', '#f4fff8'], service: ['#1f4f9c', '#f4f8ff'], notice: ['#fbf3dc', '#3a2c4a'] } as const;
 
-/** What is on a billboard. */
-export function posterTexture(index: number): THREE.CanvasTexture {
-  const { back, ink, lines, saucer } = POSTERS[index % POSTERS.length]!;
+/** Paints a road sign. */
+export function signTexture(sign: RoadSign): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [880, 592];
+  const [width, height] = [880, 592];
+  [canvas.width, canvas.height] = [width, height];
   const c = canvas.getContext('2d');
   if (c) {
+    const [back, ink] = SIGN_COLORS[sign.style];
     c.fillStyle = back;
-    c.fillRect(0, 0, 880, 592);
+    c.fillRect(0, 0, width, height);
     c.strokeStyle = ink;
-    c.lineWidth = 14;
-    c.strokeRect(22, 22, 836, 548);
+    c.lineWidth = 12;
+    c.beginPath();
+    c.roundRect(20, 20, width - 40, height - 40, 34);
+    c.stroke();
     c.fillStyle = ink;
-    c.textAlign = 'center';
     c.textBaseline = 'middle';
-    lines.forEach((line, i) => {
-      let size = 124;
+    const write = (text: string, x: number, y: number, size: number, room: number): void => {
       do c.font = `900 ${(size -= 4)}px "Trebuchet MS", sans-serif`;
-      while (c.measureText(line).width > 770);
-      c.fillText(line, 440, saucer ? 345 + i * 125 : 220 + i * 160);
-    });
-    if (saucer) {
-      c.beginPath();
-      c.ellipse(440, 160, 72, 72, 0, Math.PI, 0);
-      c.fill();
-      c.beginPath();
-      c.ellipse(440, 180, 170, 42, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = back;
-      for (const x of [-110, -55, 0, 55, 110]) {
-        c.beginPath();
-        c.arc(440 + x, 182, 11, 0, Math.PI * 2);
-        c.fill();
-      }
+      while (c.measureText(text).width > room);
+      c.fillText(text, x, y);
+    };
+    if (sign.style === 'towns') {
+      sign.towns.forEach(({ name, miles }, i) => {
+        const y = 130 + i * 166;
+        c.textAlign = 'left';
+        write(name, 66, y, 100, 545);
+        c.textAlign = 'right';
+        write(`${miles}`, width - 66, y, 100, 170);
+      });
+    } else {
+      c.textAlign = 'center';
+      const { lines } = sign;
+      lines.forEach((line, i) => write(line, width / 2, height / 2 + (i - (lines.length - 1) / 2) * 158, i === 0 ? 128 : 104, 760));
     }
   }
   const map = new THREE.CanvasTexture(canvas);

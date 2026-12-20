@@ -4,6 +4,7 @@ import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import type { Biome } from '../config/level';
 import type { RaceSim } from '../systems/race';
+import type { RoadSign } from '../systems/roadSigns';
 import { beamRadius } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
@@ -72,9 +73,9 @@ export class GameRenderer {
   }
 
   /** Gets a race ready to be drawn, or frees the last one. */
-  setRace(race: RaceSim | null, seed = 0, lands: { from: Biome; to: Biome } = { from: 'desert', to: 'desert' }): void {
+  setRace(race: RaceSim | null, seed = 0, lands: { from: Biome; to: Biome } = { from: 'desert', to: 'desert' }, signs: readonly RoadSign[] = []): void {
     this.race?.dispose();
-    this.race = race && createRaceView(race, seed, lands);
+    this.race = race && createRaceView(race, seed, lands, signs);
     this.race?.resize(window.innerWidth, window.innerHeight);
   }
 
