@@ -3,7 +3,9 @@ import { FIND_IDS } from '../config/finds';
 import { EXTRA_IDS, UPGRADE_IDS, UPGRADES } from '../config/progression';
 import { newProgress, type Progress } from '../systems/progression';
 
-const KEY = 'ufo-harvest-save';
+const KEY = 'earth-harvest-save';
+/** Where saves were kept while the game was called Ufo Harvest. Read if there is no newer save. */
+const OLD_KEY = 'ufo-harvest-save';
 /** Raise this when the format changes, and add a step to MIGRATIONS so old saves keep working. */
 export const SAVE_VERSION = 1;
 
@@ -65,7 +67,7 @@ export function parseSave(text: string): Progress | null {
 /** Loads the saved game, if there is one. A save that can't be read is set aside, not thrown away. */
 export function loadGame(store: Store): Progress | null {
   try {
-    const text = store.getItem(KEY);
+    const text = store.getItem(KEY) ?? store.getItem(OLD_KEY);
     if (text === null) return null;
     const progress = parseSave(text);
     if (!progress) store.setItem(`${KEY}-unreadable`, text);

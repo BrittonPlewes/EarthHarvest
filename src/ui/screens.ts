@@ -101,7 +101,7 @@ export function createScreens(root: HTMLElement) {
       const page = (i: number): void => {
         const last = i === pages.length - 1;
         show({
-          title: 'Ufo Harvest',
+          title: 'Earth Harvest',
           bodyHtml: pages[i] ?? '',
           button: last ? 'Descend' : 'Next',
           action: last ? start : () => page(i + 1),
@@ -114,7 +114,7 @@ export function createScreens(root: HTMLElement) {
     /** The title screen when there is a saved game. */
     welcomeBack(progress: Progress, resume: () => void, startOver: () => void): void {
       show({
-        title: 'Ufo Harvest',
+        title: 'Earth Harvest',
         bodyHtml: `
           <dl>
             <div><dt>Night</dt><dd>${progress.night}</dd></div>

@@ -1,4 +1,4 @@
-# Ufo Harvest
+# Earth Harvest
 
 A cartoony 3D browser game for PC and mobile. You pilot a UFO, abducting people (and anything else not bolted down) between sunset and dawn to hit a quota, while avoiding the locals, the police, the FBI and the Men in Black.
 

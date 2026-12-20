@@ -111,10 +111,17 @@ describe('saves', () => {
   it('that cannot be read are kept aside, not overwritten', () => {
     for (const text of ['{oops', '[]', 'null', JSON.stringify({ version: SAVE_VERSION + 1, credits: 5 })]) {
       const s = store();
-      s.data.set('ufo-harvest-save', text);
+      s.data.set('earth-harvest-save', text);
       expect(loadGame(s)).toBeNull();
-      expect(s.data.get('ufo-harvest-save-unreadable')).toBe(text);
+      expect(s.data.get('earth-harvest-save-unreadable')).toBe(text);
     }
+  });
+  it('made while the game was called Ufo Harvest still load', () => {
+    const s = store();
+    s.data.set('ufo-harvest-save', JSON.stringify({ version: SAVE_VERSION, ...newProgress(1), night: 4 }));
+    expect(loadGame(s)?.night).toBe(4);
+    expect(saveGame(s, { ...newProgress(1), night: 5 })).toBe(true);
+    expect(loadGame(s)?.night).toBe(5);
   });
   it('never crash the game when the browser blocks storage', () => {
     const blocked: Store = {
