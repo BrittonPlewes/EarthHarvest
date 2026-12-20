@@ -6,14 +6,16 @@ import { createRng } from '../core/rng';
 import type { LevelLayout } from '../world/generateLevel';
 import { roadGap } from '../world/road';
 import type { Terrain } from '../world/terrain';
+import { isTouchDevice } from './device';
 import { at } from './geometry';
 import { modelMaterial } from './modelMaterial';
 import { cabbage, corn, wheat } from './models/farm';
 import { oak, pine, tuft } from './models/plants';
 import { noise } from './noise';
 import { createScatter } from './scatterView';
+import type { ViewArea } from './viewArea';
 
-const PLANTS: Record<CropId, () => THREE.BufferGeometry> = { corn, wheat, cabbage };
+const PLANTS: Record<CropId, (simple: boolean) => THREE.BufferGeometry> = { corn, wheat, cabbage };
 /** The woods that close in the valley: how far out they start and end, and the space for each tree. */
 const WOODS = { from: 5, to: 66, spacing: 6.4 } as const;
 /** Grass and flowers in the meadows, tried in this many spots. */
@@ -78,16 +80,18 @@ export function createCountrysideView(scene: THREE.Object3D, layout: LevelLayout
     else grass.push(place);
   }
 
+  // Phones get simpler plants without shadows. On a small screen that hardly shows.
+  const shadows = !isTouchDevice;
   const scatters = [
-    ...(Object.keys(crops) as CropId[]).filter((id) => crops[id].length > 0).map((id) => createScatter(scene, PLANTS[id](), material, crops[id], { shadow: id === 'corn' })),
-    createScatter(scene, oak(true), leafy, woods.oak, { shadow: false }),
-    createScatter(scene, pine(), leafy, woods.pine, { shadow: false }),
-    createScatter(scene, tuft(null), material, grass, { shadow: false, reach: MEADOW.reach }),
-    ...flowers.map((places, i) => createScatter(scene, tuft(MEADOW.flowers[i]!), material, places, { shadow: false, reach: MEADOW.reach })),
+    ...(Object.keys(crops) as CropId[]).filter((id) => crops[id].length > 0).map((id) => createScatter(scene, PLANTS[id](isTouchDevice), material, crops[id], { shadow: shadows && id === 'corn', size: 1, height: 2.3 })),
+    createScatter(scene, oak(true), leafy, woods.oak, { shadow: false, size: 8, height: 0 }),
+    createScatter(scene, pine(), leafy, woods.pine, { shadow: false, size: 8, height: 0 }),
+    createScatter(scene, tuft(null), material, grass, { shadow: false, reach: MEADOW.reach, size: 1, height: 0 }),
+    ...flowers.map((places, i) => createScatter(scene, tuft(MEADOW.flowers[i]!), material, places, { shadow: false, reach: MEADOW.reach, size: 1, height: 0 })),
   ];
   return {
-    update(ship: Vec2): void {
-      for (const s of scatters) s.update(ship);
+    update(view: ViewArea): void {
+      for (const s of scatters) s.update(view);
     },
   };
 }

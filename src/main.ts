@@ -110,6 +110,8 @@ async function start(): Promise<void> {
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
     const alpha = advance(dt);
+    // Before drawing, because changing the resolution empties the picture.
+    if (playing) renderer.keepSmooth(dt);
     renderer.render(sim, playing ? alpha : 1, Math.min(dt, 0.1));
     hud.update(sim, (p) => renderer.bearingTo(p));
     hud.notify(sim.drainEvents());

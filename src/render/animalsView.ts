@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { getArchetype } from '../config/npcs';
 import type { SpeciesId } from '../config/npcs/animals';
-import { dist2d, type Vec2 } from '../core/math';
 import type { Liftable, PersonEntity } from '../entities/liftable';
 import type { Terrain } from '../world/terrain';
-import { drawDistance } from './device';
-import { instanced } from './geometry';
+import { drawn, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { modelMaterial } from './modelMaterial';
 import { ANIMAL_MODELS } from './models/animals';
+import type { ViewArea } from './viewArea';
 
 const { sin, cos, abs, max } = Math;
 /** Legs swing this fast for each m/s, in animals with legs one meter long. Short legs go faster. */
@@ -87,18 +86,15 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
   };
 
   return {
-    update(list: readonly Liftable[], alpha: number, time: number, focus: Vec2): void {
+    update(list: readonly Liftable[], alpha: number, time: number, view: ViewArea): void {
       for (const { parts } of herds.values()) for (const m of Object.values(parts)) m.count = 0;
       for (const p of list) {
-        if (p.kind !== 'person' || dist2d(p.pos, focus) > drawDistance()) continue;
+        if (p.kind !== 'person' || !view.sees(p.pos, 1.5, 1.5)) continue;
         const { species } = getArchetype(p.npc.archetype);
         if (species) draw(p, species, alpha, time);
       }
       for (const { parts } of herds.values()) {
-        for (const m of Object.values(parts)) {
-          m.instanceMatrix.needsUpdate = true;
-          if (m.instanceColor) m.instanceColor.needsUpdate = true;
-        }
+        for (const m of Object.values(parts)) drawn(m);
       }
     },
   };

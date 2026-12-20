@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 import { LIGHTS } from '../config/lights';
-import type { SceneryKind } from '../config/props';
-import { drawDistance } from './device';
-import { dist2d, type Vec2 } from '../core/math';
+import { OBSTACLES, type SceneryKind } from '../config/props';
 import { WRECKING } from '../config/structures';
 import type { Structure } from '../entities/structure';
 import type { LevelLayout, SceneryItem } from '../world/generateLevel';
 import type { Terrain } from '../world/terrain';
-import { at, instanced, merged } from './geometry';
+import { at, drawn, instanced, merged } from './geometry';
 import { createGround, createRoadMesh } from './groundView';
 import { boulder } from './mesasView';
 import { beamSpot, modelMaterial } from './modelMaterial';
@@ -19,6 +17,7 @@ import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRem
 import { loft } from './models/shapes';
 import { camperVan, flowerVan, truck } from './models/vehicles';
 import { rockMaterial } from './surfaces';
+import type { ViewArea } from './viewArea';
 
 /** Two rounded stones. */
 const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
@@ -35,8 +34,8 @@ const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
   oak: [0xffffff, 0xe6f0c8, 0xfff0c0, 0xd8ead0],
 };
 
-/** How far the ship flies before working out again what is near it. */
-const REDRAW_AFTER = 6;
+/** Models may stick out this far beyond the shape that can be bumped into, like the crown of a tree. */
+const OVERHANG = 4;
 
 /** Something that stands still: where, and in which color. */
 interface Placed {
@@ -96,6 +95,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
     scene.add(mesh);
     return mesh;
   };
+  const spot = new THREE.Vector3();
   const standing = new Map<SceneryItem, Placed>();
   const remains: Partial<Record<SceneryKind, THREE.InstancedMesh>> = {};
   const shown = new Map<Structure, number>();
@@ -124,21 +124,20 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
     else if (battered) placed.matrix.multiply(at(0, -0.05, 0, 0.02, 0, 0.04, 1, 0.94, 1));
     tint(placed.tint, s.item, s.wrecked ? (left ? 0.7 : 0.45) : battered ? 0.75 : 0.9);
   };
-  /** Draws only what is near the ship. */
-  const drawnAround = { x: Infinity, z: Infinity };
-  const redraw = (focus: Vec2): void => {
-    drawnAround.x = focus.x;
-    drawnAround.z = focus.z;
+  /** Draws only what is in the picture. */
+  let drawnVersion = -1;
+  const redraw = (view: ViewArea): void => {
+    drawnVersion = view.version;
     for (const m of models) m.count = 0;
     for (const { item, model, matrix, tint: color } of standing.values()) {
-      if (dist2d(item, focus) > drawDistance() + REDRAW_AFTER) continue;
+      const shape = OBSTACLES[item.kind];
+      const size = ('radius' in shape ? shape.radius : Math.hypot(shape.halfWidth, shape.halfLength)) + OVERHANG;
+      spot.setFromMatrixPosition(matrix);
+      if (!view.sees(spot, size * item.scale, (shape.halfHeight * 2 + OVERHANG) * item.scale, true)) continue;
       model.setMatrixAt(model.count, matrix);
       model.setColorAt(model.count++, color);
     }
-    for (const m of models) {
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
+    for (const m of models) drawn(m);
   };
 
   const fires = layout.scenery
@@ -158,9 +157,10 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
   scene.add(flames, glow);
 
   return {
-    update(time: number, focus: Vec2): void {
+    update(time: number, view: ViewArea): void {
+      const focus = view.ship;
       beamSpot.value.set(focus.x, terrain.heightAt(focus.x, focus.z), focus.z);
-      let changed = dist2d(drawnAround, focus) > REDRAW_AFTER;
+      let changed = drawnVersion !== view.version;
       for (const s of structures) {
         const look = s.wrecked ? -1 : s.health;
         if ((shown.get(s) ?? s.def.health) === look) continue;
@@ -168,7 +168,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
         showDamage(s);
         changed = true;
       }
-      if (changed) redraw(focus);
+      if (changed) redraw(view);
       fires.forEach((f, i) => {
         const flicker = 1 + Math.sin(time * 11 + i * 2) * 0.12 + Math.sin(time * 17 + i) * 0.08;
         flames.setMatrixAt(i, at(f.x, f.y, f.z, 0, time * 2, 0, 1, flicker, 1));

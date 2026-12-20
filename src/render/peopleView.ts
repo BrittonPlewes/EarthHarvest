@@ -1,20 +1,23 @@
 import * as THREE from 'three';
 import { getArchetype, HAIR_COLORS, SKIN_TONES, type Gear, type HairStyle, type Headwear } from '../config/npcs';
-import { dist2d, type Vec3 } from '../core/math';
+import { dist2d } from '../core/math';
 import { isReachable, type Liftable, type PersonEntity } from '../entities/liftable';
-import { drawDistance } from './device';
-import { instanced } from './geometry';
+import { drawn, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { glares, lightBeams } from './lightBeams';
 import { modelMaterial } from './modelMaterial';
 import { BODY, GEAR, HAIR, HEADWEAR, JOINTS } from './models/people';
 import { createPose, strike, type PoseId } from './poses';
+import type { ViewArea } from './viewArea';
 
 /**
  * Flashlights point a little downward while someone looks around, and at the ship once they suspect it.
  * A beam is this long, and this wide for each meter. Aimed ones are brighter: that is bad news for the ship.
  */
 const FLASHLIGHT = { pitch: -0.13, length: 9, spread: 0.3, aimedSpread: 0.13, strength: 0.5, aimedStrength: 1, glare: 3.2, hand: 0.5 } as const;
+
+/** Someone outside the picture is still drawn if their light may reach into it. */
+const SHINE_REACH = 30;
 
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -168,11 +171,12 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
   };
 
   return {
-    update(items: readonly Liftable[], riders: readonly Figure[], alpha: number, time: number, ship: Vec3): void {
+    update(items: readonly Liftable[], riders: readonly Figure[], alpha: number, time: number, view: ViewArea): void {
+      const { ship } = view;
       for (const m of all) m.count = 0;
       beams.count = aimed.count = glare.count = 0;
       for (const p of items) {
-        if (p.kind !== 'person' || !isReachable(p) || dist2d(p.pos, ship) > drawDistance()) continue;
+        if (p.kind !== 'person' || !isReachable(p) || !view.sees(p.pos, p.npc.shining ? SHINE_REACH : 1.5, 2)) continue;
         const { species, watch } = getArchetype(p.npc.archetype);
         if (species) continue; // drawn by the animals view
         interpolate(p, alpha, pos, rot);
@@ -188,12 +192,8 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
         walker.reach = holding && p.npc.shining ? Math.hypot(away, ship.y - p.pos.y) * 1.6 : null;
         draw(walker, time);
       }
-      for (const r of riders) if (dist2d(r.pos, ship) <= drawDistance()) draw(r, time);
-      for (const m of [beams, aimed, glare]) m.instanceMatrix.needsUpdate = true;
-      for (const m of all) {
-        m.instanceMatrix.needsUpdate = true;
-        if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      }
+      for (const r of riders) if (view.sees(r.pos, 1.5, 2)) draw(r, time);
+      for (const m of [beams, aimed, glare, ...all]) drawn(m);
     },
   };
 }

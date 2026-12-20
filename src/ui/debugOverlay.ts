@@ -21,10 +21,10 @@ export function createDebugOverlay(renderer: GameRenderer, startVisible: boolean
       seconds += dt;
       if (seconds < 0.5) return;
       if (!box.hidden) {
-        const { drawCalls, triangles } = renderer.stats;
+        const { drawCalls, triangles, sharpness } = renderer.stats;
         const { x, z } = sim.ship.pos;
         box.textContent =
-          `${Math.round(frames / seconds)} fps\n${drawCalls} draws, ${Math.round(triangles / 1000)}k tris\n` +
+          `${Math.round(frames / seconds)} fps\n${drawCalls} draws, ${Math.round(triangles / 1000)}k tris\nsharpness ${sharpness.toFixed(2)}\n` +
           `${sim.world.bodies.len()} bodies\nseed ${sim.seed}\nship ${x.toFixed(0)}, ${z.toFixed(0)}`;
       }
       frames = 0;

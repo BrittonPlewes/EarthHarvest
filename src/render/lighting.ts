@@ -47,6 +47,8 @@ export function createLighting(scene: THREE.Scene) {
     out.copy(a.set(from)).lerp(b.set(to), f);
 
   return {
+    /** The direction of whatever casts shadows right now, if anything does. */
+    toLight: (): THREE.Vector3 | null => (light.intensity > 0 ? toLight : null),
     /** `extraDistance` is how far the camera was moved back, which shouldn't add any haze. */
     update(progress: number, ship: THREE.Vector3, extraDistance: number): void {
       const focus = middle.copy(ship).add(ahead);

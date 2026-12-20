@@ -6,6 +6,7 @@ import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
 import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
+import { isTouchDevice } from './device';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
 import { disposeTree } from './geometry';
@@ -19,7 +20,9 @@ import { createPhysicsDebugView } from './physicsDebugView';
 import { createPropsView } from './propsView';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
+import { createSharpness } from './sharpness';
 import { createShipView } from './shipView';
+import { createViewArea } from './viewArea';
 import { createWreckingView } from './wreckingView';
 
 /** Room for police on foot, on top of the people who start in the level. */
@@ -36,10 +39,14 @@ export class GameRenderer {
   private readonly shipPos = new THREE.Vector3();
   private time = 0;
   private snap = true;
+  private frame = 0;
+  private readonly view = createViewArea();
+  private readonly sharpness = createSharpness(Math.min(window.devicePixelRatio, VIEW.maxPixelRatio));
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.autoUpdate = false;
     this.resize();
     window.addEventListener('resize', this.resize);
   }
@@ -51,6 +58,7 @@ export class GameRenderer {
       disposeTree(this.level.root);
     }
     this.level = this.buildLevel(sim);
+    this.view.version++;
     this.snap = true;
   }
 
@@ -61,23 +69,31 @@ export class GameRenderer {
     this.follow.update(this.shipPos, vel, dt, this.snap);
     this.snap = false;
     this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance());
+    this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight());
     if (this.level) {
-      this.level.scenery.update(this.time, this.shipPos);
-      this.level.countryside?.update(this.shipPos);
+      this.level.scenery.update(this.time, this.view);
+      this.level.countryside?.update(this.view);
       this.level.mesas.update(this.shipPos, dt);
       this.level.props.update(sim.items, alpha);
       this.level.markers.update(sim, alpha, this.time);
       this.level.ship.update(sim, this.shipPos, this.time, dt);
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
-      this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.shipPos);
-      this.level.animals.update(sim.items, alpha, this.time, this.shipPos);
+      this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
+      this.level.animals.update(sim.items, alpha, this.time, this.view);
       this.level.lamps.update(brightness(sim.progress), this.shipPos);
       this.level.glows.update(sim, this.follow.camera, this.time);
       this.level.wrecking.update(sim, this.time);
       this.level.mothership.update(sim, this.time);
     }
     this.debug.update(sim.world);
+    // On phones, shadows are redrawn in every other frame. They keep their place on the ground in between.
+    this.gl.shadowMap.needsUpdate = !isTouchDevice || this.frame++ % 2 === 0;
     this.gl.render(this.scene, this.follow.camera);
+  }
+
+  /** Keeps an eye on the speed while playing, and lowers the resolution if it is too slow. `frameSec` is the time since the last frame. */
+  keepSmooth(frameSec: number): void {
+    if (this.sharpness.update(frameSec) !== null) this.gl.setPixelRatio(this.sharpness.ratio);
   }
 
   /** Where something is, as seen from the ship. */
@@ -88,8 +104,8 @@ export class GameRenderer {
   togglePhysicsWireframe(): void {
     this.debug.toggle();
   }
-  get stats(): { drawCalls: number; triangles: number } {
-    return { drawCalls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
+  get stats(): { drawCalls: number; triangles: number; sharpness: number } {
+    return { sharpness: this.sharpness.ratio, drawCalls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles };
   }
 
   private buildLevel(sim: GameSim) {
@@ -118,7 +134,7 @@ export class GameRenderer {
   }
 
   private readonly resize = (): void => {
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio, VIEW.maxPixelRatio));
+    this.gl.setPixelRatio(this.sharpness.ratio);
     this.gl.setSize(window.innerWidth, window.innerHeight);
     this.follow.resize(window.innerWidth, window.innerHeight);
   };

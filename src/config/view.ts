@@ -25,8 +25,27 @@ export const VIEW = {
   shadowReach: 170,
   /** People and things further from the ship than this are out of view, so they aren't drawn. */
   drawDistance: 100,
+  /** How far the camera moves before working out again which unmoving things are in the picture. */
+  redrawAfter: 5,
   /** Phones and tablets: a wider view, and thinner haze because contrast is harder to see on a small screen. */
   touch: { zoomOut: 1.3, haze: 0.75, sidewaysDrawDistance: 120 },
+  /** Real light from lamps costs time for every pixel. The nearest ones get it. */
+  maxLamps: { desktop: 6, touch: 3 },
+} as const;
+
+/** Lowering the resolution when frames take too long. */
+export const SHARPNESS = {
+  /** Slower than this is worth doing something about: a bit under 50 frames per second. */
+  slowFrameSec: 0.0205,
+  measureSec: 1.5,
+  /** The start of the game doesn't count, because everything is still being prepared. */
+  warmUpSec: 3,
+  /** Each step leaves this share of the pixels across. */
+  step: 0.82,
+  lowest: 1.1,
+  /** A step has to bring the frame time down to this share, or it is taken back. */
+  worthIt: 0.95,
+  pauseSec: 0.25,
 } as const;
 
 /** Glows of nearby lights, also from just outside the picture, so you know they are there. */

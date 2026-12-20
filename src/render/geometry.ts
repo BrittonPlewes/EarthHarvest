@@ -57,11 +57,21 @@ export function at(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx =
 
 export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
+  // Always colored, also if it stays white. Otherwise a material that is shared between
+  // colored and plain meshes gets looked up again for each of them, in every frame.
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   // Instances move all over the map, so bounds from their first positions would be wrong.
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/** Call after changing how many of something there are: empty meshes are skipped. */
+export function drawn(mesh: THREE.InstancedMesh): void {
+  mesh.visible = mesh.count > 0;
+  mesh.instanceMatrix.needsUpdate = mesh.visible;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = mesh.visible;
 }
 
 /** Frees all GPU resources under an object. */

@@ -44,7 +44,7 @@ const cow: AnimalModel = {
       painted(
         loft(
           [{ at: -0.95, w: 0.16, d: 0.2, o: 0.24 }, { at: -0.82, w: 0.37, d: 0.38, o: 0.14 }, { at: -0.35, w: 0.44, d: 0.42, o: 0.1 }, { at: 0.3, w: 0.43, d: 0.42, o: 0.1 }, { at: 0.75, w: 0.34, d: 0.38, o: 0.16 }, { at: 0.95, w: 0.15, d: 0.2, o: 0.26 }],
-          { sides: 44, along: 'z', square: 2.5, smooth: 10, crease: 1.4 },
+          { sides: 32, along: 'z', square: 2.5, smooth: 7, crease: 1.4 },
         ),
         (x, y, z) => (noise(x * 3.1 + 8, z * 2.9 + 3, 5) + noise(y * 3.2 + 4, z * 3.3 + 7, 9) > 1.06 ? 0x3a302e : WHITE),
       ),

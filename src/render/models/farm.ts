@@ -166,8 +166,7 @@ export function hayBale(): Geo {
 }
 
 /** A leaf that rises, bends over and hangs down. */
-function leaf(color: number, turn: number, from: number, rise: number, reach: number, width: number): Geo {
-  const steps = 3;
+function leaf(color: number, turn: number, from: number, rise: number, reach: number, width: number, steps = 3): Geo {
   const points: number[] = [];
   const spine = Array.from({ length: steps + 1 }, (_, i) => {
     const t = i / steps;
@@ -187,36 +186,36 @@ function leaf(color: number, turn: number, from: number, rise: number, reach: nu
 }
 
 /** Two stalks of corn with cobs. */
-export const corn = (): Geo =>
+export const corn = (simple = false): Geo =>
   merged([
     ...BOTH.flatMap((s) =>
       [
-        bar([0, 0, 0], [0, 2.05, 0], 0.05, 0x6f9a3c, MATTE, 0.03, 5),
-        ...Array.from({ length: 8 }, (_, i) => leaf([0x5f9a3a, 0x7ab648, 0x4f8834][i % 3]!, i * 2.4 + s, 0.25 + i * 0.21, 0.5, 0.85 - i * 0.045, 0.14)),
-        painted(new THREE.ConeGeometry(0.1, 0.45, 6), 0xf5c93f, at(0.13, 1.25, 0.04, 0, 0, -0.35)),
-        painted(new THREE.ConeGeometry(0.1, 0.45, 5), 0xe0bd70, at(0, 2.2, 0)),
+        bar([0, 0, 0], [0, 2.05, 0], 0.05, 0x6f9a3c, MATTE, 0.03, simple ? 3 : 5),
+        ...Array.from({ length: simple ? 5 : 8 }, (_, i) => leaf([0x5f9a3a, 0x7ab648, 0x4f8834][i % 3]!, i * 2.4 + s, 0.25 + i * (simple ? 0.34 : 0.21), 0.5, 0.85 - i * 0.045, simple ? 0.19 : 0.14, simple ? 2 : 3)),
+        painted(new THREE.ConeGeometry(0.1, 0.45, simple ? 3 : 6), 0xf5c93f, at(0.13, 1.25, 0.04, 0, 0, -0.35)),
+        painted(new THREE.ConeGeometry(0.1, 0.45, simple ? 3 : 5), 0xe0bd70, at(0, 2.2, 0)),
       ].map((g) => g.applyMatrix4(at(s * 0.2, 0, s * 0.24, 0, s, s * 0.06, s > 0 ? 1 : 0.88))),
     ),
   ]);
 
 /** A thick tuft of ripe wheat. */
-export const wheat = (): Geo =>
+export const wheat = (simple = false): Geo =>
   merged(
-    Array.from({ length: 9 }, (_, i) => {
+    Array.from({ length: simple ? 6 : 9 }, (_, i) => {
       const a = i * 2.4;
       const out = 0.12 + (i % 3) * 0.17;
       const [x, z] = [cos(a) * out * 1.2, sin(a) * out * 1.5];
       const lean = 1.25;
       return [
-        bar([x, 0, z], [x * lean, 0.72, z * lean], 0.05, 0xc9a24a, MATTE, 0.03, 4),
-        painted(new THREE.ConeGeometry(0.1, 0.4, 5), i % 2 ? 0xf0cb66 : 0xe3b850, at(x * lean, 0.85, z * lean, sin(a) * 0.2, 0, -cos(a) * 0.2)),
+        bar([x, 0, z], [x * lean, 0.72, z * lean], 0.05, 0xc9a24a, MATTE, 0.03, simple ? 3 : 4),
+        painted(new THREE.ConeGeometry(simple ? 0.13 : 0.1, 0.4, simple ? 3 : 5), i % 2 ? 0xf0cb66 : 0xe3b850, at(x * lean, 0.85, z * lean, sin(a) * 0.2, 0, -cos(a) * 0.2)),
       ];
     }).flat(),
   );
 
 /** A fat cabbage, with its outer leaves spread on the ground. */
-export const cabbage = (): Geo =>
+export const cabbage = (simple = false): Geo =>
   merged([
-    painted(ball(0.27, 8), 0xb4d67a, at(0, 0.28, 0)),
-    ...Array.from({ length: 6 }, (_, i) => leaf(i % 2 ? 0x6fae5a : 0x86c06a, i * 1.05, 0.08, 0.26, 0.5, 0.22)),
+    painted(ball(0.27, simple ? 6 : 8), 0xb4d67a, at(0, 0.28, 0)),
+    ...Array.from({ length: 6 }, (_, i) => leaf(i % 2 ? 0x6fae5a : 0x86c06a, i * 1.05, 0.08, 0.26, 0.5, 0.22, simple ? 2 : 3)),
   ]);

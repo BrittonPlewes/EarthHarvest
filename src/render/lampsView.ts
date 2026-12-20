@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { LAMP_IN_DAYLIGHT, lightOf } from '../config/lights';
+import { VIEW } from '../config/view';
 import { clamp01, dist2d, lerp, type Vec2 } from '../core/math';
 import type { Structure } from '../entities/structure';
+import { isTouchDevice } from './device';
 import { lightBeams } from './lightBeams';
 
 const BEAM_STRENGTH = 0.34;
@@ -10,7 +12,7 @@ const ARM = 0.95;
 /** Width of the visible cone of light, compared to its height. */
 const SPREAD = 0.75;
 /** Real lights are costly, so only this many lamps get one: those closest to the ship. */
-const MAX_LIGHTS = 6;
+const MAX_LIGHTS = isTouchDevice ? VIEW.maxLamps.touch : VIEW.maxLamps.desktop;
 /** A lamp fades over this distance as another one takes over its light. */
 const HANDOVER = 12;
 
