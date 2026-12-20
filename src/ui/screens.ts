@@ -97,7 +97,7 @@ export function createScreens(root: HTMLElement) {
       });
       root.querySelector('.card')!.append(again);
     },
-    result(sim: GameSim, earned: Earnings, next: () => void): void {
+    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean }, go: () => void): void {
       const count = (kind: string): number => sim.delivered.filter((c) => c.kind === kind).length;
       const animals = count('animal');
       const won = sim.status === 'won';
@@ -120,13 +120,15 @@ export function createScreens(root: HTMLElement) {
             earned.bonus || earned.extra ? `<span>including ${[earned.bonus && `${earned.bonus} for beating the quota`, earned.extra && `${earned.extra} in extras`].filter(Boolean).join(' and ')}</span>` : won ? '' : '<span>a quarter of the usual pay</span>'
           }</p>
           ${sim.finds.map((id) => `<p class="new-land">You brought home a ${FINDS[id].name.toLowerCase()}. The workshop can use that.</p>`).join('')}
-          ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}`,
-        button: 'Upgrade your ship',
-        action: next,
+          ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}
+          ${next.newLand ? `<p class="new-land">New hunting ground: <b>${next.newLand}</b></p>` : ''}
+          <p class="hint">${earned.total > 0 ? 'Spend your credits in the workshop on the mothership.' : ''}${next.saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
+        button: won ? `On to ${next.place}` : 'Try again',
+        action: go,
       });
     },
-    /** `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, next: { quota: number; place: string; land: string; isNew: boolean }, saved: boolean, purchase: (id: ItemId) => Progress | null, go: () => void): void {
+    /** The orders for this night, and everything the workshop sells. `purchase` returns the progress after buying, or null if that wasn't possible. */
+    shop(start: Progress, { level, requests }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -179,10 +181,15 @@ export function createScreens(root: HTMLElement) {
         <h2>Strange science</h2><ul class="shop">${[...found, ...missing].map(extra).join('')}</ul>`;
       show({
         title: 'Mothership workshop',
-        bodyHtml: `<div data-list>${list()}</div>
-          ${next.isNew ? `<p class="new-land">New hunting ground: <b>${next.land}</b></p>` : ''}
-          <p class="hint">Night ${progress.night}, ${next.place}: find the mothership, deliver ${next.quota} points, and follow the road out before dawn.${saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
-        button: `Start night ${progress.night}`,
+        bodyHtml: `
+          <div class="orders">
+            <b>Your orders</b>
+            <p>Bring us <em>${level.quota} points</em> of people and cargo.</p>
+            ${requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
+            <p>Then follow the road to ${level.journey?.next ?? 'the next place'}.</p>
+          </div>
+          <div data-list>${list()}</div>`,
+        button: 'Start abducting',
         action: go,
         wide: true,
       });

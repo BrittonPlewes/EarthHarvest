@@ -12,7 +12,7 @@ export interface Ship {
   /** Vertical speed while following the hills. */
   climb: number;
   hull: number;
-  readonly stats: ShipStats;
+  stats: ShipStats;
 }
 
 /** `ground` is the spot it hovers above. */

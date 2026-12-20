@@ -95,22 +95,31 @@ async function start(): Promise<void> {
     const earned = earnings(sim.deliveredValue, sim.level.quota, won, won ? sim.extraCredits : 0);
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
-    screens.result(sim, earned, openShop);
-  };
-  const openShop = (): void => {
     const { level, isNew, place } = landOf(progress.night);
-    const next = { quota: nightLevel(level, progress.night).quota, place, land: level.name, isNew };
-    screens.shop(progress, next, canSave, (id) => {
+    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, playNight);
+  };
+  /** The workshop is on board the mothership. Time stands still in there. */
+  const openShop = (): void => {
+    playing = false;
+    hud.setVisible(false);
+    screens.shop(progress, sim, (id) => {
       const after = purchase(progress, id);
       if (after) keep(after);
       return after;
-    }, playNight);
+    }, () => {
+      const { beamWidth } = sim.ship.stats;
+      sim.refit(shipStats(progress.upgrades, progress.extras), progress.disguise);
+      // The size of the beam is built into how the ship looks.
+      if (sim.ship.stats.beamWidth !== beamWidth) renderer.setLevel(sim);
+      playing = true;
+      hud.setVisible(true);
+    });
   };
   const startOver = (): void => {
     keep(newProgress(Date.now() % 1_000_000));
     playNight();
   };
-  if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, openShop, startOver);
+  if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, playNight, startOver);
   else screens.title(playNight);
 
   const advance = createFixedStepper(() => {
@@ -129,9 +138,11 @@ async function start(): Promise<void> {
     if (playing) renderer.keepSmooth(dt);
     renderer.render(sim, playing ? alpha : 1, Math.min(dt, 0.1));
     hud.update(sim, (p) => renderer.bearingTo(p));
-    hud.notify(sim.drainEvents());
+    const events = sim.drainEvents();
+    hud.notify(events);
     debug.update(sim, dt);
     if (playing && sim.status !== 'playing') finish();
+    else if (events.some((e) => e.type === 'orders')) openShop();
   };
   requestAnimationFrame(frame);
 

@@ -10,7 +10,7 @@ import type { Terrain } from '../world/terrain';
 
 export interface DisguiseState {
   /** The one the ship is equipped with, if any. */
-  readonly id: DisguiseId | null;
+  id: DisguiseId | null;
   on: boolean;
   /** 0..1 */
   charge: number;

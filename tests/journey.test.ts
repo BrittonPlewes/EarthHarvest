@@ -2,13 +2,13 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { JOURNEY } from '../src/config/journey';
 import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
 import { LOOP } from '../src/config/loop';
-import { CREDITS } from '../src/config/progression';
+import { BASE_STATS, CREDITS } from '../src/config/progression';
 import { REQUESTS } from '../src/config/requests';
 import type { SimEvent } from '../src/core/events';
 import { dist2d, type Vec2 } from '../src/core/math';
 import { GameSim } from '../src/core/sim';
 import { initPhysics } from '../src/physics/physics';
-import { earnings, landFor, nightLevel } from '../src/systems/progression';
+import { earnings, landFor, nightLevel, shipStats } from '../src/systems/progression';
 import { updateRequests } from '../src/systems/requests';
 import { generateLevel } from '../src/world/generateLevel';
 import { hideMothership } from '../src/world/journey';
@@ -82,6 +82,24 @@ describe('a night on the road', () => {
     expect(sim.status).toBe('won');
     expect(sim.leftByRoad).toBe(true);
     expect(sim.extraCredits).toBe(CREDITS.departure);
+  });
+
+  it('fits upgrades in the middle of a night', () => {
+    sim = new GameSim(nightLevel(PROTOTYPE_LEVEL, 2), 4);
+    sim.ship.hull = 40;
+    sim.ship.vel = { x: 0, z: 0 }; // a cloud has to hold still
+    sim.cargo.push({ name: 'Cow', kind: 'animal', massKg: 280, value: 35 });
+    const before = sim.load;
+    const stats = shipStats({ speed: 1, capacity: 2, beamStrength: 0, beamSteadiness: 0, hull: 1 });
+    sim.refit(stats, 'cloud');
+    expect(sim.ship.hull).toBe(40 + stats.hull - BASE_STATS.hull);
+    expect(sim.load).toBeLessThan(before);
+    sim.step({ move: STILL, beam: false, disguise: true });
+    expect(sim.disguisedAs?.name).toBe('Cloud');
+    sim.refit(stats, 'cloud'); // nothing new, so it stays on
+    expect(sim.disguisedAs?.name).toBe('Cloud');
+    sim.refit(stats, 'blimp');
+    expect(sim.disguisedAs).toBeNull();
   });
 
   it('still counts at dawn, without the extra for leaving', () => {

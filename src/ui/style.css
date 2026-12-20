@@ -171,28 +171,6 @@ button {
 .requests[hidden] {
   display: none;
 }
-/* Between the panels at the top, or below them where there is no room. */
-.orders {
-  position: absolute;
-  top: var(--safe-t, 12px);
-  left: 50%;
-  width: min(380px, calc(100vw - 24px));
-  box-sizing: border-box;
-  padding: 12px 18px;
-  border: 2px solid var(--cyan);
-  border-radius: 14px;
-  background: var(--panel);
-  transform: translate(-50%, -14px);
-  opacity: 0;
-  transition: opacity 0.3s, transform 0.3s;
-  text-align: center;
-  font-size: 15px;
-  line-height: 1.35;
-}
-.orders.show {
-  transform: translate(-50%, 0);
-  opacity: 1;
-}
 /* The title when a night begins. It sits below the ship. */
 .arrival {
   position: absolute;
@@ -232,42 +210,6 @@ button {
 @media (max-width: 639px) {
   .touch .arrival {
     bottom: calc(var(--safe-b) + 234px);
-  }
-}
-.orders > b {
-  color: var(--cyan);
-}
-.orders p {
-  margin: 5px 0 0;
-}
-.orders em {
-  color: var(--yellow);
-  font-style: normal;
-  font-weight: 700;
-}
-@media (min-width: 640px) {
-  .orders {
-    width: min(380px, calc(100vw - 400px));
-  }
-}
-/* On an upright phone it goes below the ship, where it doesn't hide it. */
-@media (max-width: 639px) {
-  .orders {
-    top: auto;
-    bottom: calc(var(--safe-b) + 212px);
-    padding: 8px 12px;
-    font-size: 13px;
-    line-height: 1.25;
-  }
-  .orders p {
-    margin-top: 3px;
-  }
-  .touch.has-disguise .orders {
-    bottom: calc(var(--safe-b) + 234px);
-  }
-  /* The orders are more important than a message about something delivered. */
-  .orders.show ~ .toast {
-    opacity: 0;
   }
 }
 .beam-meter {
@@ -440,6 +382,27 @@ button {
 }
 .card p {
   margin: 0 0 14px;
+}
+.card .orders {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 2px solid var(--cyan);
+  border-radius: 14px;
+}
+.card .orders > b {
+  color: var(--cyan);
+}
+.card .orders p {
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+.card .orders em {
+  color: var(--yellow);
+  font-style: normal;
+  font-weight: 700;
+}
+.card .hint:empty {
+  display: none;
 }
 .card .hint {
   color: var(--dim);

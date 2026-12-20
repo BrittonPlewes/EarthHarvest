@@ -146,6 +146,12 @@ export class GameSim {
   get quotaMet(): boolean {
     return this.deliveredValue >= this.level.quota;
   }
+  /** Fits what was bought in the workshop. Thicker plating comes undamaged. */
+  refit(stats: ShipStats, disguise: DisguiseId | null): void {
+    this.ship.hull += Math.max(0, stats.hull - this.ship.stats.hull);
+    this.ship.stats = stats;
+    if (disguise !== this.disguise.id) Object.assign(this.disguise, createDisguise(disguise));
+  }
   /** Credits for special requests and for leaving in time. */
   get extraCredits(): number {
     return this.requests.filter(isDone).reduce((sum, r) => sum + r.def.credits, this.leftByRoad ? CREDITS.departure : 0);

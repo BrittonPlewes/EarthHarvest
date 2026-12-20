@@ -12,8 +12,6 @@ import { isActive } from '../systems/vehicles';
 import { cargoMass, nextCrate } from '../systems/payload';
 
 const TOAST_MS = 2200;
-/** The orders stay up long enough to read them. */
-const ORDERS_MS = 9000;
 const TITLE_MS = 4500;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
@@ -136,7 +134,6 @@ export function createHud(root: HTMLElement) {
       <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
-    <div class="orders" data-id="orders" role="status"></div>
     <div class="arrival" data-id="arrival" role="status"></div>
     <div class="toast" data-id="toast" role="status"></div>
     <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
@@ -171,7 +168,6 @@ export function createHud(root: HTMLElement) {
     nightName: el('nightName'),
     sun: el('sun'),
     requests: el('requests'),
-    orders: el('orders'),
     arrival: el('arrival'),
     exit: el('exit'),
     meter: el('meter'),
@@ -205,37 +201,20 @@ export function createHud(root: HTMLElement) {
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
   let toastTimer = 0;
-  let ordersTimer = 0;
   let titleTimer = 0;
-  let ordersDue = false;
   const showTitle = (place: string): void => {
     ui.arrival.innerHTML = `<span>${place}</span><b>Find the mothership for instructions!</b><span>Follow the blue glow</span>`;
     ui.arrival.classList.add('show');
     window.clearTimeout(titleTimer);
     titleTimer = window.setTimeout(() => ui.arrival.classList.remove('show'), TITLE_MS);
   };
-  const showOrders = (sim: GameSim): void => {
-    const { journey, quota } = sim.level;
-    ui.orders.innerHTML = `
-      <b>Orders from the mothership</b>
-      <p>Bring us <em>${quota} points</em> of people and cargo.</p>
-      ${sim.requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
-      <p>Then follow the road to ${journey?.next ?? 'the next place'}.</p>`;
-    ui.orders.classList.add('show');
-    window.clearTimeout(ordersTimer);
-    ordersTimer = window.setTimeout(() => ui.orders.classList.remove('show'), ORDERS_MS);
-  };
-
   return {
     setVisible: (on: boolean): void => void root.classList.toggle('hidden', !on),
 
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
         if (e.type === 'arrived') showTitle(e.place);
-        if (e.type === 'orders') {
-          ordersDue = true;
-          ui.arrival.classList.remove('show');
-        }
+        if (e.type === 'orders') ui.arrival.classList.remove('show');
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
         }
@@ -249,15 +228,11 @@ export function createHud(root: HTMLElement) {
       }
     },
     clearToast: (): void => {
-      ordersDue = false;
       ui.toast.classList.remove('show');
-      ui.orders.classList.remove('show');
       ui.arrival.classList.remove('show');
     },
 
     update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {
-      if (ordersDue) showOrders(sim);
-      ordersDue = false;
       text(ui.quota, sim.briefed ? `${sim.deliveredValue} / ${sim.level.quota}` : '? ? ?');
       ui.requests.hidden = !sim.briefed || sim.requests.length === 0;
       if (!ui.requests.hidden) {
