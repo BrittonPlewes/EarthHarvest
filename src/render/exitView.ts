@@ -11,8 +11,8 @@ const GREEN = 0x8dffb0;
 const BOARD = { width: 12.5, height: 5.2, middle: 6.4 } as const;
 const RAISED = 1.35;
 
-/** A highway sign: where the road goes, how far it is, and which way. */
-function signTexture({ next, miles }: JourneyConfig, points: -1 | 1): THREE.CanvasTexture {
+/** A highway sign: where the road goes, how far it is, and that it is straight on. */
+function signTexture({ next, miles }: JourneyConfig): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [1000, 416];
   const c = canvas.getContext('2d');
@@ -32,12 +32,12 @@ function signTexture({ next, miles }: JourneyConfig, points: -1 | 1): THREE.Canv
     while (c.measureText(next).width > 880);
     c.fillText(next, 500, 140);
     c.font = '800 96px "Trebuchet MS", sans-serif';
-    c.fillText(`${miles} miles`, 500 - points * 110, 298);
+    c.fillText(`${miles} miles`, 430, 298);
     // The arrow.
-    c.translate(500 + points * 300, 292);
-    c.scale(points, 1);
+    c.translate(790, 290);
+    c.rotate(-Math.PI / 2);
     c.beginPath();
-    for (const [x, y] of [[-110, -20], [10, -20], [10, -62], [110, 0], [10, 62], [10, 20], [-110, 20]] as const) c.lineTo(x, y);
+    for (const [x, y] of [[-80, -20], [0, -20], [0, -62], [84, 0], [0, 62], [0, 20], [-80, 20]] as const) c.lineTo(x, y);
     c.fill();
   }
   const map = new THREE.CanvasTexture(canvas);
@@ -54,7 +54,7 @@ export function createExitView(scene: THREE.Object3D, sim: GameSim) {
   const ground = (x: number, z: number): number => sim.terrain.skinAt(x, z);
 
   const { sign, exit } = journey;
-  const map = signTexture(config, sign.points);
+  const map = signTexture(config);
   const board = new THREE.Group();
   board.position.set(sign.x, ground(sign.x, sign.z), sign.z);
   board.rotation.y = VIEW.camera.yaw;

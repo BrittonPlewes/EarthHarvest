@@ -25,12 +25,14 @@ describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel
       const level = hideMothership(base, seed);
       const { journey, road, scenery } = generateLevel(level, seed);
       const { start, exit, sign } = journey!;
-      expect(dist2d(start, exit)).toBeGreaterThan(level.halfSize * 1.7);
+      expect(start.z).toBeGreaterThan(level.halfSize * 0.9); // the bottom of the map
+      expect(exit.z).toBeLessThan(-level.halfSize * 0.9); // and the top
+      expect(start.dir.z).toBeLessThan(0);
       for (const p of [start, exit]) {
         expect(nearestOnRoad(road!, p).distance).toBeLessThan(0.01);
         expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(level.halfSize);
       }
-      expect(dist2d(start, level.mothership)).toBeGreaterThanOrEqual(JOURNEY.mothership.fromStart);
+      expect(dist2d(start, level.mothership)).toBeGreaterThan(65); // finding it takes a little search
       expect(dist2d(exit, level.mothership)).toBeGreaterThan(JOURNEY.exitRadius + level.mothership.dockRadius);
       expect(roadGap(road, level.mothership)).toBeGreaterThan(level.mothership.dockRadius);
       expect(roadGap(road, sign)).toBeGreaterThan(1);

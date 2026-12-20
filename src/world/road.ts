@@ -4,14 +4,13 @@ import type { Rng } from '../core/rng';
 
 export interface Road {
   halfWidth: number;
-  /** The middle of the road, from one end to the other. */
+  /** The middle of the road, from the bottom of the map to the top. */
   points: Vec2[];
 }
 
-/** A gently winding road from one edge of the map to the other, on the far side from `avoid`. */
+/** A gently winding road from the bottom edge of the map (+z) to the top, on the far side from `avoid`. */
 export function createRoad(config: RoadConfig, reach: number, avoid: Vec2, rng: Rng): Road {
-  const alongX = rng.next() < 0.5;
-  const side = (alongX ? avoid.z : avoid.x) > 0 ? -1 : 1;
+  const side = avoid.x > 0 ? -1 : 1;
   const offset = rng.range(...config.offset) * side;
   const swing = rng.range(...config.swing);
   const turn = (Math.PI * 2) / rng.range(...config.wavelength);
@@ -19,9 +18,8 @@ export function createRoad(config: RoadConfig, reach: number, avoid: Vec2, rng: 
   const points: Vec2[] = [];
   const steps = Math.ceil((reach * 2) / ROAD.step);
   for (let i = 0; i <= steps; i++) {
-    const along = -reach + (i / steps) * reach * 2;
-    const across = offset + Math.sin(along * turn + phase) * swing;
-    points.push(alongX ? { x: along, z: across } : { x: across, z: along });
+    const z = reach - (i / steps) * reach * 2;
+    points.push({ x: offset + Math.sin(z * turn + phase) * swing, z });
   }
   return { halfWidth: config.halfWidth, points };
 }

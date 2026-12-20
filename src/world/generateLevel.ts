@@ -8,7 +8,7 @@ import { placeCountryside, placeGroves, type Field, type Site } from './countrys
 import type { FindId } from '../config/finds';
 import { placeSpecials } from './specials';
 import { JOURNEY } from '../config/journey';
-import { planJourney, type Journey } from './journey';
+import { hullSpot, planJourney, type Journey } from './journey';
 import { createRoad, roadGap, type Road } from './road';
 import { pickWeighted } from './roster';
 import type { FormationSpot, MesaSpot } from './terrain';
@@ -165,7 +165,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     mesas: [],
     rim: createRim(config, road, rng),
     road,
-    journey: road && config.journey ? planJourney(road, config, rng) : null,
+    journey: road && config.journey ? planJourney(road, config) : null,
     lanes: [],
     fields: [],
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
@@ -175,7 +175,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     const { start, exit, sign } = layout.journey;
     for (const p of [start, exit]) taken.push({ x: p.x, z: p.z, r: JOURNEY.room });
     taken.push({ x: sign.x, z: sign.z, r: JOURNEY.sign.room });
-    taken.push({ x: config.mothership.x + JOURNEY.hull.x, z: config.mothership.z + JOURNEY.hull.z, r: JOURNEY.hull.room });
+    taken.push({ ...hullSpot(config.mothership), r: JOURNEY.hull.room });
   }
   const limit = config.halfSize - EDGE;
 

@@ -1,7 +1,8 @@
 /** Presentation only. Nothing here changes how the game plays. */
 export const VIEW = {
   camera: {
-    yaw: Math.PI / 4,
+    /** Turned a little, so things are seen from a corner. Up on the screen is still mostly up on the map (-z), where the road leads. */
+    yaw: 0.35,
     /** Radians below the horizon. Lower shows more of the distance, so check `drawDistance` and the shadow area too. */
     pitch: 0.725,
     distance: 50,

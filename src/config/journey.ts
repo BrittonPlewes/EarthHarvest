@@ -17,12 +17,12 @@ export const JOURNEY = {
   exitRadius: 7,
   /** Kept free around both ends of the road. */
   room: 11,
-  /** The mothership is this far from the middle of the map on both axes, and at least this far from the start. */
-  mothership: { near: 28, far: 78, fromStart: 70 },
-  /** It hangs a bit away from its drop-off circle. Nothing tall may stand there. */
-  hull: { x: -12, z: -12, room: 16 },
+  /** The mothership is this far from the middle of the map on both axes, but not so far down that it is right by the start. */
+  mothership: { near: 28, far: 78, down: 50 },
+  /** It hangs this far behind its drop-off circle, as seen by the camera. Nothing tall may stand there. */
+  hull: { behind: 17, room: 16 },
   /** The road sign stands this far before the exit, and this far from the asphalt. */
-  sign: { before: 20, back: 5, room: 7, postGap: 4.2, post: { radius: 0.35, halfHeight: 4 } },
+  sign: { before: 20, back: 7, room: 7, postGap: 4.2, post: { radius: 0.35, halfHeight: 4 } },
 } as const;
 
 /** Miles on the sign. Only for looks. */

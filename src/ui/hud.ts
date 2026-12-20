@@ -14,6 +14,7 @@ import { cargoMass, nextCrate } from '../systems/payload';
 const TOAST_MS = 2200;
 /** The orders stay up long enough to read them. */
 const ORDERS_MS = 9000;
+const TITLE_MS = 4500;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
@@ -71,8 +72,6 @@ function messageFor(e: SimEvent): string | null {
       return `${e.name} delivered, +${e.value}`;
     case 'quota-met':
       return 'Quota met! The road out is open';
-    case 'arrived':
-      return `Welcome to ${e.place}! Follow the blue glow`;
     case 'request-done':
       return `Request done: ${e.label.toLowerCase()}, +${e.credits} credits`;
     case 'exit-closed':
@@ -109,6 +108,7 @@ function messageFor(e: SimEvent): string | null {
     case 'lift-started':
     case 'ended':
     case 'orders':
+    case 'arrived':
       return null;
   }
 }
@@ -137,6 +137,7 @@ export function createHud(root: HTMLElement) {
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
     <div class="orders" data-id="orders" role="status"></div>
+    <div class="arrival" data-id="arrival" role="status"></div>
     <div class="toast" data-id="toast" role="status"></div>
     <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
     <div class="home-arrow exit" data-id="exit" hidden><i></i><span>Way out</span></div>
@@ -171,6 +172,7 @@ export function createHud(root: HTMLElement) {
     sun: el('sun'),
     requests: el('requests'),
     orders: el('orders'),
+    arrival: el('arrival'),
     exit: el('exit'),
     meter: el('meter'),
     meterLabel: el('meterLabel'),
@@ -204,7 +206,14 @@ export function createHud(root: HTMLElement) {
   };
   let toastTimer = 0;
   let ordersTimer = 0;
+  let titleTimer = 0;
   let ordersDue = false;
+  const showTitle = (place: string): void => {
+    ui.arrival.innerHTML = `<span>${place}</span><b>Find the mothership for instructions!</b><span>Follow the blue glow</span>`;
+    ui.arrival.classList.add('show');
+    window.clearTimeout(titleTimer);
+    titleTimer = window.setTimeout(() => ui.arrival.classList.remove('show'), TITLE_MS);
+  };
   const showOrders = (sim: GameSim): void => {
     const { journey, quota } = sim.level;
     ui.orders.innerHTML = `
@@ -222,7 +231,11 @@ export function createHud(root: HTMLElement) {
 
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
-        if (e.type === 'orders') ordersDue = true;
+        if (e.type === 'arrived') showTitle(e.place);
+        if (e.type === 'orders') {
+          ordersDue = true;
+          ui.arrival.classList.remove('show');
+        }
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
         }
@@ -239,6 +252,7 @@ export function createHud(root: HTMLElement) {
       ordersDue = false;
       ui.toast.classList.remove('show');
       ui.orders.classList.remove('show');
+      ui.arrival.classList.remove('show');
     },
 
     update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {

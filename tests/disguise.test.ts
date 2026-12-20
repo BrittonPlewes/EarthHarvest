@@ -39,7 +39,7 @@ describe('a disguise', () => {
   };
   /** Nobody around, away from the mothership, in broad daylight. */
   const setUp = (id: DisguiseId | null): void => {
-    sim = new GameSim(OPEN, 3, undefined, [], id);
+    sim = new GameSim(OPEN, 1, undefined, [], id);
     for (const i of sim.items) sim.world.removeRigidBody(i.body);
     sim.items.length = 0;
     Object.assign(sim.ship.pos, { x: 30, z: 0, y: sim.terrain.heightAt(30, 0) + 13 });

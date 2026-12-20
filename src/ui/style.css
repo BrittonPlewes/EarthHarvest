@@ -193,6 +193,47 @@ button {
   transform: translate(-50%, 0);
   opacity: 1;
 }
+/* The title when a night begins. It sits below the ship. */
+.arrival {
+  position: absolute;
+  left: 50%;
+  bottom: 17%;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translate(-50%, 12px);
+  opacity: 0;
+  transition: opacity 0.4s, transform 0.4s;
+  text-align: center;
+  text-shadow: 0 2px 4px var(--night), 0 0 14px var(--night);
+}
+.arrival.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+.arrival b,
+.arrival span {
+  display: block;
+}
+.arrival b {
+  margin: 2px 0;
+  color: var(--yellow);
+  font-size: clamp(26px, 3.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.arrival span {
+  font-size: 18px;
+  font-weight: 700;
+}
+.arrival span:last-child {
+  color: var(--cyan);
+}
+@media (max-width: 639px) {
+  .touch .arrival {
+    bottom: calc(var(--safe-b) + 234px);
+  }
+}
 .orders > b {
   color: var(--cyan);
 }
