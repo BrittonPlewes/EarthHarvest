@@ -17,7 +17,8 @@ interface ScreenContent {
   button: string;
   action: () => void;
   wide?: boolean;
-  /** A second, less obvious button. */
+  /** Drawn as an old monitor receiving a transmission, with this line at the top. For the mothership's pages. */
+  monitor?: string;
   /** A second way on. `strong` draws it as a real choice, not as a way out. */
   other?: { button: string; action: () => void; strong?: boolean };
 }
@@ -59,7 +60,8 @@ export function createScreens(root: HTMLElement) {
   const show = (c: ScreenContent): void => {
     action = c.action;
     shownAt = performance.now();
-    root.innerHTML = `<div class="card${c.wide ? ' wide' : ''}"><h1>${c.title}</h1>${c.bodyHtml}<button type="button" class="main">${c.button}</button></div>`;
+    const signal = c.monitor ? `<div class="signal" aria-hidden="true"><span class="dot"></span>${c.monitor}</div>` : '';
+    root.innerHTML = `<div class="card${c.wide ? ' wide' : ''}${c.monitor ? ' monitor' : ''}">${signal}<h1>${c.title}</h1>${c.bodyHtml}<button type="button" class="main">${c.button}</button></div>`;
     root.querySelector('.main')!.addEventListener('click', confirm);
     if (c.other) {
       const { button, action: run } = c.other;
@@ -222,6 +224,7 @@ export function createScreens(root: HTMLElement) {
             </div>`,
           button: 'Obey',
           action: go,
+          monitor: 'Incoming transmission',
           other: { button: `Enter the workshop · ${progress.credits} credits`, action: workshop, strong: true },
         });
       const workshop = (): void => {
@@ -231,6 +234,7 @@ export function createScreens(root: HTMLElement) {
           button: 'Obey',
           action: go,
           wide: true,
+          monitor: 'Workshop link open',
           other: { button: 'Back to the orders', action: orders },
         });
         const box = root.querySelector<HTMLElement>('[data-list]')!;
