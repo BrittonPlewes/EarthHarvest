@@ -19,6 +19,7 @@ const FLASHLIGHT = { pitch: -0.13, length: 9, spread: 0.3, aimedSpread: 0.13, st
 /** Someone outside the picture is still drawn if their light may reach into it. */
 const SHINE_REACH = 30;
 
+const SLIME = new THREE.Color(0x7d9a26);
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -29,6 +30,8 @@ export interface Figure {
   archetype: string;
   shirt: number;
   pose: PoseId;
+  /** Covered in sewage. */
+  slimed?: boolean;
   /** Looks up at the sky. */
   worried: boolean;
   pos: THREE.Vector3;
@@ -47,6 +50,7 @@ function poseOf({ npc }: PersonEntity): PoseId {
   if (npc.mode === 'dazed') return 'dazed';
   if (npc.mode !== 'walking') return 'panic';
   const { gesture, orders } = npc;
+  if (gesture === 'sick') return 'sick';
   if (npc.wish.x !== 0 || npc.wish.z !== 0) return npc.level === 'aware' && !orders && !getArchetype(npc.archetype).gun ? 'run' : 'walk';
   if (orders?.aiming) return 'aim';
   return gesture && gesture !== 'graze' ? gesture : 'idle';
@@ -135,6 +139,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     locks.set(pick(HAIR_COLORS, p.id, 1));
     pants.set(pick(look.pants, p.id, 2));
     shirt.set(look.shirts[p.shirt] ?? 0xffffff);
+    if (p.slimed) for (const c of [skin, locks, pants, shirt]) c.lerp(SLIME, 0.65);
 
     add(part.torso, wide, shirt);
     add(part.pelvis, wide, pants);
@@ -183,10 +188,11 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
         walker.id = p.id;
         walker.archetype = p.npc.archetype;
         walker.shirt = p.shirt;
+        walker.slimed = p.slimed ?? false;
         walker.pose = poseOf(p);
         walker.worried = p.npc.level !== 'relaxed' && !p.npc.orders;
         // Nobody points a light while running for their life.
-        const holding = watch && p.npc.mode === 'walking' && walker.pose !== 'run';
+        const holding = watch && p.npc.sickSec === 0 && p.npc.mode === 'walking' && walker.pose !== 'run';
         const away = dist2d(p.pos, ship);
         walker.shine = !holding ? null : p.npc.shining ? Math.atan2(ship.y - p.pos.y - FLASHLIGHT.hand, away) : FLASHLIGHT.pitch;
         walker.reach = holding && p.npc.shining ? Math.hypot(away, ship.y - p.pos.y) * 1.6 : null;

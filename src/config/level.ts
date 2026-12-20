@@ -1,6 +1,6 @@
 import type { CountrysideConfig } from './countryside';
 import type { ResponseTier } from './heat';
-import type { SceneryKind } from './props';
+import type { PropId, SceneryKind } from './props';
 import type { RoadConfig } from './road';
 import { DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
 
@@ -35,6 +35,15 @@ export interface LevelConfig {
   countryside?: CountrysideConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
+  specials: {
+    /** Tanks full of something. Every piece of scenery of this kind may have one nearby. */
+    tanks: readonly { prop: PropId; near: SceneryKind; within: number; chance: number }[];
+    meteoriteChance: number;
+    /** Those who stand around a meteorite. */
+    onlookers: readonly string[];
+    /** Chance that something is hidden in one of the barns. */
+    artifactChance: number;
+  };
   /** Single things scattered over the map. Placed in this order. */
   scenery: Partial<Record<SceneryKind, number>>;
   mesas: readonly MesaKind[];
@@ -83,6 +92,16 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
   },
   strays: 10,
   crates: { crate: 20, cargoBox: 10 },
+  specials: {
+    tanks: [
+      { prop: 'fuelTank', near: 'fuelPump', within: 9, chance: 1 },
+      { prop: 'septicTank', near: 'diner', within: 10, chance: 1 },
+      { prop: 'septicTank', near: 'camperVan', within: 6, chance: 0.3 },
+    ],
+    meteoriteChance: 0,
+    onlookers: ['hiker', 'hiker'],
+    artifactChance: 0,
+  },
   scenery: { rock: 70, cactus: 110 },
   mesas: [
     // Tall: fly around these, or through the arches, whose height follows from the ship's.
@@ -160,6 +179,17 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
   },
   strays: 12,
   crates: { crate: 14, cargoBox: 6 },
+  specials: {
+    tanks: [
+      { prop: 'fuelTank', near: 'silo', within: 9, chance: 0.9 },
+      { prop: 'septicTank', near: 'farmhouse', within: 9, chance: 0.8 },
+      { prop: 'septicTank', near: 'townhouse', within: 8, chance: 0.4 },
+      { prop: 'fuelTank', near: 'fuelPump', within: 8, chance: 0.5 },
+    ],
+    meteoriteChance: 0,
+    onlookers: ['armedFarmer', 'farmer'],
+    artifactChance: 0.65,
+  },
   scenery: { oak: 26, pine: 12 },
   mesas: [],
   rim: null,

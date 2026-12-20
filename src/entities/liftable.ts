@@ -36,12 +36,14 @@ export interface NpcState {
   /** Where they want to face. Those who turn slowly get there a bit later. */
   heading: number;
   /** What they do with their body while standing still. Set by behaviors each step. */
-  gesture: 'dance' | 'wave' | 'aim' | 'graze' | null;
+  gesture: 'dance' | 'wave' | 'aim' | 'graze' | 'sick' | null;
   wander: { target: Vec2 | null; waitSec: number; walkSec: number };
   /** For officers: where to go and what to look at. Set by the pursuit system. */
   orders: { goal: Vec2 | null; aiming: boolean } | null;
   /** True while they hold a flashlight on the ship. */
   shining: boolean;
+  /** Too busy gagging to do anything else, for this long. */
+  sickSec: number;
   /** For those with a gun of their own. */
   reloadSec: number;
   /** Steering around obstacles. */
@@ -69,10 +71,14 @@ export interface PersonEntity extends LiftableBase {
   npc: NpcState;
   /** Index into the archetype's shirt colors. */
   shirt: number;
+  /** Covered in sewage. */
+  slimed?: boolean;
 }
 export interface PropEntity extends LiftableBase {
   kind: 'prop';
   prop: PropId;
+  /** Counts down to breaking open, after an explosion nearby. */
+  fuseSec?: number;
 }
 
 /** Anything the tractor beam can pick up. */

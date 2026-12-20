@@ -1,5 +1,6 @@
 import { LANDS, type LevelConfig } from '../config/level';
-import { BASE_STATS, CREDITS, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
+import type { FindId } from '../config/finds';
+import { BASE_STATS, CREDITS, EXTRAS, type ExtraId, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
 
 /** Everything that carries over from one night to the next. */
 export interface Progress {
@@ -7,6 +8,9 @@ export interface Progress {
   /** The night to play next, starting at 1. */
   night: number;
   upgrades: Record<UpgradeId, number>;
+  /** Rare things brought home, and the extras built from them. */
+  finds: FindId[];
+  extras: ExtraId[];
   /** Maps of this playthrough are grown from this number. */
   seed: number;
 }
@@ -15,6 +19,8 @@ export const newProgress = (seed: number): Progress => ({
   credits: 0,
   night: 1,
   upgrades: { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0 },
+  finds: [],
+  extras: [],
   seed,
 });
 
@@ -31,9 +37,10 @@ export const statAt = (id: UpgradeId, level: number): number => {
   return BASE_STATS[u.stat] + u.perLevel * level;
 };
 
-export function shipStats(upgrades: Progress['upgrades']): ShipStats {
+export function shipStats(upgrades: Progress['upgrades'], extras: readonly ExtraId[] = []): ShipStats {
   const stats: ShipStats = { ...BASE_STATS };
   for (const id of UPGRADE_IDS) stats[UPGRADES[id].stat] = statAt(id, upgrades[id]);
+  for (const id of extras) stats[EXTRAS[id].stat] = EXTRAS[id].value;
   return stats;
 }
 
@@ -45,6 +52,13 @@ export function buy(p: Progress, id: UpgradeId): Progress | null {
   const price = nextPrice(p, id);
   if (price === null || price > p.credits) return null;
   return { ...p, credits: p.credits - price, upgrades: { ...p.upgrades, [id]: p.upgrades[id] + 1 } };
+}
+
+/** Builds an extra, or returns null if it is missing the find or the credits. */
+export function buyExtra(p: Progress, id: ExtraId): Progress | null {
+  const { find, price } = EXTRAS[id];
+  if (!p.finds.includes(find) || p.extras.includes(id) || price > p.credits) return null;
+  return { ...p, credits: p.credits - price, extras: [...p.extras, id] };
 }
 
 export interface Earnings {
@@ -63,9 +77,10 @@ export function earnings(points: number, quota: number, won: boolean): Earnings 
   return { delivered, bonus, total: delivered + bonus };
 }
 
-/** Pays out a finished night. A won night moves on to the next; a lost one is played again. */
-export const afterNight = (p: Progress, earned: Earnings, won: boolean): Progress => ({
+/** Pays out a finished night. A won night moves on to the next; a lost one is played again. Finds that made it home are kept either way. */
+export const afterNight = (p: Progress, earned: Earnings, won: boolean, finds: readonly FindId[] = []): Progress => ({
   ...p,
+  finds: [...new Set([...p.finds, ...finds])],
   credits: p.credits + earned.total,
   night: won ? p.night + 1 : p.night,
 });
@@ -80,11 +95,13 @@ export function landFor(night: number): { level: LevelConfig; isNew: boolean } {
 export function nightLevel(base: LevelConfig, night: number): LevelConfig {
   const n = night - 1;
   const factor = Math.max(NIGHTS.minHeatFactor, NIGHTS.heatFactor ** n);
+  const { fromNight, chance } = NIGHTS.meteorites;
   const { pursuer, nights } = base.reinforcements;
   const extra = nights.filter((from) => night >= from);
   return {
     ...base,
     name: `Night ${night}`,
+    specials: night >= fromNight ? { ...base.specials, meteoriteChance: chance } : base.specials,
     quota: Math.min(NIGHTS.maxQuota, base.quota + NIGHTS.quotaPerNight * n),
     response: [
       ...base.response,

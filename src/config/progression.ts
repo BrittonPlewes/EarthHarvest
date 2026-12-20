@@ -1,3 +1,4 @@
+import type { FindId } from './finds';
 import { SHIP } from './ship';
 
 /** Everything upgrades can change about the ship. */
@@ -9,6 +10,14 @@ export interface ShipStats {
   beamStrength: number;
   /** 1 = stock beam. Higher lets the ship move more while lifting. */
   beamSteadiness: number;
+  /** 1 = stock beam. Higher catches things further to the side. */
+  beamWidth: number;
+  /** How much light the ship reflects. Lower is harder to spot in the light. */
+  shine: number;
+  /** Phone calls take this many times as long. */
+  callTime: number;
+  /** Hull that grows back per second, away from home. */
+  selfRepair: number;
 }
 
 export const BASE_STATS: Readonly<ShipStats> = {
@@ -17,6 +26,10 @@ export const BASE_STATS: Readonly<ShipStats> = {
   hull: SHIP.hull,
   beamStrength: 1,
   beamSteadiness: 1,
+  beamWidth: 1,
+  shine: 1,
+  callTime: 1,
+  selfRepair: 0,
 };
 
 export interface UpgradeDef {
@@ -80,6 +93,26 @@ export const UPGRADES = {
 export type UpgradeId = keyof typeof UPGRADES;
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
 
+interface ExtraDef {
+  name: string;
+  blurb: string;
+  /** What has to be brought home first. */
+  find: FindId;
+  price: number;
+  stat: keyof ShipStats;
+  /** What the stat becomes. */
+  value: number;
+}
+/** Things that can only be built from something special. Bought once. Ids are stored in saves, so never rename them. */
+export const EXTRAS = {
+  shadowPlating: { name: 'Shadow plating', blurb: 'Lamps, flashlights and daylight give you away less', find: 'meteorite', price: 200, stat: 'shine', value: 0.6 },
+  wideBeam: { name: 'Wide beam', blurb: 'Catches things further to the side', find: 'cube', price: 180, stat: 'beamWidth', value: 1.4 },
+  jammer: { name: 'Phone jammer', blurb: 'Calls to the police take twice as long', find: 'orb', price: 180, stat: 'callTime', value: 2 },
+  livingHull: { name: 'Living hull', blurb: 'Slowly heals by itself, once nobody has hit you for a while', find: 'idol', price: 220, stat: 'selfRepair', value: 2 },
+} as const satisfies Record<string, ExtraDef>;
+export type ExtraId = keyof typeof EXTRAS;
+export const EXTRA_IDS = Object.keys(EXTRAS) as ExtraId[];
+
 export const CREDITS = {
   /** Credits per point delivered on a night that met its quota. */
   perPoint: 1,
@@ -93,6 +126,8 @@ export const CREDITS = {
 export const NIGHTS = {
   quotaPerNight: 25,
   maxQuota: 350,
+  /** Meteorites fall from this night on, until one was found. */
+  meteorites: { fromNight: 3, chance: 0.5 },
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */
   heatFactor: 0.9,
   minHeatFactor: 0.5,

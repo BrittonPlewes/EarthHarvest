@@ -431,6 +431,13 @@ button {
   font-size: 14px;
   line-height: 1.35;
 }
+.shop .locked {
+  opacity: 0.6;
+}
+.card h2 {
+  margin: 18px 0 6px;
+  font-size: 17px;
+}
 .shop .stat b {
   color: var(--green);
 }

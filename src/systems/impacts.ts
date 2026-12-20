@@ -1,9 +1,10 @@
 import { DAMAGE } from '../config/damage';
 import { dist2d } from '../core/math';
-import type { Liftable } from '../entities/liftable';
+import type { Liftable, PropEntity } from '../entities/liftable';
 import type { Pursuer } from '../entities/pursuer';
 import type { Structure } from '../entities/structure';
 import { areTouching } from '../physics/physics';
+import { breaksOpen, burstTank } from './spills';
 import { damageVehicle } from './vehicles';
 import { damageStructure, type WreckingContext } from './wrecking';
 
@@ -23,6 +24,7 @@ export function stepImpacts(ctx: WreckingContext): void {
   const { pursuers } = state;
   const fallers: Liftable[] = [...ctx.items.filter((i) => i.kind === 'prop'), ...pursuers.filter((p) => p.loose)];
   const hits: [Pursuer | Structure, number][] = [];
+  const broken: PropEntity[] = [];
   for (const f of fallers) {
     const before = f.fallSpeed;
     f.fallSpeed = Math.max(0, -f.body.linvel().y);
@@ -39,6 +41,8 @@ export function stepImpacts(ctx: WreckingContext): void {
     if (++landing.steps < DAMAGE.landingSteps && f.fallSpeed > DAMAGE.landedSpeed) continue;
     f.landing = null;
     const lost = landing.speed - f.fallSpeed;
+    // The beam catches things softly.
+    if (f.kind === 'prop' && f !== ctx.held && breaksOpen(f, lost)) broken.push(f);
     for (const p of landing.hit) {
       hits.push([p, crushDamage(f.massKg, lost)]);
       if (f.kind === 'vehicle' && p.kind === 'vehicle') hits.push([f, crushDamage(p.massKg, lost)]); // a crash hurts both
@@ -52,4 +56,5 @@ export function stepImpacts(ctx: WreckingContext): void {
     if (p.kind === 'vehicle') damageVehicle(state, p, amount, ctx);
     else damageStructure(p, amount, ctx);
   }
+  for (const tank of broken) burstTank(tank, ctx);
 }

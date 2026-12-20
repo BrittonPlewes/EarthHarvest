@@ -59,7 +59,31 @@ const phone: Draw = (c) => {
   }
 };
 
-/** Signs over people's heads (white ? curious, yellow ? suspicious, orange ?! alarmed, red ! panic) and over occupied shelters (eyes). */
+/** A green face that is about to be sick. */
+const queasy: Draw = (c) => {
+  c.fillStyle = '#141030';
+  c.beginPath();
+  c.arc(64, 64, 60, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#a6d636';
+  c.beginPath();
+  c.arc(64, 64, 51, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = '#26400c';
+  c.lineWidth = 9;
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  for (const [x, way] of [[42, 1], [86, -1]] as const) {
+    c.moveTo(x - 9 * way, 38);
+    c.lineTo(x + 8 * way, 48);
+    c.lineTo(x - 9 * way, 58);
+  }
+  c.moveTo(34, 86);
+  for (let x = 34; x <= 94; x += 4) c.lineTo(x, 86 + Math.sin((x - 34) / 5) * 6);
+  c.stroke();
+};
+
+/** Signs over people's heads (white ? curious, yellow ? suspicious, orange ?! alarmed, red ! panic, a green face for those who are gagging) and over occupied shelters (eyes). */
 export function createMarkersView(scene: THREE.Object3D, people: number, shelters: number) {
   const textures: THREE.Texture[] = [];
   const layer = (draw: Draw, capacity: number): THREE.InstancedMesh => {
@@ -86,6 +110,7 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
     alarmed: { mesh: layer(glyph('?!', '#ffa23e'), people), size: 1.8 },
     aware: { mesh: layer(glyph('!', '#ff5a5a'), people), size: 2.1 },
   };
+  const gagging = layer(queasy, people);
   const hiding = layer(eyes, shelters);
   const calling = layer(phone, shelters);
 
@@ -99,21 +124,28 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
 
   return {
     update(sim: GameSim, alpha: number, time: number): void {
-      const counts = new Map([...Object.values(signs).map((s) => s.mesh), hiding, calling].map((m) => [m, 0]));
+      const counts = new Map([...Object.values(signs).map((s) => s.mesh), gagging, hiding, calling].map((m) => [m, 0]));
       const put = (mesh: THREE.InstancedMesh, size: number): void => {
         const n = counts.get(mesh) ?? 0;
         mesh.setMatrixAt(n, matrix.compose(pos, facing, scale.setScalar(size)));
         counts.set(mesh, n + 1);
       };
       for (const p of sim.items) {
-        if (p.kind !== 'person' || p.npc.mode !== 'walking' || p.npc.level === 'relaxed' || p.npc.orders) continue;
+        if (p.kind !== 'person' || p.npc.mode !== 'walking') continue;
+        const sick = p.npc.sickSec > 0;
+        if (!sick && (p.npc.level === 'relaxed' || p.npc.orders)) continue;
         const archetype = getArchetype(p.npc.archetype);
         // Animals are always a bit nervous, so only their fear gets a sign.
-        if (archetype.species && p.npc.level !== 'aware') continue;
+        if (archetype.species && !sick && p.npc.level !== 'aware') continue;
         pos.set(p.prevPos.x, p.prevPos.y, p.prevPos.z).lerp(p.pos, alpha);
         pos.y += archetype.species ? bodyOf(archetype).stand + 0.9 : 2.1;
-        const { mesh } = signs[p.npc.level];
-        const size = signs[p.npc.level].size * (archetype.species ? 0.6 : 1);
+        if (sick) {
+          put(gagging, (1.7 + Math.sin(time * 5 + p.id) * 0.12) * (archetype.species ? 0.6 : 1));
+          continue;
+        }
+        const level = p.npc.level as keyof typeof signs;
+        const { mesh } = signs[level];
+        const size = signs[level].size * (archetype.species ? 0.6 : 1);
         put(mesh, p.npc.level === 'aware' ? size + Math.sin(time * 12) * 0.15 : size);
       }
       const onPhone = new Set(

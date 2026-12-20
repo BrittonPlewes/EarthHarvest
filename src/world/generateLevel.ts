@@ -5,6 +5,8 @@ import { dist2d, type Vec2 } from '../core/math';
 import { createRng, type Rng } from '../core/rng';
 import { BROADSIDE, FORMATIONS, TERRAIN } from '../config/terrain';
 import { placeCountryside, placeGroves, type Field, type Site } from './countryside';
+import type { FindId } from '../config/finds';
+import { placeSpecials } from './specials';
 import { createRoad, roadGap, type Road } from './road';
 import { pickWeighted } from './roster';
 import type { FormationSpot, MesaSpot } from './terrain';
@@ -28,6 +30,10 @@ export interface LevelLayout {
   indoors: { archetype: string; scenery: SceneryItem }[];
   /** Parked vehicles. */
   vehicles: (Vec2 & { def: string; yaw: number })[];
+  /** Where meteorites came down. */
+  craters: Vec2[];
+  /** Things hidden inside buildings, until those are wrecked. */
+  secrets: { scenery: SceneryItem; prop: PropId }[];
   mesas: FormationSpot[];
   rim: MesaSpot[];
   road: Road | null;
@@ -141,7 +147,7 @@ function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng,
 }
 
 /** Lays out a level. The same seed always gives the same level. */
-export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
+export function generateLevel(config: LevelConfig, seed: number, found: readonly FindId[] = []): LevelLayout {
   const rng = createRng(seed);
   const road = config.road && createRoad(config.road, config.halfSize + TERRAIN.margin, config.mothership, rng);
   const layout: LevelLayout = {
@@ -150,6 +156,8 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
     scenery: [],
     indoors: [],
     vehicles: [],
+    craters: [],
+    secrets: [],
     mesas: [],
     rim: createRim(config, road, rng),
     road,
@@ -294,5 +302,6 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
       claim(p, 1.5);
     }
   }
+  placeSpecials({ layout, rng, claim, findSpot }, config.specials, found);
   return layout;
 }

@@ -2,12 +2,13 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelConfig } from '../config/level';
 import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights';
 import { LOOP } from '../config/loop';
-import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
+import { METEORITE_LIGHT, REVEAL, type FindId } from '../config/finds';
+import { OBSTACLES, propDef, SHELTERS, type PropId } from '../config/props';
 import type { ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
 import { STRUCTURES } from '../config/structures';
 import { createTown, type Structure, type Town } from '../entities/structure';
-import { initialTransform, syncTransform, type Liftable, type PersonEntity } from '../entities/liftable';
+import { initialTransform, syncTransform, type Liftable, type PersonEntity, type PropEntity } from '../entities/liftable';
 import type { Pursuer } from '../entities/pursuer';
 import { getPursuer } from '../config/pursuers';
 import { createPerson } from '../entities/person';
@@ -26,9 +27,10 @@ import { stepMilitia } from '../systems/militia';
 import { settleInside } from '../systems/npc/hiding';
 import { stepImpacts } from '../systems/impacts';
 import { stepWrecking } from '../systems/wrecking';
+import { stepSpills } from '../systems/spills';
 import { loseOfficer } from '../systems/vehicles';
 import { cargoMass, fitsAboard, nextCrate, type CargoItem } from '../systems/payload';
-import { generateLevel, type LevelLayout } from '../world/generateLevel';
+import { generateLevel, type LevelLayout, type SceneryItem } from '../world/generateLevel';
 import { Terrain } from '../world/terrain';
 import type { SimEvent } from './events';
 import { dist2d, type Vec2, type Vec3 } from './math';
@@ -55,6 +57,8 @@ export class GameSim {
   readonly lights: LightSource[] = [];
   readonly cargo: CargoItem[] = [];
   readonly delivered: CargoItem[] = [];
+  /** Rare things that made it home tonight. */
+  readonly finds: FindId[] = [];
   readonly level: LevelConfig;
   readonly seed: number;
   deliveredValue = 0;
@@ -64,14 +68,15 @@ export class GameSim {
   private events: SimEvent[] = [];
   private unloadTimer = 0;
   private crashTimer = 0;
+  private sinceHitSec = 0;
   /** The drop button works once per press. */
   private dropHeld = false;
   private nextId = 0;
 
-  constructor(level: LevelConfig, seed: number, stats?: ShipStats) {
+  constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = []) {
     this.level = level;
     this.seed = seed;
-    this.layout = generateLevel(level, seed);
+    this.layout = generateLevel(level, seed, found);
     const { flats, mesas, rim, road } = this.layout;
     this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim, road, level.land);
     this.world = createWorld(this.terrain);
@@ -90,7 +95,8 @@ export class GameSim {
     const held = (p: Pursuer): boolean => p.mode === 'chasing' && p.sees && dist2d(p.pos, this.ship.pos) < (getPursuer(p.def).spotlight ?? 0);
     // Only the strongest light counts.
     const extra = this.pursuit.pursuers.some(held) ? SPOTLIGHT_EXPOSES : this.items.some((i) => i.kind === 'person' && i.npc.shining) ? FLASHLIGHT_EXPOSES : 0;
-    return extra > 0 ? 1 - (1 - exposure) * (1 - extra) : exposure;
+    const lit = extra > 0 ? 1 - (1 - exposure) * (1 - extra) : exposure;
+    return lit * this.ship.stats.shine;
   }
   get load(): number {
     return cargoMass(this.cargo) / this.ship.stats.capacityKg;
@@ -138,15 +144,19 @@ export class GameSim {
     this.world.step();
     for (const item of this.items) syncTransform(item);
     syncPursuers(this.pursuit);
-    const wrecking = { ...pursuit, town: this.town, pursuit: this.pursuit, shelters: this.shelters, held: this.beam.target };
+    const wrecking = { ...pursuit, town: this.town, pursuit: this.pursuit, shelters: this.shelters, held: this.beam.target, lights: this.lights, reveal: this.reveal };
     stepImpacts(wrecking);
     stepWrecking(wrecking);
+    stepSpills(wrecking);
 
     if (this.shotDown) {
       this.crash(dt);
       return;
     }
     if (this.docked) this.ship.hull = Math.min(this.ship.stats.hull, this.ship.hull + SHIP.repairPerSec * dt);
+    this.sinceHitSec += dt;
+    const { hull, selfRepair } = this.ship.stats;
+    if (this.sinceHitSec > SHIP.selfRepairDelaySec) this.ship.hull = Math.min(hull, this.ship.hull + selfRepair * dt);
     this.unload(dt);
     this.elapsedSec += dt;
     if (this.elapsedSec >= this.level.durationSec) this.end();
@@ -181,6 +191,7 @@ export class GameSim {
       bursts: this.town.bursts,
       terrain: this.terrain,
       halfSize: this.level.halfSize,
+      callTime: this.ship.stats.callTime,
       reportCall: (at) => reportCall(this.pursuit, at),
       shoot: (from, gun) => {
         if (this.shotDown) return;
@@ -213,6 +224,7 @@ export class GameSim {
     const damage = stepPursuit(this.pursuit, ctx);
     if (damage === 0 || this.shotDown) return;
     this.ship.hull = Math.max(0, this.ship.hull - damage);
+    this.sinceHitSec = 0;
     this.emit({ type: 'ship-hit', damage });
     if (this.shotDown) {
       releaseBeam(this.beam);
@@ -243,9 +255,9 @@ export class GameSim {
       this.items.push(person);
     }
     for (const p of this.layout.props) {
-      const { name, massKg, value, half } = PROPS[p.prop];
-      const body = addBoxBody(this.world, this.onGround(p), p.yaw, half, massKg);
-      this.items.push({ kind: 'prop', id: id++, prop: p.prop, name, massKg, value, body, ...initialTransform(body) });
+      const item = this.addProp(id++, p.prop, this.onGround(p), p.yaw);
+      // Its light goes wherever it goes, until it is in the hold.
+      if (p.prop === 'meteorite') this.lights.push({ get pos() { return item.pos; }, def: METEORITE_LIGHT, isOn: () => this.items.includes(item) });
     }
     for (const s of this.layout.scenery) {
       const collider = addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
@@ -278,6 +290,28 @@ export class GameSim {
     }
   }
 
+  private addProp(id: number, prop: PropId, at: Vec3, yaw: number): PropEntity {
+    const { name, massKg, value, half } = propDef(prop);
+    const body = addBoxBody(this.world, at, yaw, half, massKg);
+    const item: PropEntity = { kind: 'prop', id, prop, name, massKg, value, body, ...initialTransform(body) };
+    this.items.push(item);
+    return item;
+  }
+
+  /** Throws out what was hidden in a building, toward its door. */
+  private readonly reveal = (building: SceneryItem): void => {
+    for (const s of this.layout.secrets) {
+      if (s.scenery !== building) continue;
+      const shape = OBSTACLES[building.kind];
+      const front = ('radius' in shape ? shape.radius : shape.halfLength) + REVEAL.clearance;
+      const [ahead, aside] = [Math.cos(building.yaw), Math.sin(building.yaw)];
+      const { x, y, z } = this.onGround({ x: building.x + aside * front, z: building.z + ahead * front });
+      const item = this.addProp(DROPPED_ID_BASE + this.nextId++, s.prop, { x, y: y + REVEAL.height, z }, building.yaw);
+      item.body.setLinvel({ x: aside * REVEAL.out, y: REVEAL.up, z: ahead * REVEAL.out }, true);
+      this.emit({ type: 'found', name: item.name });
+    }
+  };
+
   /** Lets a crate fall out of the hold, straight down. */
   private dropCrate(): void {
     const i = nextCrate(this.cargo);
@@ -285,9 +319,8 @@ export class GameSim {
     if (!crate?.prop || this.docked || this.beam.phase !== 'idle') return;
     this.cargo.splice(i, 1);
     const { x, y, z } = this.ship.pos;
-    const { half, massKg, name, value } = PROPS[crate.prop];
-    const body = addBoxBody(this.world, { x, y: y - SHIP.hatchDrop - half * 2, z }, 0, half, massKg);
-    this.items.push({ kind: 'prop', id: DROPPED_ID_BASE + this.nextId++, prop: crate.prop, name, massKg, value, body, ...initialTransform(body) });
+    const { half, name } = propDef(crate.prop);
+    this.addProp(DROPPED_ID_BASE + this.nextId++, crate.prop, { x, y: y - SHIP.hatchDrop - half * 2, z }, 0);
     this.beam.needsRelease = true; // a beam that is still on would catch it right away
     this.emit({ type: 'crate-dropped', name });
   }
@@ -300,6 +333,7 @@ export class GameSim {
     const kind = item.kind === 'person' && getArchetype(item.npc.archetype).species ? 'animal' : item.kind;
     this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'prop' && { prop: item.prop }) });
     this.emit({ type: 'captured', name: item.name });
+    if (item.kind === 'prop' && item.prop === 'meteorite') this.emit({ type: 'found', name: item.name });
   }
 
   private unload(dt: number): void {
@@ -315,6 +349,11 @@ export class GameSim {
     this.delivered.push(item);
     this.deliveredValue += item.value;
     this.emit({ type: 'unloaded', name: item.name, value: item.value });
+    const find = item.prop && propDef(item.prop).find;
+    if (find) {
+      this.finds.push(find);
+      this.emit({ type: 'find-secured', name: item.name });
+    }
     if (!metBefore && this.quotaMet) this.emit({ type: 'quota-met' });
   }
 

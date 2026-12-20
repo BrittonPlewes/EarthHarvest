@@ -33,6 +33,8 @@ export interface NpcWorld {
   bursts: readonly Burst[];
   terrain: Terrain;
   halfSize: number;
+  /** Calls take this many times as long as usual. */
+  callTime: number;
   /** Someone got through to the authorities from this spot. */
   reportCall: (at: Vec2) => void;
   /** Someone standing here fires at the ship. */

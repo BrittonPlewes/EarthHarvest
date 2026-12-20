@@ -124,15 +124,22 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
       npc.gesture = null;
       const yawBefore = npc.yaw;
       npc.yaw = npc.heading;
-      for (const id of archetype.behaviors[npc.level]) {
-        if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;
+      if (npc.sickSec > 0) {
+        npc.sickSec = Math.max(0, npc.sickSec - dt);
+        npc.gesture = 'sick';
+        // Once they can breathe again, they want to get out of there.
+        if (npc.sickSec === 0 && !npc.orders) npc.awareness = 1;
+      } else {
+        for (const id of archetype.behaviors[npc.level]) {
+          if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;
+        }
       }
       if (!body.isEnabled()) return; // just went into hiding
       avoidObstacles(p, rng, dt);
       const moving = npc.wish.x !== 0 || npc.wish.z !== 0;
       if (moving) npc.yaw = Math.atan2(npc.wish.x, npc.wish.z);
       turn(p, yawBefore, archetype, dt);
-      npc.shining = archetype.watch !== undefined && (npc.level === 'suspicious' || npc.level === 'alarmed') && !moving && seesShip(p, world);
+      npc.shining = archetype.watch !== undefined && npc.sickSec === 0 && (npc.level === 'suspicious' || npc.level === 'alarmed') && !moving && seesShip(p, world);
       const v = body.linvel();
       const rise = riseNeeded(p, bodyOf(archetype).stand, world, dt);
       if (!moving && npc.yaw === yawBefore && Math.abs(rise) < 0.01 && Math.hypot(v.x, v.y, v.z) < 0.05) return; // let idle bodies sleep

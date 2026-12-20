@@ -55,6 +55,9 @@ export const GLOWS = {
   headlights: { reach: 26, size: 0.5, strength: 0.7 },
   truckStop: { reach: 36, size: 0.85, strength: 0.8 },
   lamps: { reach: 40, size: 0.8, strength: 0.9 },
+  fire: { reach: 46, size: 1, strength: 1.2 },
+  /** Rare things shimmer, so a careful pilot notices them from a distance. */
+  finds: { reach: 30, size: 0.75, strength: 1.4 },
   /** Around a light that is in the picture itself, the glow is this much smaller and fainter. */
   inView: { size: 0.42, strength: 0.6 },
   /** How much of the glow is left in full daylight. */

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { FindId } from '../config/finds';
+import { propDef } from '../config/props';
 import { lightOf } from '../config/lights';
 import { GLOWS } from '../config/view';
 import { getPursuer } from '../config/pursuers';
@@ -14,6 +16,14 @@ const BLUE = new THREE.Color(0x2f6bff);
 const HEADLIGHT = new THREE.Color(0xffe6b0);
 const WINDOWS = new THREE.Color(0xffa552);
 const LAMP = new THREE.Color(0xffbe5c);
+const FIRE = new THREE.Color(0xff7a2a);
+/** What each rare find glows like. */
+const FIND_GLOW: Record<FindId, THREE.Color> = {
+  meteorite: new THREE.Color(0xff7b3a),
+  cube: new THREE.Color(0x5ff2e0),
+  orb: new THREE.Color(0xb565ff),
+  idol: new THREE.Color(0xa8ff6a),
+};
 const NEON = new THREE.Color(0xff5fae);
 
 /**
@@ -97,6 +107,15 @@ export function createGlowsView(scene: THREE.Object3D) {
         spot.y = p.pos.y;
         spot.z = p.pos.z + Math.cos(p.yaw) * ahead;
         if (p.air === 'grounded') add(camera, spot, HEADLIGHT, GLOWS.headlights, dim);
+      }
+      for (const p of sim.town.puddles) {
+        if (p.kind !== 'fire') continue;
+        const burning = clamp01((p.lifeSec - p.ageSec) / 3);
+        add(camera, p.pos, FIRE, GLOWS.fire, Math.max(dim, 0.5) * burning * (0.9 + 0.1 * Math.sin(time * 13)));
+      }
+      for (const i of sim.items) {
+        const find = i.kind === 'prop' ? propDef(i.prop).find : undefined;
+        if (find) add(camera, i.pos, FIND_GLOW[find], GLOWS.finds, Math.max(dim, 0.5) * (0.8 + 0.2 * Math.sin(time * 2.5)));
       }
       for (const { item, pos, wrecked } of sim.town.structures) {
         const lamp = lightOf(item.kind)?.lamp;

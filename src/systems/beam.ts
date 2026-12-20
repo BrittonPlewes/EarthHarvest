@@ -46,9 +46,12 @@ export function releaseBeam(beam: BeamState): void {
   reset(beam);
 }
 
+/** How far the beam reaches to each side. */
+export const beamRadius = (ship: Ship): number => BEAM.radius * ship.stats.beamWidth;
+
 function nearest(ship: Ship, items: readonly Liftable[]): Liftable | null {
   let best: Liftable | null = null;
-  let bestDist: number = BEAM.radius;
+  let bestDist = beamRadius(ship);
   for (const item of items) {
     if (!isReachable(item)) continue;
     const d = dist2d(item.pos, ship.pos);
@@ -98,7 +101,7 @@ export function stepBeam(
   const speed = Math.hypot(ship.vel.x, ship.vel.z);
   const safeSpeed = hauling ? BEAM.haulSafeSpeed : BEAM.safeSpeed;
   beam.stability = nextStability(beam.stability, speed, dt, safeSpeed, beamSteadiness);
-  const slipped = dist2d(target.pos, ship.pos) > BEAM.radius * BEAM.slipRadiusFactor;
+  const slipped = dist2d(target.pos, ship.pos) > beamRadius(ship) * BEAM.slipRadiusFactor;
   if (beam.stability <= 0 || slipped) {
     emit({ type: 'dropped', name: target.name });
     releaseBeam(beam);

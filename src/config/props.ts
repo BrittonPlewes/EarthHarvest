@@ -1,3 +1,6 @@
+import type { FindId } from './finds';
+import type { SpillKind } from './spills';
+
 /** Loose objects the beam can pick up. `value` counts toward the quota. */
 export interface PropDef {
   name: string;
@@ -5,15 +8,26 @@ export interface PropDef {
   value: number;
   /** Half the width, height and depth of the box. */
   half: number;
+  /** What comes out when it is dropped from high enough. */
+  spills?: SpillKind;
+  /** Set for one-of-a-kind things. They stay in the hold until they are home. */
+  find?: FindId;
 }
 
 export const PROPS = {
   crate: { name: 'Crate', massKg: 60, value: 4, half: 0.65 },
   cargoBox: { name: 'Cargo box', massKg: 160, value: 12, half: 1.05 },
   hayBale: { name: 'Hay bale', massKg: 120, value: 6, half: 0.8 },
+  fuelTank: { name: 'Fuel tank', massKg: 140, value: 6, half: 0.8, spills: 'fire' },
+  septicTank: { name: 'Septic tank', massKg: 180, value: 2, half: 0.85, spills: 'slime' },
+  meteorite: { name: 'Meteorite', massKg: 260, value: 40, half: 1.15, find: 'meteorite' },
+  cube: { name: 'Humming cube', massKg: 90, value: 25, half: 0.8, find: 'cube' },
+  orb: { name: 'Whispering orb', massKg: 70, value: 25, half: 0.8, find: 'orb' },
+  idol: { name: 'Little green idol', massKg: 110, value: 25, half: 0.9, find: 'idol' },
 } as const satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;
+export const propDef = (id: PropId): PropDef => PROPS[id];
 
 export type ObstacleShape =
   | { radius: number; halfHeight: number }

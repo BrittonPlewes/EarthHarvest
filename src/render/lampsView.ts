@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { LAMP_IN_DAYLIGHT, lightOf } from '../config/lights';
+import { FIRE_LAMP, LAMP_IN_DAYLIGHT, lightOf } from '../config/lights';
 import { VIEW } from '../config/view';
 import { clamp01, dist2d, lerp, type Vec2 } from '../core/math';
-import type { Structure } from '../entities/structure';
+import type { Puddle, Structure } from '../entities/structure';
 import { isTouchDevice } from './device';
 import { lightBeams } from './lightBeams';
 
@@ -40,7 +40,7 @@ export function createLampsView(scene: THREE.Object3D, structures: readonly Stru
 
   return {
     /** `daylight` runs from 0 in the dark to 1 in full light. */
-    update(daylight: number, ship: Vec2): void {
+    update(daylight: number, ship: Vec2, puddles: readonly Puddle[], time: number): void {
       const shine = lerp(1, LAMP_IN_DAYLIGHT, daylight);
       beams.count = 0;
       for (const { structure, def, at } of lamps) {
@@ -52,10 +52,17 @@ export function createLampsView(scene: THREE.Object3D, structures: readonly Stru
       beams.instanceMatrix.needsUpdate = true;
 
       for (const l of lamps) l.distance = l.structure.wrecked ? Infinity : dist2d(l.at, ship);
-      lamps.sort((a, b) => a.distance - b.distance);
-      const next = lamps[lights.length]?.distance ?? Infinity;
+      // Fires borrow a light from the lamps while they burn.
+      const fires = puddles.filter((p) => p.kind === 'fire').map((p) => ({
+        def: { ...FIRE_LAMP, power: FIRE_LAMP.power * clamp01((p.lifeSec - p.ageSec) / 3) * (1 + 0.14 * Math.sin(time * 12) + 0.08 * Math.sin(time * 19)) },
+        reach: FIRE_LAMP.reach,
+        at: new THREE.Vector3(p.pos.x, p.pos.y + FIRE_LAMP.height, p.pos.z),
+        distance: dist2d(p.pos, ship),
+      }));
+      const sources = [...lamps, ...fires].sort((a, b) => a.distance - b.distance);
+      const next = sources[lights.length]?.distance ?? Infinity;
       lights.forEach((light, i) => {
-        const { def, at, reach, distance } = lamps[i]!;
+        const { def, at, reach, distance } = sources[i]!;
         light.intensity = distance === Infinity ? 0 : def.power * shine * clamp01((next - distance) / HANDOVER);
         light.color.set(def.color);
         light.distance = reach;

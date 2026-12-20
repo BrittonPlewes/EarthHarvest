@@ -1,4 +1,5 @@
-import { UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
+import { FINDS } from '../config/finds';
+import { EXTRA_IDS, EXTRAS, type ExtraId, UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
 import type { GameSim } from '../core/sim';
 import { nextPrice, statAt, type Earnings, type Progress } from '../systems/progression';
 
@@ -14,12 +15,12 @@ const HOW_TO_PLAY = `
   <ul class="keys-only">
     <li><kbd>Arrow keys</kbd> fly</li>
     <li><kbd>Space</kbd> hold for the tractor beam</li>
-    <li><kbd>X</kbd> drop a crate on something</li>
+    <li><kbd>X</kbd> drop a crate, or something worse</li>
   </ul>
   <ul class="touch-only">
     <li><kbd>Right thumb</kbd> drag to fly</li>
     <li><kbd>Beam button</kbd> hold for the tractor beam</li>
-    <li><kbd>Drop button</kbd> drop a crate on something</li>
+    <li><kbd>Drop button</kbd> drop a crate, or something worse</li>
   </ul>
   <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police. Stay out of the light: you're much harder to spot in the dark.</p>`;
 
@@ -106,13 +107,14 @@ export function createScreens(root: HTMLElement) {
           <p class="earned"><b class="credits">+${earned.total} credits</b>${
             earned.bonus ? `<span>including ${earned.bonus} for beating the quota</span>` : won ? '' : '<span>a quarter of the usual pay</span>'
           }</p>
+          ${sim.finds.map((id) => `<p class="new-land">You brought home a ${FINDS[id].name.toLowerCase()}. The workshop can use that.</p>`).join('')}
           ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}`,
         button: 'Upgrade your ship',
         action: next,
       });
     },
     /** `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, next: { quota: number; place: string; isNew: boolean }, saved: boolean, purchase: (id: UpgradeId) => Progress | null, go: () => void): void {
+    shop(start: Progress, next: { quota: number; place: string; isNew: boolean }, saved: boolean, purchase: (id: UpgradeId | ExtraId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -129,8 +131,28 @@ export function createScreens(root: HTMLElement) {
             <button type="button" data-buy="${id}" aria-label="${price === null ? `${u.name}, highest level` : `Buy ${u.name} for ${price} credits`}" ${price === null || price > progress.credits ? 'disabled' : ''}>${price ?? 'Max'}</button>
           </li>`;
       };
+      const extra = (id: ExtraId): string => {
+        const { name, blurb, find, price } = EXTRAS[id];
+        if (!progress.finds.includes(find)) {
+          return `<li class="upgrade locked"><div><b>???</b><small>${FINDS[find].hint}</small></div></li>`;
+        }
+        const owned = progress.extras.includes(id);
+        return `
+          <li class="upgrade">
+            <div>
+              <b>${name}</b>
+              <small>${blurb}</small>
+              <small class="stat">Made from the ${FINDS[find].name.toLowerCase()}</small>
+            </div>
+            <button type="button" data-buy="${id}" aria-label="${owned ? `${name}, built` : `Build ${name} for ${price} credits`}" ${owned || price > progress.credits ? 'disabled' : ''}>${owned ? 'Built' : price}</button>
+          </li>`;
+      };
+      // What can be built comes first. The same hint is not repeated.
+      const found = EXTRA_IDS.filter((id) => progress.finds.includes(EXTRAS[id].find));
+      const missing = EXTRA_IDS.filter((id, i) => !found.includes(id) && !EXTRA_IDS.slice(0, i).some((o) => !found.includes(o) && FINDS[EXTRAS[o].find].hint === FINDS[EXTRAS[id].find].hint));
       const list = (): string =>
-        `<p class="purse"><b class="credits">${progress.credits}</b> credits</p><ul class="shop">${UPGRADE_IDS.map(row).join('')}</ul>`;
+        `<p class="purse"><b class="credits">${progress.credits}</b> credits</p><ul class="shop">${UPGRADE_IDS.map(row).join('')}</ul>
+        <h2>Strange science</h2><ul class="shop">${[...found, ...missing].map(extra).join('')}</ul>`;
       show({
         title: 'Mothership workshop',
         bodyHtml: `<div data-list>${list()}</div>
@@ -142,7 +164,7 @@ export function createScreens(root: HTMLElement) {
       });
       const box = root.querySelector<HTMLElement>('[data-list]')!;
       box.addEventListener('click', (e) => {
-        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset['buy'] as UpgradeId | undefined;
+        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset['buy'] as UpgradeId | ExtraId | undefined;
         const after = id && purchase(id);
         if (!after) return;
         progress = after;

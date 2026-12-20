@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CROPS, ROW_SPACING, type CropId } from '../config/countryside';
+import { CRATER_RADIUS } from '../config/finds';
 import { OBSTACLES } from '../config/props';
 import { dist2d, type Vec2 } from '../core/math';
 import { createRng } from '../core/rng';
@@ -28,6 +29,7 @@ export function createCountrysideView(scene: THREE.Object3D, layout: LevelLayout
   const leafy = modelMaterial({ seeThrough: true });
   const onGround = (x: number, z: number, yaw: number, scale: number, tall = scale): THREE.Matrix4 => at(x, terrain.heightAt(x, z), z, 0, yaw, 0, scale, tall, scale);
 
+  const inCrater = (p: Vec2): boolean => layout.craters.some((c) => dist2d(c, p) < CRATER_RADIUS);
   const crops: Record<CropId, THREE.Matrix4[]> = { corn: [], wheat: [], cabbage: [] };
   for (const f of layout.fields) {
     const [c, s] = [Math.cos(f.yaw), Math.sin(f.yaw)];
@@ -40,6 +42,7 @@ export function createCountrysideView(scene: THREE.Object3D, layout: LevelLayout
       const right = row * ROW_SPACING - start;
       for (let forward = -f.length / 2 + 0.5; forward < f.length / 2 - 0.3; forward += step) {
         const [r, along] = [right + rng.range(-0.1, 0.1), forward + rng.range(-0.15, 0.15)];
+        if (inCrater({ x: f.x + c * r + s * along, z: f.z - s * r + c * along })) continue;
         const size = rng.range(0.85, 1.15);
         crops[f.crop].push(onGround(f.x + c * r + s * along, f.z - s * r + c * along, rng.range(0, 6.3), size, size * rng.range(0.9, 1.1)));
       }
@@ -63,6 +66,7 @@ export function createCountrysideView(scene: THREE.Object3D, layout: LevelLayout
     return { x: i.x, z: i.z, r: ('radius' in shape ? shape.radius : Math.hypot(shape.halfWidth, shape.halfLength)) * i.scale };
   });
   const isMeadow = (p: Vec2): boolean =>
+    !inCrater(p) &&
     roadGap(layout.road, p) > 0.8 &&
     layout.fields.every((f) => dist2d(f, p) > Math.hypot(f.width, f.length) / 2) &&
     layout.lanes.every((lane) => lane.every((l) => dist2d(l, p) > 2.6)) &&

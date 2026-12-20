@@ -29,6 +29,9 @@ export const FLASHLIGHT_EXPOSES = 0.3;
 /** The same for the searchlight of a car whose crew knows how to use it. */
 export const SPOTLIGHT_EXPOSES = 0.35;
 
+/** Burning fuel lights up the land like a lamp does. */
+export const FIRE_LAMP = { color: 0xff8a3c, height: 3.5, power: 520, reach: 34 } as const;
+
 export const lightOf = (kind: SceneryKind): LightDef | undefined => (LIGHTS as Partial<Record<SceneryKind, LightDef>>)[kind];
 
 /** Lamps look this much weaker in full daylight. */

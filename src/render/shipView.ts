@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { BEAM } from '../config/beam';
 import { SHIP } from '../config/ship';
 import { dist2d, type Vec3 } from '../core/math';
 import { isReachable } from '../entities/liftable';
@@ -24,7 +23,7 @@ const glowMaterial = (color: number, opacity: number): THREE.MeshBasicMaterial =
   });
 
 /** The saucer, its beam, the aiming circle on the ground and the stability ring. */
-export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
+export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: number) {
   const ship = new THREE.Group();
   const hullMaterial = modelMaterial();
   const hull = new THREE.Mesh(
@@ -51,7 +50,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
   ship.add(hull, dome, lights);
 
   const cone = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, BEAM.radius, 1, 28, 1, true),
+    new THREE.CylinderGeometry(0.9, radius, 1, 28, 1, true),
     glowMaterial(GREEN, 0.3),
   );
   const rings = instanced(new THREE.TorusGeometry(1, 0.035, 4, 32).rotateX(Math.PI / 2), glowMaterial(0xd6ffe0, 0.6), RINGS);
@@ -60,7 +59,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
   spot.target.position.set(0, 0, 0);
 
   const reticle = new THREE.Mesh(
-    new THREE.RingGeometry(BEAM.radius - 0.14, BEAM.radius, 48).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(radius - 0.14, radius, 48).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, depthWrite: false }),
   );
   // Flat disc under the ship: without it, judging where the ship hovers is hard.
@@ -139,12 +138,12 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain) {
         cone.scale.y = height;
         for (let i = 0; i < RINGS; i++) {
           const up = (time * 0.6 + i / RINGS) % 1;
-          rings.setMatrixAt(i, at(x, ground + up * height, z, 0, 0, 0, BEAM.radius + (0.9 - BEAM.radius) * up, 1, BEAM.radius + (0.9 - BEAM.radius) * up));
+          rings.setMatrixAt(i, at(x, ground + up * height, z, 0, 0, 0, radius + (0.9 - radius) * up, 1, radius + (0.9 - radius) * up));
         }
         rings.instanceMatrix.needsUpdate = true;
       }
 
-      const inReach = sim.liftables.some((i) => isReachable(i) && dist2d(i.pos, s.pos) <= BEAM.radius);
+      const inReach = sim.liftables.some((i) => isReachable(i) && dist2d(i.pos, s.pos) <= radius);
       drapeReticle(x, z);
       reticle.material.opacity = beam.on || inReach ? 0.95 : 0.35;
       drapeBlob(x, z);

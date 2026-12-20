@@ -43,6 +43,7 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
   const part = new THREE.Matrix4();
   const euler = new THREE.Euler();
   const coat = new THREE.Color();
+  const SLIMED = new THREE.Color(0xa3bd4a);
 
   const add = (m: THREE.InstancedMesh, place: THREE.Matrix4): void => {
     m.setMatrixAt(m.count, place);
@@ -68,6 +69,7 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
     }
     body.compose(pos, rot, one);
     coat.set(look.shirts[p.shirt] ?? 0xffffff);
+    if (p.slimed) coat.multiply(SLIMED);
     add(parts.body, body);
 
     // Head down to eat, up to look around now and then. Frightened animals look at the sky.

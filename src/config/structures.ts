@@ -47,5 +47,5 @@ export const WRECKING = {
   clearance: 1.2,
   /** How long the dust of a crash is in the air, and how far each kind can be heard. */
   burstSec: 1.8,
-  noise: { hit: 18, collapse: 26, explosion: 45 },
+  noise: { splat: 12, hit: 18, collapse: 26, explosion: 45 },
 } as const;

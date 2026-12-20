@@ -1,4 +1,4 @@
-export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed';
+export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed' | 'sick';
 
 /**
  * Angles in radians. Negative swings an arm or leg forward. Elbows bend forward (negative),
@@ -63,6 +63,13 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
       elbow = -0.5;
       hip = sin(phase * 1.8) * 0.9 * side;
       knee = 0.5 + cos(phase * 1.8) * 0.5 * side;
+    } else if (id === 'sick') {
+      // Bent over, holding their belly.
+      shoulder = -0.7;
+      spread = -0.2;
+      elbow = -1.5;
+      hip = -0.15 * side;
+      knee = 0.35;
     } else if (id === 'dazed') {
       shoulder = -0.5 * side;
       spread = 1.1;
@@ -84,6 +91,10 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
     pose.rise = abs(sin(phase * 0.5)) * 0.1 - 0.03;
     pose.twist = sin(phase * 0.25) * 0.8;
     pose.nod = sin(phase * 0.5) * 0.2;
+  }
+  if (id === 'sick') {
+    pose.lean = 0.65 + max(0, sin(phase * 0.6)) * 0.3;
+    pose.nod = 0.3;
   }
   if (id === 'aim') pose.nod = -0.5;
 }

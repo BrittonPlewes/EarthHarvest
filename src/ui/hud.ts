@@ -7,7 +7,7 @@ import type { GameSim } from '../core/sim';
 import type { Bearing } from '../render/bearing';
 import { brightness, clockLabel } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
-import { cargoMass } from '../systems/payload';
+import { cargoMass, nextCrate } from '../systems/payload';
 
 const TOAST_MS = 2200;
 const ARROW_MARGIN = 56;
@@ -28,6 +28,12 @@ function messageFor(e: SimEvent): string | null {
       return 'No room aboard. Unload at the mothership';
     case 'too-heavy':
       return `${e.name} is too heavy to keep. Let go to drop it`;
+    case 'tank-burst':
+      return e.spill === 'fire' ? 'Boom! Stay out of the firelight' : 'Splat! Nobody in that stink can see, shoot or call';
+    case 'found':
+      return `A ${e.name.toLowerCase()}! Take it to the mothership`;
+    case 'find-secured':
+      return `${e.name} secured! The workshop can build something new`;
     case 'structure-damaged':
     case 'vehicle-damaged':
       return `${e.name} damaged`;
@@ -79,7 +85,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="bar"><i data-id="quotaBar"></i></div>
       <div class="row"><span>Hold</span><b data-id="hold"></b></div>
       <div class="bar hold"><i data-id="holdBar"></i></div>
-      <div class="row" data-id="crates" hidden><span>Crates <kbd>X</kbd></span><b data-id="crateCount"></b></div>
+      <div class="row" data-id="crates" hidden><span>Drop <kbd>X</kbd></span><b data-id="crateCount"></b></div>
       <div class="row"><span>Hull</span><b data-id="hull"></b></div>
       <div class="bar hull"><i data-id="hullBar"></i></div>
     </div>
@@ -177,10 +183,10 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
-      const crates = sim.cargo.filter((c) => c.prop).length;
-      ui.crates.hidden = crates === 0;
-      text(ui.crateCount, `${crates}`);
-      document.body.classList.toggle('has-crates', crates > 0);
+      const next = sim.cargo[nextCrate(sim.cargo)];
+      ui.crates.hidden = !next;
+      text(ui.crateCount, next?.name ?? '');
+      document.body.classList.toggle('has-crates', next !== undefined);
       const hull = sim.ship.hull / sim.ship.stats.hull;
       text(ui.hull, `${Math.ceil(hull * 100)}%`);
       fill(ui.hullBar, hull);

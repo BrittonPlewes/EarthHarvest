@@ -1,5 +1,6 @@
 import './ui/style.css';
 import { LANDS } from './config/level';
+import { EXTRAS, type ExtraId, type UpgradeId } from './config/progression';
 import { VIEW } from './config/view';
 import { createFixedStepper } from './core/loop';
 import { browserStore, loadGame, saveGame } from './core/save';
@@ -12,6 +13,7 @@ import { GameRenderer } from './render/gameRenderer';
 import {
   afterNight,
   buy,
+  buyExtra,
   earnings,
   landFor,
   newProgress,
@@ -24,6 +26,8 @@ import {
 import { createDebugOverlay } from './ui/debugOverlay';
 import { createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
+
+const isExtra = (id: UpgradeId | ExtraId): id is ExtraId => id in EXTRAS;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -56,7 +60,8 @@ async function start(): Promise<void> {
     new GameSim(
       nightLevel(landOf(progress.night).level, progress.night),
       Number.isFinite(forced) ? Math.trunc(forced) : nightSeed(progress),
-      shipStats(progress.upgrades),
+      shipStats(progress.upgrades, progress.extras),
+      progress.finds,
     );
 
   const renderer = new GameRenderer(byId<HTMLCanvasElement>('view'));
@@ -83,14 +88,14 @@ async function start(): Promise<void> {
     const won = sim.status === 'won';
     const earned = earnings(sim.deliveredValue, sim.level.quota, won);
     // Saved right away, so closing the game on the result screen loses nothing.
-    keep(afterNight(progress, earned, won));
+    keep(afterNight(progress, earned, won, sim.finds));
     screens.result(sim, earned, openShop);
   };
   const openShop = (): void => {
     const { level, isNew } = landOf(progress.night);
     const next = { quota: nightLevel(level, progress.night).quota, place: level.name, isNew };
     screens.shop(progress, next, canSave, (id) => {
-      const after = buy(progress, id);
+      const after = isExtra(id) ? buyExtra(progress, id) : buy(progress, id);
       if (after) keep(after);
       return after;
     }, playNight);

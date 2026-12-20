@@ -38,6 +38,8 @@ export interface Pursuer extends LiftableBase {
   fallSec: number;
   /** The crew is shaken and does nothing for this long. */
   stunSec: number;
+  /** The windshield is covered: they see nothing for this long. */
+  blindSec: number;
   /** Seconds since it was put out of action. */
   outSec: number;
   /** Counts up while stopping to let the crew out, or while waiting for them. */

@@ -24,7 +24,7 @@ export function stepHidden(p: PersonEntity, world: NpcWorld, dt: number): void {
   const { npc } = p;
   if (npc.callingSec !== null) {
     npc.callingSec += dt;
-    if (npc.callingSec < (getArchetype(npc.archetype).callSec ?? HEAT.callSec)) return;
+    if (npc.callingSec < (getArchetype(npc.archetype).callSec ?? HEAT.callSec) * world.callTime) return;
     npc.callingSec = null;
     world.reportCall(p.pos);
     world.emit({ type: 'called', name: p.name });

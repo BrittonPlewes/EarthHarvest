@@ -24,6 +24,8 @@ export const SHIP = {
   hull: 100,
   /** Hull restored per second while docked at the mothership, which also shields the ship. */
   repairPerSec: 18,
+  /** A hull that heals by itself starts this long after the last hit. */
+  selfRepairDelaySec: 5,
   /** Bullets passing this close to the middle of the ship hit it. */
   hitRadius: 2.6,
   /** How long a crash takes, from the last hit to the result screen. */

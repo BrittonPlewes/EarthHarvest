@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { VIEW } from '../config/view';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
+import { beamRadius } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
 import { createAnimalsView } from './animalsView';
@@ -21,6 +22,7 @@ import { createPropsView } from './propsView';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
 import { createSharpness } from './sharpness';
+import { createSpillsView } from './spillsView';
 import { createShipView } from './shipView';
 import { createViewArea } from './viewArea';
 import { createWreckingView } from './wreckingView';
@@ -80,9 +82,10 @@ export class GameRenderer {
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
       this.level.animals.update(sim.items, alpha, this.time, this.view);
-      this.level.lamps.update(brightness(sim.progress), this.shipPos);
+      this.level.lamps.update(brightness(sim.progress), this.shipPos, sim.town.puddles, this.time);
       this.level.glows.update(sim, this.follow.camera, this.time);
       this.level.wrecking.update(sim, this.time);
+      this.level.spills.update(sim, this.time);
       this.level.mothership.update(sim, this.time);
     }
     this.debug.update(sim.world);
@@ -118,13 +121,14 @@ export class GameRenderer {
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       animals: createAnimalsView(root, sim.items, sim.terrain),
-      props: createPropsView(root, sim.layout.props.length),
+      props: createPropsView(root, sim.layout.props.length + sim.layout.secrets.length),
       markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
       lamps: createLampsView(root, sim.town.structures),
       glows: createGlowsView(root),
       wrecking: createWreckingView(root),
-      ship: createShipView(root, sim.terrain),
+      spills: createSpillsView(root, sim.terrain, sim.layout.craters),
+      ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
       mothership: createMothershipView(
         root,
         sim.level.mothership,

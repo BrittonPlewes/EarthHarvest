@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { PROPS, type PropId } from '../config/props';
 import type { Liftable } from '../entities/liftable';
-import { at, instanced, merged, painted } from './geometry';
+import { at, drawn, instanced, merged, painted } from './geometry';
 import { modelMaterial } from './modelMaterial';
 import { hayBale } from './models/farm';
+import { cube, fuelTank, idol, meteorite, orb, septicTank } from './models/specials';
 import { interpolate } from './interpolate';
 
 /** A box of half-size 1 with chunky edges. Instances scale it to their real size. */
@@ -24,6 +25,12 @@ const MODELS: Record<PropId, () => THREE.BufferGeometry> = {
   crate: () => boxGeometry(0xc98d4b, 0x8a5a2c),
   cargoBox: () => boxGeometry(0x3f8f8a, 0xe8c14a),
   hayBale,
+  fuelTank,
+  septicTank,
+  meteorite,
+  cube,
+  orb,
+  idol,
 };
 
 export function createPropsView(scene: THREE.Object3D, capacity: number) {
@@ -49,7 +56,7 @@ export function createPropsView(scene: THREE.Object3D, capacity: number) {
           mesh.setMatrixAt(n++, matrix.compose(pos, rot, scale.setScalar(PROPS[id].half)));
         }
         mesh.count = n;
-        mesh.instanceMatrix.needsUpdate = true;
+        drawn(mesh);
       }
     },
   };

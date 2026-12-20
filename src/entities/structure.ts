@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import type { SpillKind } from '../config/spills';
 import type { StructureDef } from '../config/structures';
 import type { Vec3 } from '../core/math';
 import type { Shelter } from '../systems/npc/npcWorld';
@@ -24,18 +25,33 @@ export interface Structure {
 /** A crash that just happened: it throws up dust and makes noise. */
 export interface Burst {
   id: number;
-  kind: 'hit' | 'collapse' | 'explosion';
+  kind: 'hit' | 'collapse' | 'explosion' | 'splat';
   pos: Vec3;
   /** Roughly how wide it is, in meters. */
   size: number;
   ageSec: number;
 }
 
+/** What a broken tank leaves behind for a while: a fire, or a stinking cloud. */
+export interface Puddle {
+  id: number;
+  kind: SpillKind;
+  pos: Vec3;
+  /** The building it landed on, if it is up on a roof. */
+  on: Structure | null;
+  radius: number;
+  ageSec: number;
+  lifeSec: number;
+  /** Since a fire last did damage. */
+  tickSec: number;
+}
+
 /** Everything that can be wrecked, and the crashes of the last moments. */
 export interface Town {
   structures: Structure[];
   bursts: Burst[];
+  puddles: Puddle[];
   nextBurst: number;
 }
 
-export const createTown = (): Town => ({ structures: [], bursts: [], nextBurst: 0 });
+export const createTown = (): Town => ({ structures: [], bursts: [], puddles: [], nextBurst: 0 });

@@ -1,3 +1,4 @@
+import type { SpillKind } from '../config/spills';
 import type { Force } from '../config/pursuers';
 
 /** Things the simulation reports, for the HUD (and later audio) to react to. */
@@ -11,6 +12,9 @@ export type SimEvent =
   | { type: 'vehicle-wrecked'; name: string }
   | { type: 'vehicle-stranded'; name: string }
   | { type: 'crate-dropped'; name: string }
+  | { type: 'tank-burst'; name: string; spill: SpillKind }
+  | { type: 'found'; name: string }
+  | { type: 'find-secured'; name: string }
   | { type: 'structure-damaged'; name: string }
   | { type: 'structure-wrecked'; name: string; people: number }
   | { type: 'hid'; name: string; place: string }

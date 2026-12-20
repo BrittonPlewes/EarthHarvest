@@ -183,6 +183,7 @@ export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain,
     restSec: 0,
     fallSec: 0,
     stunSec: 0,
+    blindSec: 0,
     outSec: 0,
     def: defId,
     tier: null,
@@ -208,6 +209,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   const { ship, dt, rng } = ctx;
   const distance = dist2d(p.pos, ship.pos);
   p.sees = false;
+  p.blindSec = Math.max(0, p.blindSec - dt);
 
   if (p.air === 'falling') stepFalling(state, p, ctx);
   if (p.loose) {
@@ -223,7 +225,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   }
   if (p.mode !== 'leaving') {
     const visible =
-      !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
+      p.blindSec === 0 && !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
     p.sees = visible;
     p.sighting = clamp01(p.sighting + (visible ? dt / def.spotSec : -dt / def.loseSec));
     if (p.mode === 'searching' && p.sighting >= 1) {
@@ -283,8 +285,8 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   }
 
   const holding = stepCrew(state, p, def, distance, ctx);
-  if (p.mode === 'chasing') shootFromBed(state, p, def, ctx);
-  drive(p, def, holding, ctx, alerted);
+  if (p.mode === 'chasing' && p.blindSec === 0) shootFromBed(state, p, def, ctx);
+  drive(p, def, holding || p.blindSec > 0, ctx, alerted);
 }
 
 /** A search starts where the ship must have gone, had it kept going for this long. */
@@ -342,7 +344,7 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
   p.crewSec += dt;
   for (const o of [...p.officers]) {
     const { person } = o;
-    if (person.npc.mode !== 'walking') continue; // in the beam, falling, or dazed
+    if (person.npc.mode !== 'walking' || person.npc.sickSec > 0) continue; // in the beam, falling, dazed, or gagging
     if (recall) {
       person.npc.orders = { goal: p.pos, aiming: false };
       const close = dist2d(person.pos, p.pos) < DRIVING.boardRadius;

@@ -1,4 +1,5 @@
-import { UPGRADE_IDS, UPGRADES } from '../config/progression';
+import { FIND_IDS } from '../config/finds';
+import { EXTRA_IDS, UPGRADE_IDS, UPGRADES } from '../config/progression';
 import { newProgress, type Progress } from '../systems/progression';
 
 const KEY = 'ufo-harvest-save';
@@ -52,6 +53,9 @@ export function parseSave(text: string): Progress | null {
   progress.night = Math.max(1, count(data['night'], 1));
   const upgrades = isObject(data['upgrades']) ? data['upgrades'] : {};
   for (const id of UPGRADE_IDS) progress.upgrades[id] = count(upgrades[id], 0, UPGRADES[id].prices.length);
+  const known = <T extends string>(ids: readonly T[], list: unknown): T[] => (Array.isArray(list) ? ids.filter((id) => list.includes(id)) : []);
+  progress.finds = known(FIND_IDS, data['finds']); // missing in saves from before there were any
+  progress.extras = known(EXTRA_IDS, data['extras']);
   return progress;
 }
 
