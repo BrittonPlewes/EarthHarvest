@@ -551,6 +551,49 @@ button {
 .touch .stats kbd {
   display: none;
 }
+.bar.disguise i {
+  background: #a97bff;
+}
+.bar.disguise {
+  margin-bottom: 8px;
+}
+.disguise-button {
+  position: absolute;
+  left: calc(var(--safe-l) + 30px);
+  bottom: calc(var(--safe-b) + 146px);
+  display: none;
+  width: 76px;
+  height: 76px;
+  border: 3px solid #a97bff;
+  border-radius: 50%;
+  background: rgb(169 123 255 / 0.2);
+  font-weight: 800;
+  font-size: 15px;
+  opacity: 0.45;
+  touch-action: none;
+}
+/* Only there for those who own a disguise, and bright while it can be used. */
+.has-disguise .disguise-button {
+  display: block;
+}
+.disguise-ready .disguise-button,
+.disguised .disguise-button {
+  opacity: 1;
+}
+.disguised .disguise-button,
+.disguise-button.active {
+  background: #a97bff;
+  color: var(--night);
+}
+/* Keep messages clear of that button too. */
+@media (max-width: 639px) {
+  .touch.has-disguise .toast {
+    bottom: calc(var(--safe-b) + 234px);
+  }
+  .touch.has-disguise .beam-meter {
+    bottom: calc(var(--safe-b) + 292px);
+  }
+}
 .stats [data-id='crates'] {
   margin-bottom: 6px;
 }

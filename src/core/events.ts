@@ -1,6 +1,11 @@
 import type { SpillKind } from '../config/spills';
 import type { Force } from '../config/pursuers';
 
+/** What ended a disguise. */
+export type DisguiseBreak = 'done' | 'beam' | 'drop' | 'moved' | 'hit' | 'skeptic' | 'empty';
+/** Why it couldn't be put on. */
+export type DisguiseRefusal = 'beam' | 'watched' | 'charging' | 'moving';
+
 /** Things the simulation reports, for the HUD (and later audio) to react to. */
 export type SimEvent =
   | { type: 'lift-started'; name: string }
@@ -21,6 +26,10 @@ export type SimEvent =
   | { type: 'unloaded'; name: string; value: number }
   | { type: 'quota-met' }
   | { type: 'called'; name: string }
+  | { type: 'filmed'; name: string }
+  | { type: 'disguise-on'; name: string }
+  | { type: 'disguise-off'; name: string; why: DisguiseBreak; by?: string }
+  | { type: 'disguise-refused'; why: DisguiseRefusal }
   | { type: 'fbi-called' }
   | { type: 'pursuer-arrived'; name: string; force: Force }
   | { type: 'spotted'; by: Force }

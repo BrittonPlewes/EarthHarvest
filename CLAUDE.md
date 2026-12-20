@@ -26,7 +26,10 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - `?night=7` tries out a night with a typical ship for that point. Nothing is saved.
 - Phase 6, step 4 (special objects) is built. Tanks (`spills` in `src/config/props.ts`, numbers in `src/config/spills.ts`, rules in `src/systems/spills.ts`) break when dropped from high enough or when something explodes next to them. Fuel explodes and leaves a fire that eats away at buildings and lights up the ship. Sewage leaves a cloud in which people gag (`sickSec`) and cars are blind (`blindSec`), and whoever was covered in it is worth half.
 - Rare finds (`src/config/finds.ts`): a glowing meteorite in a field on some nights from night 3, and three artifacts hidden in barns, which come out when the barn is wrecked. Each is found once. Bringing one to the mothership makes one extra available in the workshop (`EXTRAS` in `src/config/progression.ts`; `finds` and `extras` in the save). Where they and the tanks go is `specials` in `src/config/level.ts` and `src/world/specials.ts`, which comes last so the rest of a map stays the same. Finds can't be dropped from the hold.
-- Phase 6 is done. Next: a round of balancing at some point, then Phase 7.
+- Phase 6 is done.
+- Phase 7 (disguises) is built. The workshop sells a cloud (must hold still) and a blimp (drifts slowly); numbers are in `src/config/disguises.ts`, rules in `src/systems/disguise.ts`, looks in `src/render/disguiseView.ts`. While `GameSim.disguisedAs` is set, nobody sees the ship, and people even come out of hiding. It is broken by the beam, dropping things, moving too fast, a hit, an empty charge, or a `skeptic` (armed farmers, the FBI, UFO hunters) inside the purple ring. It can't be put on while a pursuer, gun or camera is on the ship.
+- UFO hunters (`ufoHunter`) come in pairs from nights 4, 7 and 10 (`NIGHTS.seekers`). They walk up to odd clouds and film the ship, and the tape goes to the police (`src/systems/npc/behaviors/investigate.ts`).
+- Next: a round of balancing at some point, then Phase 8.
 - Only the lamps nearest the ship use real lights (`VIEW.maxLamps`: 6, or 3 on phones), so levels can have as many lamps as they like.
 - Speed on phones: simpler crops without shadows, shadows redrawn every other frame, and a resolution that goes down by itself when frames take too long (`src/render/sharpness.ts`, `SHARPNESS`). Britton's test phone is a Pixel 4a. `?debug` shows frames per second and the sharpness.
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
@@ -56,7 +59,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 | Move ship | Arrow keys | On-screen virtual joypad (right thumb) |
 | Tractor beam | Trigger button (hold), default Space | On-screen beam button (left thumb) |
 | Drop a crate from the hold | X | On-screen drop button (only while carrying crates) |
-| Disguise (later) | Key TBD | On-screen button |
+| Disguise on or off | C | On-screen hide button (only with a disguise) |
 
 Keep input behind an abstraction (`InputState` with `move: Vec2`, `beam: boolean`, …) so keyboard, touch and future gamepad all feed the same game logic.
 
@@ -100,7 +103,7 @@ NPC variety should grow with each biome, so NPCs are built from **archetypes def
   5. **Men in Black:** space-age tech, possibly their own UFOs.
   - Which tiers can appear depends on the biome (militia mostly in rural areas). Pursuers are archetypes too, so new tiers or biome-specific responders (park rangers, the National Guard) are just data. Hostiles can **shoot you down**.
 
-### Disguises (later levels)
+### Disguises
 - Temporarily look like something mundane: a cloud, a blimp, etc.
 - **Broken by:** moving, letting a skeptic get too close, or using the beam. Anything that breaks the illusion.
 

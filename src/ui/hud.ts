@@ -1,7 +1,8 @@
 import { LIT_UP } from '../config/lights';
 import { STRUCTURES } from '../config/structures';
 import { getPursuer, type Force } from '../config/pursuers';
-import type { SimEvent } from '../core/events';
+import { DISGUISE, DISGUISES } from '../config/disguises';
+import type { DisguiseBreak, DisguiseRefusal, SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import type { Bearing } from '../render/bearing';
@@ -16,7 +17,23 @@ const ARROW_MARGIN_TOP = 176;
 /** Keeps it above the messages at the bottom, and above the thumb controls on an upright phone. */
 const ARROW_MARGIN_BOTTOM = { normal: 150, uprightPhone: 300 };
 /** Events that are bad news for the player. */
-const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'filmed', 'disguise-refused', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
+
+/** What gave the ship away. */
+const GAVE_AWAY: Readonly<Record<Exclude<DisguiseBreak, 'skeptic'>, string | null>> = {
+  done: null,
+  beam: 'The beam gave you away',
+  drop: "Clouds and blimps don't drop things! Disguise gone",
+  moved: 'Too fast! The disguise is gone',
+  hit: 'A hit broke your disguise',
+  empty: 'The disguise has run out',
+};
+const REFUSED: Readonly<Record<DisguiseRefusal, string>> = {
+  beam: 'Finish beaming first',
+  watched: "Not while they're watching! Get out of sight first",
+  charging: 'The disguise is still charging',
+  moving: 'Slow down before you put on a disguise',
+};
 
 function messageFor(e: SimEvent): string | null {
   switch (e.type) {
@@ -53,6 +70,14 @@ function messageFor(e: SimEvent): string | null {
       return 'Quota met! Keep going, or head home';
     case 'called':
       return `${e.name} called the police`;
+    case 'filmed':
+      return `A ${e.name} sent their video of you to the police`;
+    case 'disguise-on':
+      return `You look just like a ${e.name.toLowerCase()}`;
+    case 'disguise-off':
+      return e.why === 'skeptic' ? `${e.by}: "That's no ${e.name.toLowerCase()}!"` : GAVE_AWAY[e.why];
+    case 'disguise-refused':
+      return REFUSED[e.why];
     case 'fbi-called':
       return 'Too much noise! The FBI is on its way';
     case 'pursuer-arrived':
@@ -86,6 +111,8 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="row"><span>Hold</span><b data-id="hold"></b></div>
       <div class="bar hold"><i data-id="holdBar"></i></div>
       <div class="row" data-id="crates" hidden><span>Drop <kbd>X</kbd></span><b data-id="crateCount"></b></div>
+      <div data-id="disguise" hidden><div class="row"><span><span data-id="disguiseName"></span> <kbd>C</kbd></span><b data-id="disguiseState"></b></div>
+      <div class="bar disguise"><i data-id="disguiseBar"></i></div></div>
       <div class="row"><span>Hull</span><b data-id="hull"></b></div>
       <div class="bar hull"><i data-id="hullBar"></i></div>
     </div>
@@ -114,6 +141,10 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     holdBar: el('holdBar'),
     crates: el('crates'),
     crateCount: el('crateCount'),
+    disguise: el('disguise'),
+    disguiseName: el('disguiseName'),
+    disguiseState: el('disguiseState'),
+    disguiseBar: el('disguiseBar'),
     hull: el('hull'),
     hullBar: el('hullBar'),
     dots: el('dots'),
@@ -187,6 +218,17 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       ui.crates.hidden = !next;
       text(ui.crateCount, next?.name ?? '');
       document.body.classList.toggle('has-crates', next !== undefined);
+      const { id, on, charge, coolSec } = sim.disguise;
+      const ready = coolSec === 0 && charge >= DISGUISE.minCharge;
+      ui.disguise.hidden = id === null;
+      if (id) {
+        text(ui.disguiseName, DISGUISES[id].name);
+        text(ui.disguiseState, on ? 'On' : ready ? 'Ready' : 'Charging');
+        fill(ui.disguiseBar, charge);
+      }
+      document.body.classList.toggle('has-disguise', id !== null);
+      document.body.classList.toggle('disguised', on);
+      document.body.classList.toggle('disguise-ready', ready);
       const hull = sim.ship.hull / sim.ship.stats.hull;
       text(ui.hull, `${Math.ceil(hull * 100)}%`);
       fill(ui.hullBar, hull);

@@ -36,7 +36,7 @@ export interface NpcState {
   /** Where they want to face. Those who turn slowly get there a bit later. */
   heading: number;
   /** What they do with their body while standing still. Set by behaviors each step. */
-  gesture: 'dance' | 'wave' | 'aim' | 'graze' | 'sick' | null;
+  gesture: 'dance' | 'wave' | 'aim' | 'graze' | 'sick' | 'film' | null;
   wander: { target: Vec2 | null; waitSec: number; walkSec: number };
   /** For officers: where to go and what to look at. Set by the pursuit system. */
   orders: { goal: Vec2 | null; aiming: boolean } | null;
@@ -46,6 +46,8 @@ export interface NpcState {
   sickSec: number;
   /** For those with a gun of their own. */
   reloadSec: number;
+  /** Seconds of the ship on tape. Below zero while they are busy sending it. */
+  filmSec: number;
   /** Steering around obstacles. */
   detour: { blockedSec: number; sec: number; angle: number };
 }

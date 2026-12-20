@@ -190,6 +190,16 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
         painted(roundBox(0.065, 0.32, 0.13, 0.03), 0x9a6238, at(0, -0.1, 0.02, 0.18), SATIN),
       ]),
   },
+  camera: {
+    held: true,
+    make: () =>
+      merged([
+        painted(roundBox(0.15, 0.2, 0.28, 0.04, 2), 0x2b2c38, at(0, -0.36, 0.02), SATIN),
+        bar([0, -0.44, 0.02], [0, -0.56, 0.02], 0.055, 0x15161e, SATIN, 0.065, 12),
+        painted(ball(0.05, 8), 0x8fc4ff, at(0, -0.55, 0.02), GLASS),
+        painted(ball(0.026, 6), 0xff4030, at(0.05, -0.45, 0.13), NEON),
+      ]),
+  },
   flashlight: {
     held: true,
     make: () =>

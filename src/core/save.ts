@@ -1,3 +1,4 @@
+import { DISGUISE_IDS } from '../config/disguises';
 import { FIND_IDS } from '../config/finds';
 import { EXTRA_IDS, UPGRADE_IDS, UPGRADES } from '../config/progression';
 import { newProgress, type Progress } from '../systems/progression';
@@ -56,6 +57,8 @@ export function parseSave(text: string): Progress | null {
   const known = <T extends string>(ids: readonly T[], list: unknown): T[] => (Array.isArray(list) ? ids.filter((id) => list.includes(id)) : []);
   progress.finds = known(FIND_IDS, data['finds']); // missing in saves from before there were any
   progress.extras = known(EXTRA_IDS, data['extras']);
+  progress.disguises = known(DISGUISE_IDS, data['disguises']);
+  progress.disguise = progress.disguises.find((id) => id === data['disguise']) ?? progress.disguises[0] ?? null;
   return progress;
 }
 

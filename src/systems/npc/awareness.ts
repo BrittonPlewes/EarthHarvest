@@ -21,9 +21,9 @@ export function nextLevel(current: AwarenessLevel, awareness: number): Awareness
 export const alarmCeiling = (closeness: number): number =>
   lerp(AWARENESS.ceiling.far, 1, clamp01(closeness / AWARENESS.ceiling.panicCloseness));
 
-/** Whether the ship is far enough away to think about coming out. */
+/** Whether the ship is far enough away to think about coming out. A harmless cloud is fine too. */
 export const isSafe = (p: PersonEntity, world: NpcWorld): boolean =>
-  dist2d(p.pos, world.ship) >= AWARENESS.comeOut.distance;
+  world.disguise !== null || dist2d(p.pos, world.ship) >= AWARENESS.comeOut.distance;
 
 export function stepAwareness(p: PersonEntity, archetype: NpcArchetype, world: NpcWorld, dt: number): void {
   const { npc } = p;

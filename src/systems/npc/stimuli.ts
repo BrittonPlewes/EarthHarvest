@@ -35,6 +35,7 @@ function sight(p: PersonEntity, w: NpcWorld): number {
 /** Register new stimuli here. Each archetype can react to them more or less strongly. */
 export const STIMULI = {
   ship: (p, w) => {
+    if (w.disguise) return NOTHING;
     const c = AWARENESS.ship;
     const radius = sight(p, w);
     if (hidden(p, w.ship, radius, w)) return NOTHING;

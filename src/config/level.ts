@@ -43,6 +43,8 @@ export interface LevelConfig {
     onlookers: readonly string[];
     /** Chance that something is hidden in one of the barns. */
     artifactChance: number;
+    /** Those who look for strange things, in groups of this many, and how many groups there are. */
+    seekers: { archetype: string; together: number; groups: number };
   };
   /** Single things scattered over the map. Placed in this order. */
   scenery: Partial<Record<SceneryKind, number>>;
@@ -101,6 +103,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     meteoriteChance: 0,
     onlookers: ['hiker', 'hiker'],
     artifactChance: 0,
+    seekers: { archetype: 'ufoHunter', together: 2, groups: 0 },
   },
   scenery: { rock: 70, cactus: 110 },
   mesas: [
@@ -189,6 +192,7 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     meteoriteChance: 0,
     onlookers: ['armedFarmer', 'farmer'],
     artifactChance: 0.65,
+    seekers: { archetype: 'ufoHunter', together: 2, groups: 0 },
   },
   scenery: { oak: 26, pine: 12 },
   mesas: [],

@@ -7,7 +7,7 @@ import type { StimulusId } from '../../systems/npc/stimuli';
 export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'suit';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
@@ -44,6 +44,10 @@ export interface NpcArchetype {
     /** They only chase the ship while it is this close to their home. */
     guardRadius: number;
   };
+  /** Knows that clouds don't hover: sees through a disguise from nearby (`seeThrough` in `disguises.ts`). */
+  skeptic?: boolean;
+  /** Films the ship from within this range. After this long there is enough on tape to send to the police. */
+  camera?: { range: number; needSec: number; restSec: number };
   /** How fast they turn around, in radians per second. Instantly, if not given. */
   turnRate?: number;
   /** Set for animals. */
@@ -101,6 +105,15 @@ const ARMED: NpcArchetype['behaviors'] = {
   suspicious: ['stare'],
   alarmed: ['takeAim', 'stare'],
   aware: ['defend', 'stare'],
+};
+
+/** They have waited for this all their lives: they walk up to anything strange, and get it on tape. */
+const SEEKING: NpcArchetype['behaviors'] = {
+  relaxed: ['investigate', 'wander'],
+  curious: ['investigate', 'wander'],
+  suspicious: ['film', 'investigate', 'stare'],
+  alarmed: ['film', 'investigate', 'stare'],
+  aware: ['film', 'investigate', 'stare'],
 };
 
 /** Trained people who do as they are told, however frightening things get. */
@@ -195,6 +208,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     turnRate: 5,
     // A cloud of pellets: every shot is likely to hit a ship that stays put, but each pellet only scratches it.
     gun: { range: 17, everySec: 3, damage: 1.5, bulletSpeed: 30, spread: 3, lead: 0.4, pellets: 5, aimSec: 1.2, guardRadius: 32 },
+    skeptic: true,
     behaviors: ARMED,
     look: { shirts: [0x7a3b34, 0x4a5f3a, 0x5a4a3a], pants: [0x35507f, 0x4a4a55], scale: 1.14, build: 1.2, hair: [['short', 'beard']], headwear: 'huntingCap', gear: ['shotgun'] },
   },
@@ -210,6 +224,22 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [1, 5],
     behaviors: CIVILIAN,
     look: { shirts: [0x6f9fd8, 0xe88fa0, 0xf2d06b, 0x8fc4a0, 0xb48fd8, 0xf4efe6], pants: [0x3d4a6a, 0x7a5f4a, 0x5a5a66, 0x8a4a5a], scale: 1, build: 1, hair: [['short'], ['ponytail'], ['long'], ['short', 'beard']] },
+  },
+  // Not afraid of the ship at all, which makes them easy to catch, but they are the ones a disguise has to fear.
+  ufoHunter: {
+    name: 'UFO hunter',
+    massKg: 75,
+    value: 25,
+    walkSpeed: 2.2,
+    runSpeed: 4.6,
+    senses: { ship: 1.8, beam: 1.6, witness: 1, crash: 1, crowd: 0.6 },
+    shelterRange: 0,
+    wanderRadius: 40,
+    pauseSec: [1, 3],
+    skeptic: true,
+    camera: { range: 22, needSec: 7, restSec: 25 },
+    behaviors: SEEKING,
+    look: { shirts: [0xc9a46a, 0x3f4a5f], pants: [0x2f3446, 0x4a4038], scale: 1.1, build: 0.98, hair: [['short'], ['long'], ['ponytail']], gear: ['camera', 'backpack'] },
   },
   // Truckers who picked up their guns. Same build, so one can turn into the other.
   militia: {
@@ -248,6 +278,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     shelterRange: 0,
     wanderRadius: 0,
     pauseSec: [0, 0],
+    skeptic: true,
     behaviors: ON_DUTY,
     look: { shirts: [0x2c3040], pants: [0x262a38], scale: 1.12, build: 1, hair: [['short'], ['ponytail']], headwear: 'shades', gear: ['suit', 'pistol'] },
   },

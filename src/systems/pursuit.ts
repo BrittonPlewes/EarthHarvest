@@ -63,6 +63,8 @@ export interface PursuitContext {
   docked: boolean;
   /** How well lit the ship is, 0..1. */
   exposure: number;
+  /** Looks like something else, so nobody goes after it. */
+  disguised: boolean;
   rng: Rng;
   emit: (e: SimEvent) => void;
   dt: number;
@@ -225,7 +227,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   }
   if (p.mode !== 'leaving') {
     const visible =
-      p.blindSec === 0 && !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
+      p.blindSec === 0 && !ctx.docked && !ctx.disguised && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
     p.sees = visible;
     p.sighting = clamp01(p.sighting + (visible ? dt / def.spotSec : -dt / def.loseSec));
     if (p.mode === 'searching' && p.sighting >= 1) {
@@ -305,7 +307,7 @@ function sweepOf(state: PursuitState, p: Pursuer, team: NonNullable<PursuerDef['
 /** Gunners in the back of a truck fire whenever the ship is in reach, also while driving. */
 function shootFromBed(state: PursuitState, p: Pursuer, def: PursuerDef, ctx: PursuitContext): void {
   const { ship, rng, dt } = ctx;
-  if (!def.bed || ship.hull <= 0) return;
+  if (!def.bed || ship.hull <= 0 || ctx.disguised) return;
   for (const { rider, spot } of gunnersOf(p)) {
     const from = spotInWorld(p, spot);
     if (dist2d(from, ship.pos) >= def.gun.range || ctx.terrain.blocks(from, ship.pos)) continue;
@@ -360,10 +362,11 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
     // Run into range, then stand still to aim and shoot.
     const inRange =
       ship.hull > 0 &&
+      !ctx.disguised &&
       dist2d(person.pos, ship.pos) < def.gun.range &&
       !ctx.terrain.blocks(person.pos, ship.pos);
     // Without a car they only follow a ship that stays close.
-    const follow = !inRange && dist2d(person.pos, ship.pos) < def.recallRange;
+    const follow = !inRange && !ctx.disguised && dist2d(person.pos, ship.pos) < def.recallRange;
     person.npc.orders = { goal: follow ? { x: ship.pos.x, z: ship.pos.z } : null, aiming: inRange };
     if (!inRange) continue;
     o.reloadSec -= dt;

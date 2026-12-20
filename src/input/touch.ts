@@ -4,20 +4,23 @@ import { createPress, type InputSource } from './InputState';
 const STICK_RANGE_PX = 52;
 const DEAD_ZONE = 0.12;
 
-/** Floating joypad (appears under the right thumb) and beam and drop buttons for the left thumb. */
+/** Floating joypad (appears under the right thumb) and beam, drop and disguise buttons for the left thumb. */
 export function createTouchInput(root: HTMLElement): InputSource {
   root.innerHTML = `
     <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
     <button class="beam-button" type="button" tabindex="-1" aria-label="Tractor beam (hold)">BEAM</button>
-    <button class="drop-button" type="button" tabindex="-1" aria-label="Drop a crate">DROP</button>`;
+    <button class="drop-button" type="button" tabindex="-1" aria-label="Drop a crate">DROP</button>
+    <button class="disguise-button" type="button" tabindex="-1" aria-label="Disguise">HIDE</button>`;
   const zone = root.querySelector<HTMLElement>('.stick-zone')!;
   const stick = root.querySelector<HTMLElement>('.stick')!;
   const knob = root.querySelector<HTMLElement>('.knob')!;
   const button = root.querySelector<HTMLElement>('.beam-button')!;
 
   const dropButton = root.querySelector<HTMLElement>('.drop-button')!;
+  const disguiseButton = root.querySelector<HTMLElement>('.disguise-button')!;
 
   const drop = createPress();
+  const disguise = createPress();
   let move = { x: 0, z: 0 };
   let beam = false;
   let stickPointer: number | null = null;
@@ -33,6 +36,11 @@ export function createTouchInput(root: HTMLElement): InputSource {
     if (on) drop.down();
     else drop.up();
     dropButton.classList.toggle('active', on);
+  };
+  const setDisguise = (on: boolean): void => {
+    if (on) disguise.down();
+    else disguise.up();
+    disguiseButton.classList.toggle('active', on);
   };
   const setBeam = (on: boolean): void => {
     beam = on;
@@ -73,12 +81,17 @@ export function createTouchInput(root: HTMLElement): InputSource {
     dropButton.setPointerCapture(e.pointerId);
     setDrop(true);
   });
+  disguiseButton.addEventListener('pointerdown', (e) => {
+    disguiseButton.setPointerCapture(e.pointerId);
+    setDisguise(true);
+  });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
     zone.addEventListener(type, releaseStick);
     button.addEventListener(type, () => setBeam(false));
     dropButton.addEventListener(type, () => setDrop(false));
+    disguiseButton.addEventListener(type, () => setDisguise(false));
   }
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  return { read: () => ({ move, beam, drop: drop.read() }) };
+  return { read: () => ({ move, beam, drop: drop.read(), disguise: disguise.read() }) };
 }

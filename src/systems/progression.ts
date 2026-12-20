@@ -1,4 +1,5 @@
 import { LANDS, type LevelConfig } from '../config/level';
+import { DISGUISES, type DisguiseId } from '../config/disguises';
 import type { FindId } from '../config/finds';
 import { BASE_STATS, CREDITS, EXTRAS, type ExtraId, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
 
@@ -11,6 +12,9 @@ export interface Progress {
   /** Rare things brought home, and the extras built from them. */
   finds: FindId[];
   extras: ExtraId[];
+  /** The disguises that were bought, and the one in use. */
+  disguises: DisguiseId[];
+  disguise: DisguiseId | null;
   /** Maps of this playthrough are grown from this number. */
   seed: number;
 }
@@ -21,6 +25,8 @@ export const newProgress = (seed: number): Progress => ({
   upgrades: { speed: 0, capacity: 0, beamStrength: 0, beamSteadiness: 0, hull: 0 },
   finds: [],
   extras: [],
+  disguises: [],
+  disguise: null,
   seed,
 });
 
@@ -28,7 +34,8 @@ export const newProgress = (seed: number): Progress => ({
 export const trialProgress = (night: number, seed: number): Progress => {
   const start = newProgress(seed);
   const level = (id: UpgradeId): number => Math.min(UPGRADES[id].prices.length, Math.round((night - 1) * 0.4));
-  return { ...start, night, upgrades: Object.fromEntries(UPGRADE_IDS.map((id) => [id, level(id)])) as Progress['upgrades'] };
+  const disguises: DisguiseId[] = night >= 5 ? ['cloud', 'blimp'] : ['cloud'];
+  return { ...start, night, disguises, disguise: 'cloud', upgrades: Object.fromEntries(UPGRADE_IDS.map((id) => [id, level(id)])) as Progress['upgrades'] };
 };
 
 /** A stat with an upgrade at the given level. */
@@ -59,6 +66,14 @@ export function buyExtra(p: Progress, id: ExtraId): Progress | null {
   const { find, price } = EXTRAS[id];
   if (!p.finds.includes(find) || p.extras.includes(id) || price > p.credits) return null;
   return { ...p, credits: p.credits - price, extras: [...p.extras, id] };
+}
+
+/** Buys a disguise, or switches to one that was bought before. Returns null if that isn't possible. */
+export function chooseDisguise(p: Progress, id: DisguiseId): Progress | null {
+  if (p.disguise === id) return null;
+  if (p.disguises.includes(id)) return { ...p, disguise: id };
+  const { price } = DISGUISES[id];
+  return price > p.credits ? null : { ...p, credits: p.credits - price, disguises: [...p.disguises, id], disguise: id };
 }
 
 export interface Earnings {
@@ -101,7 +116,11 @@ export function nightLevel(base: LevelConfig, night: number): LevelConfig {
   return {
     ...base,
     name: `Night ${night}`,
-    specials: night >= fromNight ? { ...base.specials, meteoriteChance: chance } : base.specials,
+    specials: {
+      ...base.specials,
+      ...(night >= fromNight && { meteoriteChance: chance }),
+      seekers: { ...base.specials.seekers, groups: NIGHTS.seekers.filter((from) => night >= from).length },
+    },
     quota: Math.min(NIGHTS.maxQuota, base.quota + NIGHTS.quotaPerNight * n),
     response: [
       ...base.response,

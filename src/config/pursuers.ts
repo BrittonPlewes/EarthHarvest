@@ -45,6 +45,8 @@ export interface PursuerDef {
   team?: { leadSec: number; sweepStart: number; sweepPerSec: number };
   /** Holds its searchlight so steady on the ship that everybody can see it better, from this far away. */
   spotlight?: number;
+  /** Its crew looks twice: sees through a disguise from nearby. */
+  skeptic?: boolean;
   /** Parks about this far from the spot below the ship. */
   standOff: number;
   searchRadius: number;
@@ -155,6 +157,7 @@ export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
     loseSec: 4,
     team: { leadSec: 1.2, sweepStart: 12, sweepPerSec: 1.6 },
     spotlight: 32,
+    skeptic: true,
     standOff: 9,
     searchRadius: 55,
     crew: { archetype: 'agent', count: 2 },

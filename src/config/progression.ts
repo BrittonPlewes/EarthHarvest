@@ -128,6 +128,8 @@ export const NIGHTS = {
   maxQuota: 350,
   /** Meteorites fall from this night on, until one was found. */
   meteorites: { fromNight: 3, chance: 0.5 },
+  /** One more pair of UFO hunters is around from each of these nights on. */
+  seekers: [4, 7, 10],
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */
   heatFactor: 0.9,
   minHeatFactor: 0.5,

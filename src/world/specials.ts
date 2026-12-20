@@ -17,7 +17,7 @@ const METEORITE_ROOM = 6;
  * Tanks beside the buildings they belong to, and things to discover. Comes last, so the rest
  * of a map doesn't depend on what was already found.
  */
-export function placeSpecials({ layout, rng, claim, findSpot }: SpecialsSite, { tanks, meteoriteChance, onlookers, artifactChance }: LevelConfig['specials'], found: readonly FindId[]): void {
+export function placeSpecials({ layout, rng, claim, findSpot }: SpecialsSite, { tanks, meteoriteChance, onlookers, artifactChance, seekers }: LevelConfig['specials'], found: readonly FindId[]): void {
   for (const { prop, near, within, chance } of tanks) {
     for (const s of layout.scenery.filter((i) => i.kind === near)) {
       if (rng.next() >= chance) continue;
@@ -45,4 +45,10 @@ export function placeSpecials({ layout, rng, claim, findSpot }: SpecialsSite, { 
   const artifact = missing[Math.floor(which * missing.length)];
   const barn = barns[Math.floor(whose * barns.length)];
   if (artifactRoll < artifactChance && artifact && barn) layout.secrets.push({ scenery: barn, prop: artifact });
+  for (let i = 0; i < seekers.groups; i++) {
+    const p = findSpot(2);
+    if (!p) continue;
+    claim(p, 2);
+    for (let k = 0; k < seekers.together; k++) layout.people.push({ x: p.x + (k - (seekers.together - 1) / 2) * 1.4, z: p.z, archetype: seekers.archetype });
+  }
 }

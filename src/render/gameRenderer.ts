@@ -8,6 +8,7 @@ import { bearingTo, type Bearing } from './bearing';
 import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
 import { isTouchDevice } from './device';
+import { createDisguiseView } from './disguiseView';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
 import { disposeTree } from './geometry';
@@ -78,7 +79,7 @@ export class GameRenderer {
       this.level.mesas.update(this.shipPos, dt);
       this.level.props.update(sim.items, alpha);
       this.level.markers.update(sim, alpha, this.time);
-      this.level.ship.update(sim, this.shipPos, this.time, dt);
+      this.level.ship.update(sim, this.shipPos, this.time, dt, this.level.disguise.update(sim, this.shipPos, this.time, dt));
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
       this.level.animals.update(sim.items, alpha, this.time, this.view);
@@ -128,6 +129,7 @@ export class GameRenderer {
       glows: createGlowsView(root),
       wrecking: createWreckingView(root),
       spills: createSpillsView(root, sim.terrain, sim.layout.craters),
+      disguise: createDisguiseView(root, sim.terrain),
       ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
       mothership: createMothershipView(
         root,

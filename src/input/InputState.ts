@@ -6,6 +6,8 @@ export interface InputState {
   beam: boolean;
   /** Drop a crate from the hold. Once per press. */
   drop?: boolean;
+  /** Put the disguise on, or take it off. Once per press. */
+  disguise?: boolean;
 }
 
 /** Remembers a press until it has been read once, so a quick tap between two steps isn't missed. */
@@ -32,14 +34,16 @@ export function combineInputs(sources: readonly InputSource[]): InputState {
   const move = { x: 0, z: 0 };
   let beam = false;
   let drop = false;
+  let disguise = false;
   for (const s of sources) {
     const i = s.read();
     move.x += i.move.x;
     move.z += i.move.z;
     beam ||= i.beam;
     drop ||= i.drop ?? false;
+    disguise ||= i.disguise ?? false;
   }
-  return { move: limitLength(move, 1), beam, drop };
+  return { move: limitLength(move, 1), beam, drop, disguise };
 }
 
 /** Converts screen-relative movement into world directions for a camera turned by `yaw`. */

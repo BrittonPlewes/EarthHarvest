@@ -1,4 +1,4 @@
-export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed' | 'sick';
+export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed' | 'sick' | 'film';
 
 /**
  * Angles in radians. Negative swings an arm or leg forward. Elbows bend forward (negative),
@@ -70,6 +70,11 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
       elbow = -1.5;
       hip = -0.15 * side;
       knee = 0.35;
+    } else if (id === 'film') {
+      // The camera at the right eye, the other hand steadying it.
+      shoulder = i === 0 ? -1.5 : -1.75;
+      spread = i === 0 ? -0.5 : -0.25;
+      elbow = i === 0 ? -1.1 : -0.5;
     } else if (id === 'dazed') {
       shoulder = -0.5 * side;
       spread = 1.1;
@@ -97,4 +102,5 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
     pose.nod = 0.3;
   }
   if (id === 'aim') pose.nod = -0.5;
+  if (id === 'film') pose.nod = -0.25;
 }

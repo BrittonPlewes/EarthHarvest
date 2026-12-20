@@ -90,11 +90,14 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
 
   const color = new THREE.Color();
   return {
-    update(sim: GameSim, at3: Vec3, time: number, dt: number): void {
+    /** `disguise` runs from 0 (a saucer) to 1 (hidden inside something else). */
+    update(sim: GameSim, at3: Vec3, time: number, dt: number, disguise: number): void {
       const { x, z } = at3;
       const { beam, ship: s } = sim;
       const y = at3.y + (sim.shotDown ? 0 : Math.sin(time * 2.2) * 0.15);
       ship.position.set(x, y, z);
+      ship.visible = disguise < 0.98;
+      ship.scale.setScalar(Math.max(0.01, 1 - disguise));
       // Lean into the direction of travel.
       const ease = 1 - Math.exp(-8 * dt);
       ship.rotation.x += (s.vel.z * 0.018 - ship.rotation.x) * ease;
@@ -109,7 +112,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
       hullMaterial.emissive.setRGB(flash, flash * 0.15, flash * 0.1);
       // Smoke gets thicker as the hull gets weaker.
       const smoking = Math.round((1 - s.hull / s.stats.hull) * SMOKE);
-      smoke.count = smoking < 2 ? 0 : smoking;
+      smoke.count = smoking < 2 || disguise > 0.5 ? 0 : smoking;
       for (let i = 0; i < smoke.count; i++) {
         const age = (time * 0.7 + i / SMOKE) % 1;
         const size = 0.35 + age * 0.9;

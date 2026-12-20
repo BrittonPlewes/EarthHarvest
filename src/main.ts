@@ -1,6 +1,7 @@
 import './ui/style.css';
 import { LANDS } from './config/level';
-import { EXTRAS, type ExtraId, type UpgradeId } from './config/progression';
+import { DISGUISES, type DisguiseId } from './config/disguises';
+import { EXTRAS } from './config/progression';
 import { VIEW } from './config/view';
 import { createFixedStepper } from './core/loop';
 import { browserStore, loadGame, saveGame } from './core/save';
@@ -14,6 +15,7 @@ import {
   afterNight,
   buy,
   buyExtra,
+  chooseDisguise,
   earnings,
   landFor,
   newProgress,
@@ -25,9 +27,12 @@ import {
 } from './systems/progression';
 import { createDebugOverlay } from './ui/debugOverlay';
 import { createHud } from './ui/hud';
-import { createScreens } from './ui/screens';
+import { createScreens, type ItemId } from './ui/screens';
 
-const isExtra = (id: UpgradeId | ExtraId): id is ExtraId => id in EXTRAS;
+const isExtra = (id: ItemId): id is keyof typeof EXTRAS => id in EXTRAS;
+const isDisguise = (id: ItemId): id is DisguiseId => id in DISGUISES;
+/** Returns the progress after buying something, or null if that isn't possible. */
+const purchase = (p: Progress, id: ItemId): Progress | null => (isDisguise(id) ? chooseDisguise(p, id) : isExtra(id) ? buyExtra(p, id) : buy(p, id));
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -62,6 +67,7 @@ async function start(): Promise<void> {
       Number.isFinite(forced) ? Math.trunc(forced) : nightSeed(progress),
       shipStats(progress.upgrades, progress.extras),
       progress.finds,
+      progress.disguise,
     );
 
   const renderer = new GameRenderer(byId<HTMLCanvasElement>('view'));
@@ -95,7 +101,7 @@ async function start(): Promise<void> {
     const { level, isNew } = landOf(progress.night);
     const next = { quota: nightLevel(level, progress.night).quota, place: level.name, isNew };
     screens.shop(progress, next, canSave, (id) => {
-      const after = isExtra(id) ? buyExtra(progress, id) : buy(progress, id);
+      const after = purchase(progress, id);
       if (after) keep(after);
       return after;
     }, playNight);
@@ -110,7 +116,7 @@ async function start(): Promise<void> {
   const advance = createFixedStepper(() => {
     if (!playing) return;
     const input = combineInputs(inputs);
-    sim.step({ move: screenToWorld(input.move, VIEW.camera.yaw), beam: input.beam, drop: input.drop });
+    sim.step({ move: screenToWorld(input.move, VIEW.camera.yaw), beam: input.beam, drop: input.drop, disguise: input.disguise });
   });
 
   let last = performance.now();

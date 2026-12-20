@@ -1,5 +1,6 @@
 import type { SceneryKind } from '../../config/props';
 import type { SimEvent } from '../../core/events';
+import type { DisguiseDef } from '../../config/disguises';
 import type { NpcArchetype } from '../../config/npcs';
 import type { Vec2, Vec3 } from '../../core/math';
 import type { PersonEntity } from '../../entities/liftable';
@@ -27,6 +28,8 @@ export interface NpcWorld {
   victim: PersonEntity | null;
   /** How well lit the ship is, 0..1. */
   exposure: number;
+  /** What the ship looks like, if not like itself. People don't recognize it then. */
+  disguise: DisguiseDef | null;
   people: readonly PersonEntity[];
   shelters: Shelter[];
   /** Crashes and explosions of the last moments. */

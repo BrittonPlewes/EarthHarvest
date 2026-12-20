@@ -4,6 +4,7 @@ import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights
 import { LOOP } from '../config/loop';
 import { METEORITE_LIGHT, REVEAL, type FindId } from '../config/finds';
 import { OBSTACLES, propDef, SHELTERS, type PropId } from '../config/props';
+import type { DisguiseDef, DisguiseId } from '../config/disguises';
 import type { ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
 import { STRUCTURES } from '../config/structures';
@@ -16,6 +17,7 @@ import { avoidRock, createShip, followGround, stepShip, type Ship } from '../ent
 import type { InputState } from '../input/InputState';
 import { addBoxBody, addObstacle, createWorld } from '../physics/physics';
 import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/beam';
+import { breakDisguise, createDisguise, stepDisguise, wornBy, type DisguiseState } from '../systems/disguise';
 import { brightness } from '../systems/dayClock';
 import { exposureAt, type LightSource } from '../systems/exposure';
 import { getArchetype } from '../config/npcs';
@@ -50,6 +52,7 @@ export class GameSim {
   readonly terrain: Terrain;
   readonly ship: Ship;
   readonly beam: BeamState = createBeam();
+  readonly disguise: DisguiseState;
   readonly pursuit: PursuitState = createPursuit();
   readonly items: Liftable[] = [];
   readonly shelters: Shelter[] = [];
@@ -73,8 +76,9 @@ export class GameSim {
   private dropHeld = false;
   private nextId = 0;
 
-  constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = []) {
+  constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = [], disguise: DisguiseId | null = null) {
     this.level = level;
+    this.disguise = createDisguise(disguise);
     this.seed = seed;
     this.layout = generateLevel(level, seed, found);
     const { flats, mesas, rim, road } = this.layout;
@@ -91,12 +95,17 @@ export class GameSim {
   }
   /** How well lit the ship is, 0..1, by the sky, by lamps and fires nearby, and by flashlights and the FBI's searchlights. More makes it easier to spot. */
   get exposure(): number {
+    if (this.disguisedAs) return 0;
     const exposure = exposureAt(this.ship.pos, brightness(this.progress), this.lights);
     const held = (p: Pursuer): boolean => p.mode === 'chasing' && p.sees && dist2d(p.pos, this.ship.pos) < (getPursuer(p.def).spotlight ?? 0);
     // Only the strongest light counts.
     const extra = this.pursuit.pursuers.some(held) ? SPOTLIGHT_EXPOSES : this.items.some((i) => i.kind === 'person' && i.npc.shining) ? FLASHLIGHT_EXPOSES : 0;
     const lit = extra > 0 ? 1 - (1 - exposure) * (1 - extra) : exposure;
     return lit * this.ship.stats.shine;
+  }
+  /** What the ship looks like right now, or null if it looks like itself. */
+  get disguisedAs(): DisguiseDef | null {
+    return wornBy(this.disguise);
   }
   get load(): number {
     return cargoMass(this.cargo) / this.ship.stats.capacityKg;
@@ -125,12 +134,19 @@ export class GameSim {
     const dt = LOOP.stepSec;
     const move = this.shotDown ? { x: 0, z: 0 } : input.move;
     const { hauling } = this;
-    stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, hauling ? SHIP.haulSpeed : undefined);
+    const limit = hauling ? SHIP.haulSpeed : this.disguisedAs?.drifts ? this.disguisedAs.maxSpeed : undefined;
+    stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, limit);
     avoidRock(this.ship, this.terrain);
     if (!this.shotDown) followGround(this.ship, this.terrain, dt);
 
     if (input.drop && !this.dropHeld && !this.shotDown) this.dropCrate();
     this.dropHeld = input.drop ?? false;
+
+    if (!this.shotDown) {
+      const { ship, items, terrain, emit } = this;
+      const busy = this.beam.phase !== 'idle';
+      stepDisguise(this.disguise, { pressed: input.disguise ?? false, beam: input.beam, busy, ship, items, pursuers: this.pursuit.pursuers, terrain, emit, dt });
+    }
 
     const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg, this.ship.stats.capacityKg);
     const caught = stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt);
@@ -186,6 +202,7 @@ export class GameSim {
       beamOn: this.beam.on,
       victim: target?.kind === 'person' ? target : null,
       exposure: this.exposure,
+      disguise: this.disguisedAs,
       people: this.items.filter((i): i is PersonEntity => i.kind === 'person'),
       shelters: this.shelters,
       bursts: this.town.bursts,
@@ -214,6 +231,7 @@ export class GameSim {
       items: this.items,
       docked: this.docked,
       exposure: this.exposure,
+      disguised: this.disguisedAs !== null,
       rng: this.rng,
       emit: this.emit,
       dt,
@@ -225,6 +243,7 @@ export class GameSim {
     if (damage === 0 || this.shotDown) return;
     this.ship.hull = Math.max(0, this.ship.hull - damage);
     this.sinceHitSec = 0;
+    breakDisguise(this.disguise, 'hit', this.emit);
     this.emit({ type: 'ship-hit', damage });
     if (this.shotDown) {
       releaseBeam(this.beam);
@@ -318,6 +337,7 @@ export class GameSim {
     const crate = this.cargo[i];
     if (!crate?.prop || this.docked || this.beam.phase !== 'idle') return;
     this.cargo.splice(i, 1);
+    breakDisguise(this.disguise, 'drop', this.emit);
     const { x, y, z } = this.ship.pos;
     const { half, name } = propDef(crate.prop);
     this.addProp(DROPPED_ID_BASE + this.nextId++, crate.prop, { x, y: y - SHIP.hatchDrop - half * 2, z }, 0);
