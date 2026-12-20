@@ -469,6 +469,15 @@ button {
   font-size: 15px;
   font-weight: 400;
 }
+.card .second {
+  margin-top: 10px;
+  background: none;
+  border: 2px solid var(--cyan);
+  color: var(--cyan);
+}
+.card .second:hover {
+  background: rgb(255 255 255 / 0.08);
+}
 .card .quiet:hover {
   background: rgb(255 255 255 / 0.08);
 }

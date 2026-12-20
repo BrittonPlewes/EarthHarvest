@@ -18,7 +18,8 @@ interface ScreenContent {
   action: () => void;
   wide?: boolean;
   /** A second, less obvious button. */
-  other?: { button: string; action: () => void };
+  /** A second way on. `strong` draws it as a real choice, not as a way out. */
+  other?: { button: string; action: () => void; strong?: boolean };
 }
 
 const HOW_TO_PLAY = `
@@ -64,7 +65,7 @@ export function createScreens(root: HTMLElement) {
       const { button, action: run } = c.other;
       const quiet = document.createElement('button');
       quiet.type = 'button';
-      quiet.className = 'quiet';
+      quiet.className = c.other.strong ? 'second' : 'quiet';
       quiet.textContent = button;
       quiet.addEventListener('click', () => {
         action = run;
@@ -157,7 +158,7 @@ export function createScreens(root: HTMLElement) {
         action: go,
       });
     },
-    /** The orders for this night, and everything the workshop sells. `purchase` returns the progress after buying, or null if that wasn't possible. */
+    /** The orders for this night, with the way into the workshop. `purchase` returns the progress after buying, or null if that wasn't possible. */
     shop(start: Progress, { level, requests }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
@@ -209,29 +210,39 @@ export function createScreens(root: HTMLElement) {
         `<p class="purse"><b class="credits">${progress.credits}</b> credits</p><ul class="shop">${UPGRADE_IDS.map(row).join('')}</ul>
         <h2>Disguises</h2><ul class="shop">${DISGUISE_IDS.map(disguise).join('')}</ul>
         <h2>Strange science</h2><ul class="shop">${[...found, ...missing].map(extra).join('')}</ul>`;
-      show({
-        title: 'Mothership workshop',
-        bodyHtml: `
-          <div class="orders">
-            <b>Your orders</b>
-            <p>Bring us <em>${level.quota} points</em> of people and cargo.</p>
-            ${requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
-            <p>Then follow the road to ${level.journey?.next ?? 'the next place'}.</p>
-          </div>
-          <div data-list>${list()}</div>`,
-        button: 'Start abducting',
-        action: go,
-        wide: true,
-      });
-      const box = root.querySelector<HTMLElement>('[data-list]')!;
-      box.addEventListener('click', (e) => {
-        const id = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset['buy'] as ItemId | undefined;
-        const after = id && purchase(id);
-        if (!after) return;
-        progress = after;
-        box.innerHTML = list();
-        box.querySelector<HTMLElement>(`[data-buy="${id}"]:not(:disabled)`)?.focus({ preventScroll: true });
-      });
+      const orders = (): void =>
+        show({
+          title: 'Your orders',
+          bodyHtml: `
+            <div class="orders">
+              <p>Bring us <em>${level.quota} points</em> of people and cargo.</p>
+              ${requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
+              <p>Then follow the road to ${level.journey?.next ?? 'the next place'}.</p>
+            </div>`,
+          button: 'Start abducting',
+          action: go,
+          other: { button: `Visit the workshop · ${progress.credits} credits`, action: workshop, strong: true },
+        });
+      const workshop = (): void => {
+        show({
+          title: 'Mothership workshop',
+          bodyHtml: `<div data-list>${list()}</div>`,
+          button: 'Start abducting',
+          action: go,
+          wide: true,
+          other: { button: 'Back to the orders', action: orders },
+        });
+        const box = root.querySelector<HTMLElement>('[data-list]')!;
+        box.addEventListener('click', (e) => {
+          const id = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset['buy'] as ItemId | undefined;
+          const after = id && purchase(id);
+          if (!after) return;
+          progress = after;
+          box.innerHTML = list();
+          box.querySelector<HTMLElement>(`[data-buy="${id}"]:not(:disabled)`)?.focus({ preventScroll: true });
+        });
+      };
+      orders();
     },
     error(message: string): void {
       root.innerHTML = '<div class="card"><h1>Could not start</h1><p></p></div>';
