@@ -18,6 +18,7 @@ import {
   nightLevel,
   nightSeed,
   shipStats,
+  trialProgress,
   type Progress,
 } from './systems/progression';
 import { createDebugOverlay } from './ui/debugOverlay';
@@ -42,11 +43,14 @@ async function start(): Promise<void> {
   const landOf = (night: number): ReturnType<typeof landFor> => (land ? { level: land.level, isNew: false } : landFor(night));
   const store = browserStore();
   const saved = loadGame(store);
-  let progress = saved ?? newProgress(Date.now() % 1_000_000);
+  // `?night=6` tries out a night with the ship you might have by then. Nothing is saved.
+  const tryNight = Math.trunc(Number(params.get('night') ?? 0));
+  const trying = tryNight >= 1;
+  let progress = trying ? trialProgress(tryNight, Date.now() % 1_000_000) : saved ?? newProgress(Date.now() % 1_000_000);
   let canSave = true;
   const keep = (p: Progress): void => {
     progress = p;
-    canSave = saveGame(store, p);
+    if (!trying) canSave = saveGame(store, p);
   };
   const createNight = (): GameSim =>
     new GameSim(

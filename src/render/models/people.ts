@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Gear, HairStyle, Headwear } from '../../config/npcs';
 import { at, merged, painted } from '../geometry';
-import { CHROME, NEON, SATIN } from '../modelMaterial';
+import { CHROME, GLASS, NEON, SATIN } from '../modelMaterial';
 import { ball, bar, hose, loft, roundBox } from './shapes';
 
 type Geo = THREE.BufferGeometry;
@@ -110,6 +110,12 @@ export const HEADWEAR: Record<Headwear, () => Geo> = {
       ...[-1, 1].map((s) => painted(ball(0.16, 8), 0x8a4a30, at(s * 0.33, 0.6, -0.03, 0, 0, 0, 0.4, 1.35, 1))),
     ]),
   headband: () => onHead([painted(new THREE.TorusGeometry(0.335, 0.03, 6, 20), 0xffe14d, at(0, 0.78, -0.01, Math.PI / 2 - 0.1, 0, 0, 1, 1, 1.6)), ...[0.3, -0.3].map((a) => bar([0, 0.78, -0.34], [a * 0.4, 0.55, -0.42], 0.025, 0xffe14d))]),
+  shades: () =>
+    onHead([
+      ...[-1, 1].map((s) => painted(roundBox(0.2, 0.12, 0.06, 0.03, 2), 0x0c0d14, at(s * 0.125, 0.645, 0.325, 0, s * 0.3), GLASS)),
+      ...[-1, 1].map((s) => bar([s * 0.22, 0.66, 0.29], [s * 0.335, 0.66, 0], 0.015, 0x0c0d14)),
+      bar([-0.04, 0.665, 0.35], [0.04, 0.665, 0.35], 0.015, 0x0c0d14),
+    ]),
   sunHat: () =>
     onHead([
       painted(
@@ -141,6 +147,17 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
         painted(roundBox(0.08, 0.18, 0.12, 0.03), 0x15131c, at(0.26, -0.34, 0)),
         painted(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 8), 0xffd75e, at(0.12, 0.14, 0.175, 1.45), CHROME),
         painted(loft([{ at: 0, w: 0.035, d: 0.02 }, { at: 0.18, w: 0.025, d: 0.02 }]), 0x10162f, at(0, 0.1, 0.17, -0.05)),
+      ]),
+  },
+  suit: {
+    held: false,
+    make: () =>
+      merged([
+        // White shirt, black tie and lapels, and a badge on the belt.
+        painted(loft([{ at: 0, w: 0.02, d: 0.02 }, { at: 0.16, w: 0.07, d: 0.025 }, { at: 0.31, w: 0.1, d: 0.03 }], { sides: 10 }), 0xf6f6fa, at(0, 0, 0.165, -0.06)),
+        painted(loft([{ at: -0.02, w: 0.012, d: 0.02 }, { at: 0.04, w: 0.035, d: 0.022 }, { at: 0.26, w: 0.018, d: 0.02 }, { at: 0.3, w: 0.03, d: 0.025 }]), 0x14151f, at(0, 0, 0.185, -0.06), SATIN),
+        ...[-1, 1].map((s) => bar([s * 0.025, -0.02, 0.19], [s * 0.115, 0.3, 0.15], 0.022, 0x1c1f2b)),
+        painted(roundBox(0.07, 0.09, 0.025, 0.01), 0xffd75e, at(0.15, -0.24, 0.175), CHROME),
       ]),
   },
   vest: {

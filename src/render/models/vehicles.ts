@@ -88,9 +88,48 @@ export function patrolCar(): Geo {
   );
 }
 
+/** A big black car without markings. Its flashing lights sit behind the grille and are drawn separately. */
+export function fbiCar(): Geo {
+  const black = 0x171922;
+  return dusty(
+    merged([
+      painted(
+        loft([
+          { at: -2.5, w: 0.9, d: 0.34, o: -0.12 },
+          { at: -2.4, w: 1.03, d: 0.46, o: -0.06 },
+          { at: -1.4, w: 1.07, d: 0.5, o: -0.04 },
+          { at: 0.9, w: 1.07, d: 0.5, o: -0.04 },
+          { at: 1.7, w: 1.05, d: 0.46, o: -0.07 },
+          { at: 2.35, w: 1, d: 0.4, o: -0.11 },
+          { at: 2.48, w: 0.88, d: 0.3, o: -0.14 },
+        ], { sides: 20, square: 6, along: 'z', smooth: 1, crease: 1 }),
+        black,
+        undefined,
+        PAINT,
+      ),
+      ...cabin({ at: 0.42, w: 0.98, d: 1.6, o: -0.65 }, { at: 0.92, w: 0.84, d: 1.28, o: -0.72 }, black, [-0.3, 0.3]),
+      ...bothSides((s) => bar([s * 0.72, 1.13, -1.8], [s * 0.72, 1.13, 0.3], 0.03, STEEL, CHROME)), // roof rails
+      bar([0.5, 1.1, -1.7], [0.56, 1.75, -1.95], 0.014, RUBBER), // antenna
+      box(1.15, 0.4, 0.06, 0x0b0c12, at(0, -0.08, 2.46), GLASS, 0.03), // grille
+      ...[-0.22, -0.08, 0.06].map((y) => box(1.12, 0.03, 0.05, STEEL, at(0, y, 2.5), CHROME, 0.01)),
+      ...[-2.5, 2.5].map((z) => box(2.05, 0.2, 0.18, 0x23252f, at(0, -0.47, z), SATIN)),
+      ...lamps(0.78, -0.04, 2.42, 0.13, HEADLIGHT),
+      ...bothSides((s) => [
+        box(0.13, 0.42, 0.06, TAILLIGHT, at(s * 0.92, 0.06, -2.44), LIT, 0.03),
+        box(0.2, 0.17, 0.1, black, at(s * 1.14, 0.5, 0.75), PAINT, 0.05), // mirrors
+        ...[-0.95, 0.1].map((z) => box(0.03, 0.04, 0.2, STEEL, at(s * 1.075, 0.16, z), CHROME, 0.01)),
+        box(0.16, 0.06, 2.1, STEEL, at(s * 1.1, -0.52, 0), CHROME, 0.02), // running board
+        ...[-1.55, 1.55].flatMap((z) => wheel(s * 1.06, -0.47, z, 0.43, 0.28, STEEL)),
+      ]),
+      box(0.5, 0.13, 0.03, 0xfff8e0, at(0, -0.14, -2.52), MATTE, 0.01),
+    ]),
+    -0.9,
+    0.08,
+  );
+}
+
 /** An old, round pickup truck. The origin is its middle. */
-export function pickup(): Geo {
-  const paint = 0x62bcae;
+export function pickup(paint = 0x62bcae): Geo {
   const cream = 0xeee2c6;
   return dusty(
     merged([

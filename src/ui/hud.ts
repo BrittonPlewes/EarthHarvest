@@ -1,5 +1,6 @@
 import { LIT_UP } from '../config/lights';
 import { STRUCTURES } from '../config/structures';
+import { getPursuer, type Force } from '../config/pursuers';
 import type { SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
@@ -15,7 +16,7 @@ const ARROW_MARGIN_TOP = 176;
 /** Keeps it above the messages at the bottom, and above the thumb controls on an upright phone. */
 const ARROW_MARGIN_BOTTOM = { normal: 150, uprightPhone: 300 };
 /** Events that are bad news for the player. */
-const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
 
 function messageFor(e: SimEvent): string | null {
   switch (e.type) {
@@ -46,10 +47,12 @@ function messageFor(e: SimEvent): string | null {
       return 'Quota met! Keep going, or head home';
     case 'called':
       return `${e.name} called the police`;
+    case 'fbi-called':
+      return 'Too much noise! The FBI is on its way';
     case 'pursuer-arrived':
-      return `${e.name} on the way`;
+      return e.force === 'fbi' ? 'The FBI is here. They search as a team' : `${e.name} on the way`;
     case 'spotted':
-      return `The ${e.by} spotted you! Keep moving`;
+      return `The ${e.by === 'fbi' ? 'FBI' : e.by} spotted you! Keep moving`;
     case 'militia-rallying':
       return `Truckers in the ${e.place} are grabbing their guns! Take their pickup`;
     case 'militia-foiled':
@@ -84,7 +87,8 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
       <div class="night"><i data-id="sun"></i></div>
       <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
-      <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots">●</span></div>
+      <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots" data-id="militiaDots" role="img"></span></div>
+      <div class="row heat fbi" data-id="fbi" hidden><span>FBI</span><span class="dots" data-id="fbiDots" role="img"></span></div>
       <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
       <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
     </div>
@@ -108,6 +112,9 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     hullBar: el('hullBar'),
     dots: el('dots'),
     militia: el('militia'),
+    militiaDots: el('militiaDots'),
+    fbi: el('fbi'),
+    fbiDots: el('fbiDots'),
     seenBar: el('seenBar'),
     hurt: el('hurt'),
     clock: el('clock'),
@@ -180,12 +187,19 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       ui.hullBar.classList.toggle('low', hull < 0.4);
       const { pursuers } = sim.pursuit;
       const hunters = pursuers.filter(isActive);
-      const active = hunters.filter((p) => p.tier !== null).length;
-      ui.militia.hidden = active === hunters.length;
-      const slots = sim.level.response.reduce((sum, r) => sum + r.count, 0);
+      const count = (force: Force): number => hunters.filter((p) => getPursuer(p.def).force === force).length;
+      const active = count('police');
+      const slots = sim.level.response.reduce((sum, r) => sum + (getPursuer(r.pursuer).force === 'police' ? r.count : 0), 0);
+      // The others only get a line while they are out.
+      for (const [force, row, dots] of [['militia', ui.militia, ui.militiaDots], ['fbi', ui.fbi, ui.fbiDots]] as const) {
+        const out = count(force);
+        row.hidden = out === 0;
+        text(dots, '●'.repeat(out));
+        dots.setAttribute('aria-label', `${out}`);
+      }
       text(ui.dots, '●'.repeat(active) + '○'.repeat(Math.max(0, slots - active)));
       ui.dots.setAttribute('aria-label', `${active} of ${slots}`);
-      ui.dots.classList.toggle('seen', pursuers.some((p) => p.mode === 'chasing'));
+      ui.dots.classList.toggle('seen', pursuers.some((p) => p.mode === 'chasing' && getPursuer(p.def).force === 'police'));
       const { exposure } = sim;
       fill(ui.seenBar, exposure);
       ui.seenBar.classList.toggle('lit', exposure - brightness(sim.progress) > LIT_UP);

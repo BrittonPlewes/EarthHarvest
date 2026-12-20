@@ -500,11 +500,15 @@ button {
   white-space: nowrap;
 }
 
-.militia[hidden] {
+.militia[hidden],
+.fbi[hidden] {
   display: none;
 }
 .militia .dots {
   color: #ff9a3d;
+}
+.fbi .dots {
+  color: #7fc4ff;
 }
 
 .drop-button {

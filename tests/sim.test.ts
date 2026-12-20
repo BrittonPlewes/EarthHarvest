@@ -571,6 +571,78 @@ describe('militia', () => {
   });
 });
 
+describe('the hunt in the valley', () => {
+  /** Midnight, nobody around to call, and everybody is this worked up. */
+  const setUp = (heat: number, seed = 1): void => {
+    sim = new GameSim(COUNTRYSIDE_LEVEL, seed);
+    sim.items.splice(0, sim.items.length);
+    sim.elapsedSec = sim.level.durationSec * 0.45;
+    sim.pursuit.heat = heat;
+    sim.pursuit.lastKnown = { x: -25, z: -25 };
+  };
+  const out = (def: string): Pursuer[] => sim.pursuit.pursuers.filter((p) => p.def === def && p.mode !== 'parked');
+  const types = (): string[] => sim.drainEvents().map((e) => e.type);
+  const keepHot = (seconds: number, heat: number): void => {
+    for (let t = 0; t < seconds; t += 0.5) {
+      sim.pursuit.heat = heat;
+      run(0.49, STILL, false);
+    }
+  };
+
+  it('brings out farmers in their own trucks, from out of sight', () => {
+    setUp(0.5);
+    const parked = sim.pursuit.pursuers.filter((p) => p.def === 'farmTruck');
+    expect(parked.length).toBeGreaterThan(1);
+    expect(runUntil(() => out('farmTruck').length === 1, 12)).toBe(true);
+    const truck = out('farmTruck')[0]!;
+    expect(parked).toContain(truck);
+    expect(dist2d(truck.pos, sim.ship.pos)).toBeGreaterThan(40);
+    expect(truck.aboard.length).toBe(3);
+    expect(types()).toContain('militia-formed');
+    run(4, STILL, false);
+    expect(truck.speed).toBeGreaterThan(3);
+  });
+
+  it('has no militia once there are no trucks left', () => {
+    setUp(0.5);
+    for (const p of sim.pursuit.pursuers) p.mode = 'wrecked';
+    keepHot(20, 0.7);
+    expect(out('farmTruck').every((p) => p.mode === 'wrecked')).toBe(true);
+    expect(types()).not.toContain('militia-formed');
+    expect(out('patrolCar').length).toBe(1);
+  });
+
+  it('warns that the FBI is coming, well before it gets here', () => {
+    setUp(1);
+    keepHot(10, 1);
+    expect(types().filter((t) => t === 'fbi-called').length).toBe(1);
+    expect(out('fbiCar')).toEqual([]);
+    keepHot(22, 1);
+    expect(out('fbiCar').length).toBe(2);
+  });
+
+  it('has an FBI that searches different places, and comes together once one of them sees the ship', () => {
+    setUp(1);
+    keepHot(34, 1);
+    const [a, b] = out('fbiCar') as [Pursuer, Pursuer];
+    expect([a.mode, b.mode]).toEqual(['searching', 'searching']);
+    expect(dist2d(a.goal, b.goal)).toBeGreaterThan(20);
+    // The ship shows itself next to one of them, far from the other.
+    const far = { x: 70, z: 70 };
+    a.body.setTranslation({ x: 60, y: sim.terrain.heightAt(60, 70) + 1, z: 70 }, true);
+    b.body.setTranslation({ x: -70, y: sim.terrain.heightAt(-70, 70) + 1, z: 70 }, true);
+    Object.assign(sim.ship.pos, far);
+    sim.ship.hull = 1e6;
+    const dark = sim.exposure;
+    expect(runUntil(() => a.mode === 'chasing', 4)).toBe(true);
+    run(0.1, STILL, false);
+    expect(sim.exposure).toBeGreaterThan(dark + 0.2); // caught in the searchlight
+    expect(b.mode).toBe('searching');
+    expect(dist2d(b.goal, sim.ship.pos)).toBeLessThan(20);
+    expect(runUntil(() => b.mode === 'chasing', 20)).toBe(true);
+  });
+});
+
 describe('lifting and wrecking police cars', () => {
   /** A car with its crew inside, right below the ship. */
   const carAt = (x: number, z: number, level: LevelConfig = OPEN_LEVEL): Pursuer => {

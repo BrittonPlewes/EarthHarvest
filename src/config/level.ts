@@ -46,6 +46,8 @@ export interface LevelConfig {
   roster: Roster;
   /** Who shows up as community heat rises. */
   response: readonly ResponseTier[];
+  /** One more of these joins the response on each of these nights. */
+  reinforcements: { pursuer: string; nights: readonly number[] };
 }
 
 export const PROTOTYPE_LEVEL: LevelConfig = {
@@ -104,6 +106,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     { heat: 0.55, pursuer: 'patrolCar', count: 1 },
     { heat: 0.8, pursuer: 'patrolCar', count: 1 },
   ],
+  reinforcements: { pursuer: 'patrolCar', nights: [3, 5, 7] },
 };
 
 /** Farms and fields around a small town. */
@@ -150,7 +153,7 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
       fields: 3,
       workerChance: 0.6,
       hayBales: 4,
-      pickupChance: 0.5,
+      pickupChance: 0.8,
     },
     herds: { count: 3, size: [4, 5], radius: 8, roster: [{ archetype: 'cow', weight: 2 }, { archetype: 'sheep', weight: 2 }], watchChance: 0.5, watcher: 'farmer' },
     groves: { count: 16, trees: [4, 8], spread: 9, pineShare: 0.4 },
@@ -166,7 +169,14 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     { archetype: 'hiker', weight: 2 },
     { archetype: 'farmer', weight: 1 },
   ],
-  response: PROTOTYPE_LEVEL.response,
+  // There is one sheriff's car. After that the farmers take over, and then it goes all the way up.
+  response: [
+    { heat: 0.15, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.4, pursuer: 'farmTruck', count: 1 },
+    { heat: 0.6, pursuer: 'farmTruck', count: 1 },
+    { heat: 0.95, pursuer: 'fbiCar', count: 2 },
+  ],
+  reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
 };
 
 /** Which land each night is played in. The last one goes on forever. */

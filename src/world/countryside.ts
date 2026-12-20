@@ -203,7 +203,7 @@ function fillFarm(site: Site, farm: Vec2 & { yaw: number }, config: FarmConfig):
   }
   if (rng.next() < config.pickupChance) {
     const p = spot(FARMYARD.pickup.right * flip, FARMYARD.pickup.forward);
-    layout.vehicles.push({ ...p, def: 'pickup', yaw: farm.yaw + 0.3 });
+    layout.vehicles.push({ ...p, def: 'farmTruck', yaw: farm.yaw + 0.3 });
     claim(p, 3);
   }
   const around = { x: farm.x, z: farm.z, within: FARM.radius * 0.75 };

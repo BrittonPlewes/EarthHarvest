@@ -91,7 +91,7 @@ export function createGlowsView(scene: THREE.Object3D) {
         const { half, force } = getPursuer(p.def);
         // In step with the lights on the roof.
         const red = Math.floor(time * 7 + p.id * 0.5) % 2 === 0;
-        if (force === 'police') add(camera, p.pos, red ? RED : BLUE, GLOWS.police, Math.max(dim, 0.6));
+        if (force !== 'militia') add(camera, p.pos, red ? RED : BLUE, GLOWS.police, Math.max(dim, 0.6));
         const ahead = half.length + 2;
         spot.x = p.pos.x + Math.sin(p.yaw) * ahead;
         spot.y = p.pos.y;

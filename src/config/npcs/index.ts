@@ -4,10 +4,10 @@ import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
-export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat';
+export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'suit';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
@@ -224,6 +224,32 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [0, 0],
     behaviors: ON_DUTY,
     look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], pants: [0x33466e, 0x4a4a55], scale: 1.15, build: 1.28, hair: [['short', 'beard'], ['short']], headwear: 'huntingCap', gear: ['vest', 'rifle'] },
+  },
+  farmMilitia: {
+    name: 'Militia farmer',
+    massKg: 95,
+    value: 18,
+    walkSpeed: 2,
+    runSpeed: 4.4,
+    senses: { ship: 0, beam: 0, witness: 0, crash: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [0, 0],
+    behaviors: ON_DUTY,
+    look: { shirts: [0xc8443a, 0x3f6fb5, 0x5f8f4a], pants: [0x35507f, 0x4a5f8f], scale: 1.1, build: 1.15, hair: [['short'], ['short', 'beard'], ['ponytail']], headwear: 'sunHat', gear: ['vest', 'rifle'] },
+  },
+  agent: {
+    name: 'FBI agent',
+    massKg: 80,
+    value: 25,
+    walkSpeed: 2.2,
+    runSpeed: 5.2,
+    senses: { ship: 0, beam: 0, witness: 0, crash: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [0, 0],
+    behaviors: ON_DUTY,
+    look: { shirts: [0x2c3040], pants: [0x262a38], scale: 1.12, build: 1, hair: [['short'], ['ponytail']], headwear: 'shades', gear: ['suit', 'pistol'] },
   },
   officer: {
     name: 'Police officer',

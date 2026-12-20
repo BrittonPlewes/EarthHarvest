@@ -4,13 +4,13 @@ import { getPursuer } from '../config/pursuers';
 import { lerp, yawQuat, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import { gunnersOf, isActive } from '../systems/vehicles';
-import { at, instanced } from './geometry';
+import { at, drawn, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { lightBeams } from './lightBeams';
 import { modelMaterial } from './modelMaterial';
 import type { Figure } from './peopleView';
 import { roundBox } from './models/shapes';
-import { patrolCar, pickup } from './models/vehicles';
+import { fbiCar, patrolCar, pickup } from './models/vehicles';
 
 const MAX_CARS = 16;
 const PUFFS = 4;
@@ -20,13 +20,18 @@ const MAX_BULLETS = 40;
 const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
 
+/** The model of each kind, and where its red and blue lights are: to both sides of the middle, above it, and ahead of it. */
+const LOOKS: Record<string, { model: () => THREE.BufferGeometry; beacons?: { x: number; y: number; z: number } }> = {
+  patrolCar: { model: patrolCar, beacons: { x: 0.36, y: 0.93, z: -0.25 } },
+  fbiCar: { model: fbiCar, beacons: { x: 0.3, y: -0.06, z: 2.42 } },
+  pickup: { model: pickup },
+  farmTruck: { model: () => pickup(0xc4553c) },
+};
+
 /** Pickups, and police cars with flashing lights and searchlights, plus the bullets they fire. */
 export function createPursuersView(scene: THREE.Object3D) {
   const paint = modelMaterial();
-  const bodies = {
-    police: instanced(patrolCar(), paint, MAX_CARS),
-    militia: instanced(pickup(), paint, MAX_CARS),
-  };
+  const bodies = new Map(Object.entries(LOOKS).map(([def, { model }]) => [def, instanced(model(), paint, MAX_CARS)]));
   const beacons = instanced(roundBox(0.6, 0.2, 0.3, 0.07), new THREE.MeshBasicMaterial(), MAX_CARS * 2);
   const searchlights = lightBeams(0xffe9b0, 0.3, MAX_CARS);
   const bullets = instanced(
@@ -43,7 +48,7 @@ export function createPursuersView(scene: THREE.Object3D) {
   );
   flat.push(smoke);
   smoke.castShadow = false;
-  const all = [...Object.values(bodies), ...flat];
+  const all = [...bodies.values(), ...flat];
   scene.add(...all);
 
   const pos = new THREE.Vector3();
@@ -68,11 +73,13 @@ export function createPursuersView(scene: THREE.Object3D) {
       let puffs = 0;
       riders.length = 0;
       const n = Math.min(pursuers.length, MAX_CARS);
-      bodies.police.count = bodies.militia.count = beacons.count = 0;
+      beacons.count = 0;
+      for (const cars of bodies.values()) cars.count = 0;
       for (let i = 0; i < n; i++) {
         const p = pursuers[i]!;
-        const { half, force } = getPursuer(p.def);
-        const cars = bodies[force];
+        const { half } = getPursuer(p.def);
+        const cars = bodies.get(p.def)!;
+        const lights = LOOKS[p.def]!.beacons;
         const slot = cars.count++;
         interpolate(p, alpha, pos, rot);
         const { terrain } = sim;
@@ -115,9 +122,9 @@ export function createPursuersView(scene: THREE.Object3D) {
         }
         const redOn = Math.floor(time * 7 + p.id * 0.5) % 2 === 0;
         const flashing = isActive(p);
-        if (force === 'police') for (const side of [0, 1]) {
+        if (lights) for (const side of [0, 1]) {
           const on = flashing && redOn === (side === 0);
-          beacons.setMatrixAt(beacons.count, m.makeTranslation(side ? 0.36 : -0.36, half.height + 0.18, -0.25).premultiply(car));
+          beacons.setMatrixAt(beacons.count, m.makeTranslation(side ? lights.x : -lights.x, lights.y, lights.z).premultiply(car));
           beacons.setColorAt(beacons.count++, color.set(side ? BLUE : RED).multiplyScalar(on ? 1.6 : 0.25));
         }
         // The searchlight points at the ship, or sweeps the sky while searching.
@@ -144,8 +151,7 @@ export function createPursuersView(scene: THREE.Object3D) {
       }
       bullets.count = b;
       for (const mesh of all) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        drawn(mesh);
       }
     },
   };

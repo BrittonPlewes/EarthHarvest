@@ -10,6 +10,9 @@ export interface GunDef {
   lead: number;
 }
 
+/** Who they belong to. */
+export type Force = 'police' | 'militia' | 'fbi';
+
 /**
  * Anyone who hunts the ship, described as data. Later tiers (militia, FBI...)
  * are new entries here, plus a line in a level's `response` list.
@@ -17,7 +20,7 @@ export interface GunDef {
 export interface PursuerDef {
   name: string;
   /** Who they are, for messages. */
-  force: 'police' | 'militia';
+  force: Force;
   massKg: number;
   half: { width: number; height: number; length: number };
   speed: number;
@@ -31,6 +34,17 @@ export interface PursuerDef {
   /** Seconds of seeing the ship before it reacts, and of not seeing it before it loses track. */
   spotSec: number;
   loseSec: number;
+  /** They live here: instead of driving onto the map they set off in one of these that is parked somewhere, if any is left. */
+  local?: boolean;
+  /** They come from far away: this long after they are called in, with a warning. */
+  travelSec?: number;
+  /**
+   * Works as a team. They rush to wherever anybody sees the ship, cut it off by aiming this many seconds
+   * ahead of it, and share the work while searching: each sweeps its own part of a growing circle.
+   */
+  team?: { leadSec: number; sweepStart: number; sweepPerSec: number };
+  /** Holds its searchlight so steady on the ship that everybody can see it better, from this far away. */
+  spotlight?: number;
   /** Parks about this far from the spot below the ship. */
   standOff: number;
   searchRadius: number;
@@ -100,6 +114,55 @@ export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
     recallRange: 24,
     gun: { range: 17, everySec: 2.8, damage: 6, bulletSpeed: 26, spread: 2.6, lead: 0.3 },
   },
+  // Farmers who know every track. Like the truckers, but one gunner less, and hunting rifles that reach further.
+  farmTruck: {
+    name: 'Farm truck',
+    force: 'militia',
+    local: true,
+    massKg: 1500,
+    half: { width: 1.05, height: 0.8, length: 2.6 },
+    speed: 15,
+    searchSpeed: 10,
+    accel: 12,
+    turnRate: 2.4,
+    sightDark: 22,
+    sightBright: 44,
+    spotSec: 0.7,
+    loseSec: 3.5,
+    standOff: 7,
+    searchRadius: 30,
+    crew: { archetype: 'farmMilitia', count: 3 },
+    bed: { spots: [{ x: -0.4, y: 0.95, z: -1.05 }, { x: 0.4, y: 0.95, z: -1.95 }], circle: 12, shake: 1.3 },
+    deployRange: 13,
+    deploySec: 0.6,
+    recallRange: 24,
+    gun: { range: 20, everySec: 3, damage: 6, bulletSpeed: 30, spread: 2.4, lead: 0.4 },
+  },
+  // Fast, well aimed and well organized. Outrunning them works; staying put doesn't.
+  fbiCar: {
+    name: 'FBI car',
+    force: 'fbi',
+    travelSec: 20,
+    massKg: 1900,
+    half: { width: 1.1, height: 0.9, length: 2.5 },
+    speed: 17,
+    searchSpeed: 11,
+    accel: 14,
+    turnRate: 2.6,
+    sightDark: 25,
+    sightBright: 48,
+    spotSec: 0.5,
+    loseSec: 4,
+    team: { leadSec: 1.2, sweepStart: 12, sweepPerSec: 1.6 },
+    spotlight: 32,
+    standOff: 9,
+    searchRadius: 55,
+    crew: { archetype: 'agent', count: 2 },
+    deployRange: 16,
+    deploySec: 0.7,
+    recallRange: 28,
+    gun: { range: 23, everySec: 1.9, damage: 5, bulletSpeed: 36, spread: 1.4, lead: 0.7 },
+  },
 };
 
 export function getPursuer(id: string): PursuerDef {
@@ -138,4 +201,8 @@ export const DRIVING = {
   towDistance: 45,
   /** New arrivals appear at the map edge, at least this far from the ship. */
   spawnDistance: 65,
+  /** Locals only set off from places at least this far from the ship, out of its view. */
+  musterDistance: 50,
+  /** How fast a team moves around the circle it searches, in radians per second. */
+  sweepTurn: 0.22,
 } as const;

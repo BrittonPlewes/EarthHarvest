@@ -8,7 +8,7 @@ import { clamp, clamp01, dist2d, lerp, type Vec2 } from '../core/math';
 import type { Rng } from '../core/rng';
 import { DAMAGE } from '../config/damage';
 import { initialTransform, type Liftable } from '../entities/liftable';
-import type { Bullet, Pursuer } from '../entities/pursuer';
+import type { Bullet, Pursuer, Rider } from '../entities/pursuer';
 import type { Ship } from '../entities/ship';
 import { addVehicleBody, distanceToObstacle } from '../physics/physics';
 import type { Terrain } from '../world/terrain';
@@ -30,7 +30,11 @@ export interface PursuitState {
   bullets: Bullet[];
   /** Where the ship was last reported or seen. */
   lastKnown: Vec2 | null;
+  /** Where it was going at that moment, in meters per second. */
+  lastHeading: Vec2;
   dispatchSec: number;
+  /** For each tier that comes from far away: how long until it gets here, once called in. */
+  travel: Map<number, number>;
   nextId: number;
   /** No new police set off while a militia handles things. */
   policeHeld: boolean;
@@ -41,7 +45,9 @@ export const createPursuit = (): PursuitState => ({
   pursuers: [],
   bullets: [],
   lastKnown: null,
+  lastHeading: { x: 0, z: 0 },
   dispatchSec: 0,
+  travel: new Map(),
   nextId: 0,
   policeHeld: false,
 });
@@ -65,8 +71,13 @@ export interface PursuitContext {
 export function reportCall(state: PursuitState, at: Vec2): void {
   state.heat = heatAfterCall(state.heat);
   state.lastKnown = { x: at.x, z: at.z };
+  state.lastHeading = { x: 0, z: 0 };
   // Units that are already searching head for the new report.
-  for (const p of state.pursuers) if (p.mode === 'searching') p.goal = { ...state.lastKnown };
+  for (const p of state.pursuers) {
+    if (p.mode !== 'searching') continue;
+    p.goal = { ...state.lastKnown };
+    if (getPursuer(p.def).team) p.searchSec = 0;
+  }
 }
 
 export const isSeen = (state: PursuitState): boolean => state.pursuers.some((p) => p.mode === 'chasing');
@@ -85,9 +96,11 @@ function dispatch(state: PursuitState, ctx: PursuitContext): void {
   ctx.level.response.forEach((tier, index) => {
     const active = state.pursuers.filter((p) => p.tier === index && isActive(p));
     const wanted = wantedCount(tier, state.heat, active.length);
+    if (wanted > 0 && !hasArrived(state, index, tier.pursuer, ctx)) return;
+    if (wanted === 0) state.travel.delete(index);
     if (active.length < wanted && state.dispatchSec === 0 && !state.policeHeld) {
-      state.dispatchSec = HEAT.dispatchSec;
-      spawn(state, ctx, tier.pursuer, index);
+      const sent = getPursuer(tier.pursuer).local ? muster(state, ctx, tier.pursuer, index) : spawn(state, ctx, tier.pursuer, index);
+      if (sent) state.dispatchSec = HEAT.dispatchSec;
     }
     // Nobody breaks off a chase because of a number.
     const idle = active.find((p) => p.mode === 'searching' && p.officers.length === 0);
@@ -95,7 +108,21 @@ function dispatch(state: PursuitState, ctx: PursuitContext): void {
   });
 }
 
-function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: number): void {
+/** Counts down the journey of those who come from far away. It starts when they are first wanted. */
+function hasArrived(state: PursuitState, tier: number, defId: string, ctx: PursuitContext): boolean {
+  const { travelSec } = getPursuer(defId);
+  if (travelSec === undefined) return true;
+  const left = state.travel.get(tier);
+  if (left === undefined) {
+    if (state.travel.size === 0) ctx.emit({ type: 'fbi-called' });
+    state.travel.set(tier, travelSec);
+    return false;
+  }
+  state.travel.set(tier, Math.max(0, left - ctx.dt));
+  return left <= 0;
+}
+
+function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: number): boolean {
   const { rng, level, ship } = ctx;
   const def = getPursuer(defId);
   const edge = level.halfSize - EDGE;
@@ -110,15 +137,33 @@ function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: nu
       distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null
     ) break;
   }
-  const { shirts } = getArchetype(def.crew.archetype).look;
-  const aboard = Array.from({ length: def.crew.count }, () => ({
-    id: OFFICER_ID_BASE + state.nextId++,
-    shirt: rng.int(0, shirts.length - 1),
-    reloadSec: def.gun.everySec,
-  }));
+  const aboard = createCrew(state, def, rng);
   const car = createVehicle(state.nextId++, ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), defId);
   state.pursuers.push({ ...car, tier, mode: 'searching', goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) }, aboard });
-  ctx.emit({ type: 'pursuer-arrived', name: def.name });
+  ctx.emit({ type: 'pursuer-arrived', name: def.name, force: def.force });
+  return true;
+}
+
+const createCrew = (state: PursuitState, { crew, gun }: PursuerDef, rng: Rng): Rider[] =>
+  Array.from({ length: crew.count }, (_, i) => ({
+    id: OFFICER_ID_BASE + state.nextId++,
+    shirt: rng.int(0, getArchetype(crew.archetype).look.shirts.length - 1),
+    // Those in an open bed don't all fire at once.
+    reloadSec: gun.everySec * (1 - i * 0.25),
+  }));
+
+/** Locals climb into a truck that is parked out of sight. Returns false if there is none left. */
+function muster(state: PursuitState, ctx: PursuitContext, defId: string, tier: number): boolean {
+  const def = getPursuer(defId);
+  const goal = state.lastKnown ?? ctx.ship.pos;
+  const ride = state.pursuers
+    .filter((p) => p.def === defId && p.mode === 'parked' && p.air === 'grounded' && !p.loose && dist2d(p.pos, ctx.ship.pos) > DRIVING.musterDistance)
+    .sort((a, b) => dist2d(a.pos, goal) - dist2d(b.pos, goal))[0];
+  if (!ride) return false;
+  const first = !state.pursuers.some((p) => isActive(p) && getPursuer(p.def).force === def.force);
+  Object.assign(ride, { tier, mode: 'searching', goal: { x: goal.x, z: goal.z }, searchSec: 0, aboard: createCrew(state, def, ctx.rng) });
+  ctx.emit(first ? { type: 'militia-formed' } : { type: 'pursuer-arrived', name: def.name, force: def.force });
+  return true;
 }
 
 /** An empty vehicle, parked on the ground. */
@@ -147,6 +192,7 @@ export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain,
     mode: 'parked',
     goal: { x: at.x, z: at.z },
     sighting: 0,
+    sees: false,
     searchSec: 0,
     aboard: [],
     officers: [],
@@ -161,6 +207,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   const def = getPursuer(p.def);
   const { ship, dt, rng } = ctx;
   const distance = dist2d(p.pos, ship.pos);
+  p.sees = false;
 
   if (p.air === 'falling') stepFalling(state, p, ctx);
   if (p.loose) {
@@ -177,6 +224,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   if (p.mode !== 'leaving') {
     const visible =
       !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
+    p.sees = visible;
     p.sighting = clamp01(p.sighting + (visible ? dt / def.spotSec : -dt / def.loseSec));
     if (p.mode === 'searching' && p.sighting >= 1) {
       p.mode = 'chasing';
@@ -189,25 +237,35 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
     }
     if (p.mode === 'chasing' && visible) {
       state.lastKnown = { x: ship.pos.x, z: ship.pos.z };
+      state.lastHeading = { ...ship.vel };
       // Each car takes its own side, so they surround the ship instead of bunching up.
       // With gunners in the back it keeps going around, always heading for a point further along.
       const circling = def.bed && gunnersOf(p).length > 0;
       const a = circling
-        ? Math.atan2(p.pos.x - ship.pos.x, p.pos.z - ship.pos.z) + (p.id % 2 ? -1 : 1) * DRIVING.circleAhead
+        ? Math.atan2(p.pos.x - ship.pos.x, p.pos.z - ship.pos.z) + (p.id % 2 && !def.local ? -1 : 1) * DRIVING.circleAhead // locals all go the same way around, or they'd meet head-on
         : p.id * 2.4;
       const r = circling ? def.bed!.circle : def.standOff;
       p.goal = { x: ship.pos.x + Math.sin(a) * r, z: ship.pos.z + Math.cos(a) * r };
+      if (def.team) p.goal = ahead(p.goal, ship.vel, def.team.leadSec);
     }
   }
 
   // Those who weren't sent by anyone decide for themselves when to call it a night.
-  if (p.mode === 'searching' && p.tier === null && p.officers.length === 0) {
+  if (p.mode === 'searching' && p.officers.length === 0) {
     p.searchSec += dt;
-    if (p.searchSec > DRIVING.giveUpSec) p.mode = 'leaving';
+    if (p.tier === null && p.searchSec > DRIVING.giveUpSec) p.mode = 'leaving';
   }
 
   const edge = ctx.level.halfSize - EDGE;
-  if (p.mode === 'searching' && dist2d(p.pos, p.goal) < def.standOff) {
+  const alerted = def.team !== undefined && p.mode === 'searching' && isSeen(state);
+  if (def.team && p.mode === 'searching') {
+    const around = state.lastKnown ?? p.pos;
+    // Over the radio they hear where the ship is, so they come from all sides.
+    if (alerted) p.searchSec = 0;
+    const { angle, radius } = sweepOf(state, p, def.team, def);
+    const middle = alerted ? ahead(around, state.lastHeading, def.team.leadSec) : ahead(around, state.lastHeading, SWEEP_AHEAD_SEC);
+    p.goal = { x: middle.x + Math.sin(angle) * radius, z: middle.z + Math.cos(angle) * radius };
+  } else if (p.mode === 'searching' && dist2d(p.pos, p.goal) < def.standOff) {
     const around = state.lastKnown ?? p.pos;
     const a = rng.range(0, Math.PI * 2);
     const r = Math.sqrt(rng.next()) * def.searchRadius;
@@ -226,7 +284,20 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
 
   const holding = stepCrew(state, p, def, distance, ctx);
   if (p.mode === 'chasing') shootFromBed(state, p, def, ctx);
-  drive(p, def, holding, ctx);
+  drive(p, def, holding, ctx, alerted);
+}
+
+/** A search starts where the ship must have gone, had it kept going for this long. */
+const SWEEP_AHEAD_SEC = 2;
+const ahead = (from: Vec2, vel: Vec2, sec: number): Vec2 => ({ x: from.x + vel.x * sec, z: from.z + vel.z * sec });
+
+/** The part of the circle that a member of a team searches: evenly spread, going around while the circle grows. */
+function sweepOf(state: PursuitState, p: Pursuer, team: NonNullable<PursuerDef['team']>, def: PursuerDef): { angle: number; radius: number } {
+  const members = state.pursuers.filter((o) => o.def === p.def && isActive(o));
+  const place = Math.max(0, members.indexOf(p)) / Math.max(1, members.length);
+  // Back to the middle once the circle has reached its full size.
+  const grown = (p.searchSec * team.sweepPerSec) % (def.searchRadius - team.sweepStart);
+  return { angle: place * Math.PI * 2 + p.searchSec * DRIVING.sweepTurn, radius: team.sweepStart + grown };
 }
 
 /** Gunners in the back of a truck fire whenever the ship is in reach, also while driving. */
@@ -326,7 +397,7 @@ function keepInBounds(goal: Vec2, edge: number, dock: LevelConfig['mothership'])
   return { x: clamp(x, -edge, edge), z: clamp(z, -edge, edge) };
 }
 
-function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContext): void {
+function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContext, rush = false): void {
   const { dt, world, terrain } = ctx;
   const next = terrain.routeTo(p.pos, p.goal, DRIVING.mesaMargin);
   if (holding) p.reverseSec = p.stuckSec = 0;
@@ -334,7 +405,7 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
   const distance = dist2d(p.pos, p.goal);
   const heading = wrapAngle(Math.atan2(next.x - p.pos.x, next.z - p.pos.z) - p.yaw);
   const arrived = def.bed && gunnersOf(p).length > 0 && dist2d(p.pos, ctx.ship.pos) < def.bed.circle * 1.5;
-  const top = p.mode === 'chasing' && !arrived ? def.speed : def.searchSpeed;
+  const top = rush || (p.mode === 'chasing' && !arrived) ? def.speed : def.searchSpeed;
   const parked = holding || (p.mode === 'chasing' && distance < DRIVING.parkDistance);
   let wanted = parked ? 0 : top * (Math.abs(heading) > 1.2 ? 0.5 : 1);
   let steer = clamp(heading * 2, -1, 1);

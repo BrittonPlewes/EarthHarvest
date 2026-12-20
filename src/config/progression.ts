@@ -96,7 +96,6 @@ export const NIGHTS = {
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */
   heatFactor: 0.9,
   minHeatFactor: 0.5,
-  /** One more patrol car joins on each of these nights. */
-  extraCarNights: [3, 5, 7],
-  extraCarHeat: 0.9,
+  /** The heat at which a land's `reinforcements` show up. */
+  extraHeat: 0.9,
 } as const;

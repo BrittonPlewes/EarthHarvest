@@ -1,3 +1,5 @@
+import type { Force } from '../config/pursuers';
+
 /** Things the simulation reports, for the HUD (and later audio) to react to. */
 export type SimEvent =
   | { type: 'lift-started'; name: string }
@@ -15,8 +17,9 @@ export type SimEvent =
   | { type: 'unloaded'; name: string; value: number }
   | { type: 'quota-met' }
   | { type: 'called'; name: string }
-  | { type: 'pursuer-arrived'; name: string }
-  | { type: 'spotted'; by: 'police' | 'militia' }
+  | { type: 'fbi-called' }
+  | { type: 'pursuer-arrived'; name: string; force: Force }
+  | { type: 'spotted'; by: Force }
   | { type: 'militia-rallying'; place: string }
   | { type: 'militia-foiled' }
   | { type: 'militia-formed' }

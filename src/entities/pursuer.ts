@@ -22,6 +22,8 @@ export interface Pursuer extends LiftableBase {
   goal: Vec2;
   /** 0..1: how sure it is that it sees the ship. */
   sighting: number;
+  /** Whether it has a clear view of the ship right now. */
+  sees: boolean;
   /** Seconds spent searching since it last saw the ship. */
   searchSec: number;
   /** Officers riding along, the driver first, and those out on foot. */

@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelConfig } from '../config/level';
-import { FLASHLIGHT_EXPOSES, lightOf } from '../config/lights';
+import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights';
 import { LOOP } from '../config/loop';
 import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
 import type { ShipStats } from '../config/progression';
@@ -8,6 +8,8 @@ import { SHIP } from '../config/ship';
 import { STRUCTURES } from '../config/structures';
 import { createTown, type Structure, type Town } from '../entities/structure';
 import { initialTransform, syncTransform, type Liftable, type PersonEntity } from '../entities/liftable';
+import type { Pursuer } from '../entities/pursuer';
+import { getPursuer } from '../config/pursuers';
 import { createPerson } from '../entities/person';
 import { avoidRock, createShip, followGround, stepShip, type Ship } from '../entities/ship';
 import type { InputState } from '../input/InputState';
@@ -82,11 +84,13 @@ export class GameSim {
   get progress(): number {
     return Math.min(1, this.elapsedSec / this.level.durationSec);
   }
-  /** How well lit the ship is, 0..1, by the sky, by lamps and fires nearby, and by flashlights. More makes it easier to spot. */
+  /** How well lit the ship is, 0..1, by the sky, by lamps and fires nearby, and by flashlights and the FBI's searchlights. More makes it easier to spot. */
   get exposure(): number {
     const exposure = exposureAt(this.ship.pos, brightness(this.progress), this.lights);
-    const caught = this.items.some((i) => i.kind === 'person' && i.npc.shining);
-    return caught ? 1 - (1 - exposure) * (1 - FLASHLIGHT_EXPOSES) : exposure;
+    const held = (p: Pursuer): boolean => p.mode === 'chasing' && p.sees && dist2d(p.pos, this.ship.pos) < (getPursuer(p.def).spotlight ?? 0);
+    // Only the strongest light counts.
+    const extra = this.pursuit.pursuers.some(held) ? SPOTLIGHT_EXPOSES : this.items.some((i) => i.kind === 'person' && i.npc.shining) ? FLASHLIGHT_EXPOSES : 0;
+    return extra > 0 ? 1 - (1 - exposure) * (1 - extra) : exposure;
   }
   get load(): number {
     return cargoMass(this.cargo) / this.ship.stats.capacityKg;

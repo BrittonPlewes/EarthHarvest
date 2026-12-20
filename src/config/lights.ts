@@ -26,6 +26,9 @@ export const LIGHTS = {
 /** A flashlight held on the ship takes away this much of the darkness, however many there are. */
 export const FLASHLIGHT_EXPOSES = 0.3;
 
+/** The same for the searchlight of a car whose crew knows how to use it. */
+export const SPOTLIGHT_EXPOSES = 0.35;
+
 export const lightOf = (kind: SceneryKind): LightDef | undefined => (LIGHTS as Partial<Record<SceneryKind, LightDef>>)[kind];
 
 /** Lamps look this much weaker in full daylight. */

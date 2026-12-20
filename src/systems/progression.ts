@@ -18,6 +18,13 @@ export const newProgress = (seed: number): Progress => ({
   seed,
 });
 
+/** For trying out a later night: one upgrade of each kind for every two nights or so. */
+export const trialProgress = (night: number, seed: number): Progress => {
+  const start = newProgress(seed);
+  const level = (id: UpgradeId): number => Math.min(UPGRADES[id].prices.length, Math.round((night - 1) * 0.4));
+  return { ...start, night, upgrades: Object.fromEntries(UPGRADE_IDS.map((id) => [id, level(id)])) as Progress['upgrades'] };
+};
+
 /** A stat with an upgrade at the given level. */
 export const statAt = (id: UpgradeId, level: number): number => {
   const u = UPGRADES[id];
@@ -73,14 +80,15 @@ export function landFor(night: number): { level: LevelConfig; isNew: boolean } {
 export function nightLevel(base: LevelConfig, night: number): LevelConfig {
   const n = night - 1;
   const factor = Math.max(NIGHTS.minHeatFactor, NIGHTS.heatFactor ** n);
-  const extra = NIGHTS.extraCarNights.filter((from) => night >= from);
+  const { pursuer, nights } = base.reinforcements;
+  const extra = nights.filter((from) => night >= from);
   return {
     ...base,
     name: `Night ${night}`,
     quota: Math.min(NIGHTS.maxQuota, base.quota + NIGHTS.quotaPerNight * n),
     response: [
       ...base.response,
-      ...extra.map(() => ({ heat: NIGHTS.extraCarHeat, pursuer: 'patrolCar', count: 1 })),
+      ...extra.map(() => ({ heat: NIGHTS.extraHeat, pursuer, count: 1 })),
     ].map((tier) => ({ ...tier, heat: tier.heat * factor })),
   };
 }
