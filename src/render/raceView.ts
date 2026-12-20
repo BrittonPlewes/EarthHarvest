@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Biome } from '../config/level';
-import { CATCHES, OBSTACLE_KINDS, RACE, RACE_VIEW, ROADSIDE, type CatchKind, type ObstacleKind } from '../config/race';
+import { CATCHES, OBSTACLE_KINDS, RACE, RACE_VIEW, ROADSIDE, SKYLINE, type CatchKind, type ObstacleKind } from '../config/race';
 import { SKY_BODIES } from '../config/view';
 import { clamp, clamp01, lerp } from '../core/math';
 import { createRng } from '../core/rng';
@@ -10,7 +10,7 @@ import type { RoadSign } from '../systems/roadSigns';
 import { createMesaShape } from '../world/mesaShape';
 import type { Mesa } from '../world/terrain';
 import { isTouchDevice } from './device';
-import { at, disposeTree, drawn, instanced } from './geometry';
+import { at, disposeTree, drawn, instanced, painted } from './geometry';
 import { createRoadMesh, groundNormal } from './groundView';
 import { lightBeams } from './lightBeams';
 import { createLighting } from './lighting';
@@ -103,14 +103,15 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
   const lighting = createLighting(scene, RACE_VIEW.glow);
   const sky = createSky();
   scene.add(sky.mesh);
-  const camera = new THREE.PerspectiveCamera(RACE_VIEW.camera.fov, 1, 0.5, 420);
+  const camera = new THREE.PerspectiveCamera(RACE_VIEW.camera.fov, 1, 0.5, RACE_VIEW.far);
   const rng = createRng(seed ^ 0x1f123bb5);
   const { road } = race;
   const salt = seed % 1000;
 
   /** From 0 in the land that was left to 1 in the next one. */
   const arrival = (s: number): number => (lands.from === lands.to ? 0 : smooth(clamp01((s / RACE.length - CHANGE[0]) / (CHANGE[1] - CHANGE[0]))));
-  const greenness = (s: number): number => lerp(lands.from === 'rural' ? 1 : 0, lands.to === 'rural' ? 1 : 0, arrival(s));
+  // Cities are surrounded by green.
+  const greenness = (s: number): number => lerp(lands.from === 'desert' ? 0 : 1, lands.to === 'desert' ? 0 : 1, arrival(s));
   const slope = (s: number): number => (road.middle(s + 1) - road.middle(s - 1)) / 2;
   const terrain = {
     heightAt(x: number, z: number): number {
@@ -180,12 +181,12 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
   };
   const start = -ENDS.before;
   const end = RACE.length + ENDS.after;
-  if (lands.from === lands.to) addGround(start, end, lands.to === 'rural');
+  if (lands.from === lands.to) addGround(start, end, lands.to !== 'desert');
   else {
     // The real meadow begins where the sand has turned all green.
-    const border = start + Math.round((RACE.length * CHANGE[lands.to === 'rural' ? 1 : 0] - start) / ROW) * ROW;
-    addGround(start, border, lands.from === 'rural');
-    addGround(border, end, lands.to === 'rural');
+    const border = start + Math.round((RACE.length * CHANGE[lands.to !== 'desert' ? 1 : 0] - start) / ROW) * ROW;
+    addGround(start, border, lands.from !== 'desert');
+    addGround(border, end, lands.to !== 'desert');
   }
   const points = [];
   for (let s = start; s <= end; s += 8) points.push({ x: road.middle(s), z: -s });
@@ -206,7 +207,7 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
   /** Nothing grows where something is built. */
   const isFree = (s: number): boolean => road.obstacles.every((o) => Math.abs(o.s - s) > OBSTACLE_KINDS[o.kind].depth + 4);
   const standing = new Map<SceneryKind, Strip['items']>();
-  for (const biome of ['desert', 'rural'] as const) {
+  for (const biome of ['desert', 'rural', 'urban'] as const) {
     if (biome !== lands.from && biome !== lands.to) continue;
     for (const { kind, gap, from, to, scale } of ROADSIDE[biome]) {
       const items = standing.get(kind) ?? [];
@@ -214,7 +215,7 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
       const tints = TINTS[kind];
       for (const side of [-1, 1]) {
         for (let s = start + rng.range(0, gap); s < end - 20; s += from === to ? gap : gap * rng.range(0.5, 1.5)) {
-          const here = biome === 'rural' ? greenness(s) : 1 - greenness(s);
+          const here = biome === 'desert' ? 1 - greenness(s) : lands.from === biome ? 1 - arrival(s) : arrival(s);
           // Closer to the road there are more.
           const away = lerp(from, to, rng.next() ** 1.6);
           const size = rng.range(scale[0], scale[1]);
@@ -245,6 +246,36 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
     mesh.castShadow = mesh.receiveShadow = true;
     root.add(mesh);
   }
+
+  // --- The city ahead ---
+  const skyline = new THREE.Group();
+  let hazy: THREE.MeshLambertMaterial | null = null;
+  if (lands.to === 'urban' && lands.from !== 'urban') {
+    const tall: SceneryKind[] = ['apartments', 'hotel', 'officeTower', 'glassTower'];
+    const far = modelMaterial();
+    far.fog = false;
+    hazy = far;
+    const placed = Array.from({ length: SKYLINE.towers }, (_, i) => {
+      const x = ((i + rng.range(0.2, 0.8)) / SKYLINE.towers - 0.5) * SKYLINE.width;
+      // The tallest ones in the middle.
+      const kind = tall[Math.min(3, Math.floor(rng.range(0, 2.2) + 1.8 * (1 - Math.abs(x) / (SKYLINE.width / 2))))]!;
+      return { kind, matrix: at(x, 0, rng.range(-30, 30), 0, rng.int(0, 3) * (Math.PI / 2), 0, SKYLINE.scale * rng.range(0.85, 1.15)) };
+    });
+    for (const kind of tall) {
+      const mine = placed.filter((p) => p.kind === kind);
+      if (mine.length === 0) continue;
+      const mesh = instanced(GEOMETRY[kind](), far, mine.length);
+      mesh.castShadow = mesh.receiveShadow = false;
+      mine.forEach((p, i) => {
+        mesh.setMatrixAt(i, p.matrix);
+        mesh.setColorAt(i, new THREE.Color(SKYLINE.tint));
+      });
+      skyline.add(mesh);
+    }
+    // The land it stands on, so that it never floats above a hill.
+    skyline.add(new THREE.Mesh(painted(new THREE.BoxGeometry(SKYLINE.width * 1.6, 80, 120), 0x4a5a40).translate(0, -40.5, 0), far));
+  }
+  root.add(skyline);
 
   // --- In the way ---
   const obstacles = (Object.keys(OBSTACLE_KINDS) as ObstacleKind[]).map((kind) => {
@@ -355,6 +386,13 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
       look.set(road.middle(ahead) * 0.75 + middle * 0.25 + x * view.followX * 0.7, lerp(ground, road.height(ahead), 0.6) + view.lookUp + (y - RACE.start.y) * 0.4, -ahead);
       camera.position.copy(eye);
       camera.lookAt(look);
+      if (skyline.children.length > 0) {
+        const near = clamp01(s / RACE.length);
+        const far = s + lerp(SKYLINE.ahead[0], SKYLINE.ahead[1], near);
+        skyline.position.set(road.middle(far) * 0.5 + middle * 0.5, ground - SKYLINE.sunk, -far);
+        hazy?.emissive.copy((scene.fog as THREE.Fog).color).multiplyScalar(SKYLINE.haze);
+        skyline.scale.setScalar(lerp(SKYLINE.grow, 1, near));
+      }
       camera.rotateZ(clamp(road.bend(s) * -18, -0.08, 0.08));
       camera.updateMatrixWorld();
 

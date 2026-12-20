@@ -1,9 +1,10 @@
 import type { CountrysideConfig } from './countryside';
+import type { CityConfig } from './city';
 import type { ResponseTier } from './heat';
 import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
 import type { RoadConfig } from './road';
-import { DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
+import { CITY_LAND, DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
 
 export type Roster = readonly { archetype: string; weight: number }[];
 
@@ -18,7 +19,7 @@ export interface CampKind {
 }
 
 /** What the land looks like. */
-export type Biome = 'desert' | 'rural';
+export type Biome = 'desert' | 'rural' | 'urban';
 
 export interface LevelConfig {
   name: string;
@@ -36,6 +37,8 @@ export interface LevelConfig {
   road: RoadConfig | null;
   /** Farms and a town. Needs a road. */
   countryside?: CountrysideConfig;
+  /** A grid of streets, which comes with its own road. */
+  city?: CityConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
   specials: {
@@ -216,6 +219,50 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
   reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
 };
 
+/** Streets full of people, with towers to hide behind. */
+export const CITY_LEVEL: LevelConfig = {
+  name: 'Downtown',
+  biome: 'urban',
+  land: CITY_LAND,
+  durationSec: 180,
+  quota: 100,
+  halfSize: 130,
+  mothership: { x: -25, z: -25, dockRadius: 7, secPerUnload: 0.3 },
+  camps: [],
+  road: null,
+  city: {
+    blocks: [{ use: 'shops', weight: 6 }, { use: 'mixed', weight: 10 }, { use: 'tower', weight: 4 }, { use: 'parking', weight: 2 }, { use: 'park', weight: 1 }],
+    walkers: { count: [1, 3], roster: [{ archetype: 'commuter', weight: 4 }, { archetype: 'nightOwl', weight: 2 }, { archetype: 'nightWorker', weight: 1 }] },
+    nightlife: { chance: 0.45, size: [2, 4], roster: [{ archetype: 'nightOwl', weight: 4 }, { archetype: 'commuter', weight: 1 }] },
+    parkPeople: { count: [1, 2], roster: [{ archetype: 'nightOwl', weight: 1 }, { archetype: 'hippie', weight: 1 }, { archetype: 'commuter', weight: 1 }] },
+    workers: { chance: 0.6, roster: [{ archetype: 'nightWorker', weight: 1 }] },
+    guard: 'watchman',
+    parked: { chance: 0.4, most: 20, roster: [{ def: 'sedan', weight: 3 }, { def: 'taxi', weight: 2 }] },
+  },
+  strays: 0,
+  crates: { crate: 0, cargoBox: 0 },
+  specials: {
+    tanks: [{ prop: 'fuelTank', near: 'warehouse', within: 11, chance: 0.7 }],
+    meteoriteChance: 0,
+    onlookers: ['nightOwl', 'commuter'],
+    artifactChance: 0.65,
+    seekers: { archetype: 'blogger', together: 2, groups: 0 },
+  },
+  scenery: {},
+  mesas: [],
+  rim: null,
+  clearRadius: 22,
+  roster: [{ archetype: 'commuter', weight: 1 }],
+  // Plenty of police, and the FBI has an office around the corner.
+  response: [
+    { heat: 0.2, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.45, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.7, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.95, pursuer: 'fbiCar', count: 1 },
+  ],
+  reinforcements: { pursuer: 'fbiCar', nights: [12, 14, 16] },
+};
+
 /** Which land each night is played in. The last one goes on forever. */
 export const LANDS: readonly {
   fromNight: number;
@@ -225,6 +272,7 @@ export const LANDS: readonly {
 }[] = [
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
   { fromNight: 6, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
+  { fromNight: 11, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

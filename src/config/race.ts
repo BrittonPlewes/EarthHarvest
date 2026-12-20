@@ -106,7 +106,7 @@ export interface Roadside {
   to: number;
   scale: readonly [number, number];
 }
-export const ROADSIDE: Record<'desert' | 'rural', readonly Roadside[]> = {
+export const ROADSIDE: Record<'desert' | 'rural' | 'urban', readonly Roadside[]> = {
   desert: [
     { kind: 'cactus', gap: 9, from: 12, to: 60, scale: [0.8, 1.5] },
     { kind: 'rock', gap: 9, from: 11.5, to: 55, scale: [0.6, 1.9] },
@@ -120,7 +120,31 @@ export const ROADSIDE: Record<'desert' | 'rural', readonly Roadside[]> = {
     { kind: 'silo', gap: 260, from: 24, to: 34, scale: [1, 1] },
     { kind: 'farmhouse', gap: 250, from: 22, to: 34, scale: [1, 1] },
   ],
+  // Out of town, before the city begins.
+  urban: [
+    { kind: 'oak', gap: 12, from: 15, to: 75, scale: [0.9, 1.4] },
+    { kind: 'pine', gap: 14, from: 22, to: 80, scale: [0.9, 1.5] },
+    { kind: 'warehouse', gap: 170, from: 24, to: 34, scale: [1, 1] },
+    { kind: 'brownstone', gap: 210, from: 20, to: 30, scale: [1, 1] },
+    { kind: 'streetLamp', gap: 40, from: 7.5, to: 7.5, scale: [1, 1] },
+  ],
 };
+/** On the way to a city, its towers stand on the horizon from the start, and grow as it comes closer. */
+export const SKYLINE = {
+  /** How far ahead of the ship it stands, at the start and at the finish. */
+  ahead: [420, 320],
+  /** Its size at the start, against the size at the finish. */
+  grow: 0.6,
+  scale: 2.4,
+  /** Sunk, so that it rises from behind the hills. */
+  sunk: 12,
+  /** Share of the color of the haze in front of it. */
+  haze: 0.5,
+  towers: 22,
+  width: 240,
+  /** Further away it melts into the haze. */
+  tint: 0x7a7690,
+} as const;
 
 /** Only for looks. */
 export const RACE_VIEW = {
@@ -133,6 +157,8 @@ export const RACE_VIEW = {
   glow: 0.42,
   /** Nothing is drawn further ahead than this, where the haze has swallowed it. */
   ahead: 185,
+  /** The furthest anything is drawn, the skyline of a city included. */
+  far: 520,
   behind: 22,
   /** How long it flies on after the finish. */
   outroSec: 1.6,

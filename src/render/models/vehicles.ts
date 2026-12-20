@@ -88,6 +88,45 @@ export function patrolCar(): Geo {
   );
 }
 
+/** An ordinary car, pale so that each one can be tinted. A taxi is yellow, with a sign on the roof. */
+export function sedan(taxi = false): Geo {
+  const body = taxi ? 0xffc93c : 0xf2f0ec;
+  const trim = 0x3a3d52;
+  return dusty(
+    merged([
+      painted(
+        loft([
+          { at: -2.15, w: 0.8, d: 0.17, o: -0.14 },
+          { at: -2.05, w: 0.95, d: 0.28, o: -0.1 },
+          { at: -1.45, w: 1, d: 0.34, o: -0.07 },
+          { at: 0.75, w: 1, d: 0.34, o: -0.09 },
+          { at: 1.5, w: 0.98, d: 0.3, o: -0.12 },
+          { at: 2.02, w: 0.92, d: 0.24, o: -0.15 },
+          { at: 2.15, w: 0.8, d: 0.15, o: -0.17 },
+        ], { sides: 20, square: 5, along: 'z', smooth: 1, crease: 1 }),
+        (_x, y) => (taxi && y > -0.2 && y < -0.1 ? 0x2a2630 : body),
+        undefined,
+        PAINT,
+      ),
+      ...cabin({ at: 0.2, w: 0.9, d: 1.2, o: -0.28 }, { at: 0.62, w: 0.7, d: 0.74, o: -0.32 }, body, [0.02]),
+      ...(taxi
+        ? [box(0.62, 0.22, 0.26, 0xfff6d8, at(0, 0.86, -0.3), LIT, 0.05), box(0.66, 0.05, 0.3, 0x2a2630, at(0, 0.74, -0.3), SATIN, 0.02)]
+        : []),
+      ...[-2.12, 2.12].map((z) => box(1.85, 0.15, 0.15, trim, at(0, -0.36, z), SATIN)),
+      ...lamps(0.66, -0.1, 2.08, 0.12, HEADLIGHT),
+      ...bothSides((s) => [
+        box(0.34, 0.12, 0.06, TAILLIGHT, at(s * 0.64, -0.02, -2.1), LIT, 0.03),
+        box(0.15, 0.12, 0.09, body, at(s * 1, 0.3, 0.7), PAINT, 0.04),
+        ...[-0.55, 0.25].map((z) => box(0.03, 0.04, 0.18, STEEL, at(s * 1, 0.08, z), CHROME, 0.01)),
+        ...[-1.35, 1.35].flatMap((z) => wheel(s * 1.02, -0.39, z, 0.35, 0.25, STEEL)),
+      ]),
+      box(0.5, 0.13, 0.03, 0xfff8e0, at(0, -0.12, -2.17), MATTE, 0.01),
+    ]),
+    -0.75,
+    0.15,
+  );
+}
+
 /** A big black car without markings. Its flashing lights sit behind the grille and are drawn separately. */
 export function fbiCar(): Geo {
   const black = 0x171922;

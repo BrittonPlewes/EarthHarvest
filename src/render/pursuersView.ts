@@ -10,9 +10,9 @@ import { lightBeams } from './lightBeams';
 import { modelMaterial } from './modelMaterial';
 import type { Figure } from './peopleView';
 import { roundBox } from './models/shapes';
-import { fbiCar, patrolCar, pickup } from './models/vehicles';
+import { fbiCar, patrolCar, pickup, sedan } from './models/vehicles';
 
-const MAX_CARS = 16;
+const MAX_CARS = 40;
 const PUFFS = 4;
 /** Cars start smoking below this health. */
 const SMOKE_HEALTH = 70;
@@ -21,11 +21,13 @@ const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
 
 /** The model of each kind, and where its red and blue lights are: to both sides of the middle, above it, and ahead of it. */
-const LOOKS: Record<string, { model: () => THREE.BufferGeometry; beacons?: { x: number; y: number; z: number } }> = {
+const LOOKS: Record<string, { model: () => THREE.BufferGeometry; beacons?: { x: number; y: number; z: number }; tints?: readonly number[] }> = {
   patrolCar: { model: patrolCar, beacons: { x: 0.36, y: 0.93, z: -0.25 } },
   fbiCar: { model: fbiCar, beacons: { x: 0.3, y: -0.06, z: 2.42 } },
   pickup: { model: pickup },
   farmTruck: { model: () => pickup(0xc4553c) },
+  sedan: { model: () => sedan(), tints: [0xd8483c, 0x4a7fd0, 0xf4f4f4, 0x3f9a6a, 0x9a9aa6, 0x2f3440, 0xe0a040, 0x8f4ab0] },
+  taxi: { model: () => sedan(true) },
 };
 
 /** Pickups, and police cars with flashing lights and searchlights, plus the bullets they fire. */
@@ -112,7 +114,8 @@ export function createPursuersView(scene: THREE.Object3D) {
         // A wreck is squashed and scorched.
         cars.setMatrixAt(slot, wrecked ? m.copy(car).multiply(at(0, -0.12, 0, 0, 0, 0.05, 1.06, 0.72, 0.96)) : car);
         const health = p.health / DAMAGE.vehicleHealth;
-        cars.setColorAt(slot, color.setScalar(wrecked ? 0.5 : 0.55 + 0.45 * health));
+        const tints = LOOKS[p.def]!.tints;
+        cars.setColorAt(slot, color.set(tints?.[p.id % tints.length] ?? 0xffffff).multiplyScalar(wrecked ? 0.5 : 0.55 + 0.45 * health));
         if (p.health < SMOKE_HEALTH) {
           for (let k = 0; k < (wrecked ? PUFFS : 2); k++) {
             const age = (time * 0.5 + k / PUFFS + i * 0.37) % 1;

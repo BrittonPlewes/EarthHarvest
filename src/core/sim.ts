@@ -4,7 +4,8 @@ import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights
 import { LOOP } from '../config/loop';
 import { METEORITE_LIGHT, REVEAL, type FindId } from '../config/finds';
 import { VIEW } from '../config/view';
-import { OBSTACLES, propDef, SHELTERS, type PropId } from '../config/props';
+import { CITY } from '../config/city';
+import { OBSTACLES, propDef, SHELTERS, SOLID, type PropId } from '../config/props';
 import type { DisguiseDef, DisguiseId } from '../config/disguises';
 import { JOURNEY } from '../config/journey';
 import { CREDITS } from '../config/progression';
@@ -18,7 +19,7 @@ import { getPursuer } from '../config/pursuers';
 import { createPerson } from '../entities/person';
 import { avoidRock, createShip, followGround, stepShip, type Ship } from '../entities/ship';
 import type { InputState } from '../input/InputState';
-import { addBoxBody, addObstacle, createWorld } from '../physics/physics';
+import { addBoxBody, addObstacle, createWorld, makeSlippery } from '../physics/physics';
 import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/beam';
 import { breakDisguise, createDisguise, stepDisguise, wornBy, type DisguiseState } from '../systems/disguise';
 import { brightness } from '../systems/dayClock';
@@ -94,7 +95,7 @@ export class GameSim {
     this.seed = seed;
     this.layout = generateLevel(level, seed, found);
     const { flats, mesas, rim, road } = this.layout;
-    this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim, road, level.land);
+    this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim, road, level.land, this.solids());
     this.world = createWorld(this.terrain);
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
     const { journey } = this.layout;
@@ -276,6 +277,7 @@ export class GameSim {
       world: this.world,
       level: this.level,
       terrain: this.terrain,
+      streets: this.layout.streets,
       ship: this.ship,
       items: this.items,
       docked: this.docked,
@@ -310,6 +312,13 @@ export class GameSim {
     if (this.crashTimer >= SHIP.crashSec) this.end();
   }
 
+  /** Buildings that the ship can't fly through, also a little outside the map. */
+  private solids(): SceneryItem[] {
+    const { scenery, backdrop } = this.layout;
+    const reach = this.level.halfSize + CITY.solidMargin;
+    return [...scenery, ...backdrop].filter((s) => SOLID.includes(s.kind) && Math.max(Math.abs(s.x), Math.abs(s.z)) < reach);
+  }
+
   private onGround({ x, z }: Vec2): Vec3 {
     return { x, y: this.terrain.heightAt(x, z), z };
   }
@@ -329,6 +338,8 @@ export class GameSim {
     }
     for (const s of this.layout.scenery) {
       const collider = addObstacle(this.world, OBSTACLES[s.kind], this.onGround(s), s.yaw, s.scale);
+      // Slippery walls, or someone in the beam gets stuck against one on the way up.
+      if (SOLID.includes(s.kind)) makeSlippery(collider);
       const def = STRUCTURES[s.kind];
       const structure: Structure | null = def
         ? { kind: 'structure', item: s, def, pos: this.onGround(s), health: def.health, wrecked: false, fuseSec: null, collider, shelter: null }

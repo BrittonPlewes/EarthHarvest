@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LIGHTS } from '../config/lights';
-import { OBSTACLES, type SceneryKind } from '../config/props';
+import { OBSTACLES, SOLID, type SceneryKind } from '../config/props';
 import { WRECKING } from '../config/structures';
 import type { Structure } from '../entities/structure';
 import type { LevelLayout, SceneryItem } from '../world/generateLevel';
@@ -10,6 +10,7 @@ import { createGround, createRoadMesh } from './groundView';
 import { boulder } from './mesasView';
 import { beamSpot, modelMaterial } from './modelMaterial';
 import type { Biome } from '../config/level';
+import { apartments, bench, brownstone, cinema, cornerShop, foodCart, glassTower, hotel, hydrant, officeTower, trafficLight, warehouse } from './models/city';
 import { barn, farmhouse, fence, silo } from './models/farm';
 import { oak, pine } from './models/plants';
 import { church, store, streetLamp, townhouse, waterTower } from './models/town';
@@ -25,6 +26,7 @@ const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 
 export const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire,
   oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
+  brownstone, cornerShop, warehouse, cinema, apartments, hotel, officeTower, glassTower, trafficLight, hydrant, bench, foodCart,
 };
 /** Kinds that come in several colors. */
 export const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
@@ -32,7 +34,13 @@ export const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
   camperVan: [0xffffff, 0xffd9c8, 0xd8e0ff],
   townhouse: [0xffffff, 0xffe0b0, 0xbfe0e8, 0xf6c3b4, 0xd2e6b8],
   oak: [0xffffff, 0xe6f0c8, 0xfff0c0, 0xd8ead0],
+  brownstone: [0xffffff, 0xf0d8c8, 0xe0e4f0, 0xfff0d0],
+  apartments: [0xffffff, 0xe8f0ff, 0xffe6d8, 0xe6f2dc],
+  warehouse: [0xffffff, 0xf0e8d8, 0xdcead8],
+  officeTower: [0xffffff, 0xf0eadc, 0xdce4f0],
 };
+/** Buildings between the camera and the ship open up, so that the ship never disappears behind one. */
+const OPENS_UP = new Set<SceneryKind>(SOLID);
 
 /** Models may stick out this far beyond the shape that can be bumped into, like the crown of a tree. */
 const OVERHANG = 4;
@@ -83,10 +91,11 @@ const firelight = (): THREE.ShaderMaterial =>
 /** Everything that never moves, unless it gets wrecked. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[], biome: Biome) {
   scene.add(createGround(terrain, layout, seed, biome));
-  if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
+  if (layout.road && !layout.streets) scene.add(createRoadMesh(layout.road, terrain));
   const material = modelMaterial();
   const stone = rockMaterial();
   const leafy = modelMaterial({ seeThrough: true });
+  const walls = modelMaterial({ seeThrough: true, wide: true });
   const place = (s: SceneryItem): THREE.Matrix4 => at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale);
   const models = new Set<THREE.InstancedMesh>();
   const addModel = (geometry: THREE.BufferGeometry, surface: THREE.Material, count: number): THREE.InstancedMesh => {
@@ -105,9 +114,10 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
     return out.set(tints?.[Math.abs(Math.round(s.x * 7 + s.z * 13)) % tints.length] ?? 0xffffff).multiplyScalar(light);
   };
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
-    const items = layout.scenery.filter((s) => s.kind === kind);
+    const items = [...layout.scenery, ...layout.backdrop].filter((s) => s.kind === kind);
     if (items.length === 0) continue;
-    const model = addModel(GEOMETRY[kind](), kind === 'rock' ? stone : kind === 'oak' || kind === 'pine' ? leafy : material, items.length);
+    const surface = kind === 'rock' ? stone : kind === 'oak' || kind === 'pine' ? leafy : OPENS_UP.has(kind) ? walls : material;
+    const model = addModel(GEOMETRY[kind](), surface, items.length);
     for (const item of items) standing.set(item, { item, model, matrix: place(item), tint: tint(new THREE.Color(), item, 1) });
     const left = structures.some((s) => s.item.kind === kind) && REMAINS[kind]?.();
     if (left) remains[kind] = addModel(left, material, items.length);

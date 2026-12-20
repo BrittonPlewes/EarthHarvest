@@ -18,6 +18,7 @@ export const PROPS = {
   crate: { name: 'Crate', massKg: 60, value: 4, half: 0.65 },
   cargoBox: { name: 'Cargo box', massKg: 160, value: 12, half: 1.05 },
   hayBale: { name: 'Hay bale', massKg: 120, value: 6, half: 0.8 },
+  dumpster: { name: 'Dumpster', massKg: 220, value: 5, half: 0.95 },
   fuelTank: { name: 'Fuel tank', massKg: 140, value: 6, half: 0.8, spills: 'fire' },
   septicTank: { name: 'Septic tank', massKg: 180, value: 2, half: 0.85, spills: 'slime' },
   meteorite: { name: 'Meteorite', massKg: 260, value: 40, half: 1.15, find: 'meteorite' },
@@ -58,9 +59,25 @@ export const OBSTACLES = {
   church: { halfWidth: 3.1, halfHeight: 3, halfLength: 5.6 },
   waterTower: { radius: 2, halfHeight: 4.6 },
   streetLamp: { radius: 0.2, halfHeight: 3.1 },
+  // The city. Low buildings can be flown over, tall ones can't.
+  brownstone: { halfWidth: 5, halfHeight: 4.2, halfLength: 5.5 },
+  cornerShop: { halfWidth: 6, halfHeight: 2.8, halfLength: 5.5 },
+  warehouse: { halfWidth: 7.5, halfHeight: 3.2, halfLength: 6 },
+  cinema: { halfWidth: 7, halfHeight: 4, halfLength: 6 },
+  apartments: { halfWidth: 7, halfHeight: 8.5, halfLength: 6 },
+  hotel: { halfWidth: 7.5, halfHeight: 10, halfLength: 6 },
+  officeTower: { halfWidth: 6.5, halfHeight: 12, halfLength: 6 },
+  glassTower: { halfWidth: 6, halfHeight: 14, halfLength: 6 },
+  trafficLight: { radius: 0.2, halfHeight: 2.6 },
+  hydrant: { radius: 0.3, halfHeight: 0.45 },
+  bench: { halfWidth: 1, halfHeight: 0.45, halfLength: 0.35 },
+  foodCart: { halfWidth: 1.1, halfHeight: 1.1, halfLength: 0.7 },
 } as const satisfies Record<string, ObstacleShape>;
 
 export type SceneryKind = keyof typeof OBSTACLES;
+
+/** Buildings of a city: people can't look through them, and the ship can't fly through them. */
+export const SOLID: readonly SceneryKind[] = ['brownstone', 'cornerShop', 'warehouse', 'cinema', 'apartments', 'hotel', 'officeTower', 'glassTower'];
 
 export interface ShelterDef {
   name: string;
@@ -88,5 +105,11 @@ export const SHELTERS: Partial<Record<SceneryKind, ShelterDef>> = {
   townhouse: { name: 'house', capacity: 3, enterRadius: 2.2, door: 3.2 },
   store: { name: 'store', capacity: 5, enterRadius: 2.2, door: 3.2 },
   church: { name: 'church', capacity: 8, enterRadius: 2.2, door: 5.6 },
+  // Offices and warehouses are locked at night.
+  brownstone: { name: 'house', capacity: 5, enterRadius: 2.2, door: 5.5 },
+  cornerShop: { name: 'shop', capacity: 5, enterRadius: 2.2, door: 5.5 },
+  cinema: { name: 'cinema', capacity: 12, enterRadius: 2.4, door: 6 },
+  apartments: { name: 'apartment building', capacity: 10, enterRadius: 2.2, door: 6 },
+  hotel: { name: 'hotel', capacity: 12, enterRadius: 2.4, door: 6 },
   diner: { name: 'diner', capacity: 6, enterRadius: 2.2, door: 2.8, rally: { archetype: 'trucker', minimum: 2, range: 18, readySec: 5 } },
 };

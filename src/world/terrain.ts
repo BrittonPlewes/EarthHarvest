@@ -2,6 +2,8 @@ import { ROAD } from '../config/road';
 import { DESERT_LAND, FORMATIONS, TERRAIN, type FormationId, type FormationPart, type LandForm, type RockFormId } from '../config/terrain';
 import { clamp, clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
+import { aroundBuilding, bumpInto, createBuilding, gapTo, inTheWay, lineHitsBuilding, pushOutOf, topOfBuilding, type Building } from './buildings';
+import type { SceneryItem } from './generateLevel';
 import { createArch, isInArch, lineHitsArch, type Arch, type Bead } from './arch';
 import { createMesaShape, mesaHeightAt, mesaRadiusAt, type MesaShape } from './mesaShape';
 import { nearestOnRoad, type Road } from './road';
@@ -140,6 +142,8 @@ export class Terrain {
   /** Cliffs around the edge. */
   readonly rim: readonly Mesa[];
   readonly arches: readonly Arch[];
+  /** Buildings in a city, which block the view and the way. */
+  readonly buildings: readonly Building[];
   /** What to walk and drive around: whole formations, and the legs of arches. */
   private readonly obstacles: readonly (Vec2 & { radius: number })[];
 
@@ -151,6 +155,7 @@ export class Terrain {
     rim: readonly MesaSpot[],
     road: Road | null = null,
     land: LandForm = DESERT_LAND,
+    buildings: readonly SceneryItem[] = [],
   ) {
     this.land = land;
     this.grid = buildGrid(halfSize, seed, flats, road, land);
@@ -179,6 +184,7 @@ export class Terrain {
     this.rim = rim.map((m) => settle(m, 'rim'));
     this.arches = formations.filter((f) => f.formation === 'arch').map((f) => createArch(f, this.heightAt(f.x, f.z)));
     this.obstacles = [...rocks, ...this.arches.flatMap((a) => a.feet)];
+    this.buildings = buildings.map((s) => createBuilding(s, this.heightAt(s.x, s.z)));
   }
 
   /** Height of the ground, ignoring rock formations. */
@@ -207,6 +213,7 @@ export class Terrain {
     for (const m of this.mesas) {
       if (m.height < maxRock && this.isOver(m, { x, z }, 0)) y = Math.max(y, m.top);
     }
+    for (const b of this.buildings) if (b.height < maxRock && gapTo(b, { x, z }) < 0) y = Math.max(y, topOfBuilding(b));
     return y;
   }
 
@@ -217,6 +224,7 @@ export class Terrain {
       const d = dist2d(m, { x, z });
       if (d < m.radius) y = Math.max(y, mesaHeightAt(m, directionFrom(m, { x, z }), d) ?? y);
     }
+    for (const b of this.buildings) if (gapTo(b, { x, z }) < 0) y = Math.max(y, topOfBuilding(b));
     return y;
   }
 
@@ -226,19 +234,25 @@ export class Terrain {
     return d < m.radius + margin && d < mesaRadiusAt(m, directionFrom(m, p), m.top) + margin;
   }
 
-  /** Whether something at `p` rests on top of a rock formation. */
+  /** Whether something at `p` rests on top of a rock formation, or on a roof. */
   isOnMesa(p: Vec3): boolean {
-    return this.mesas.some((m) => p.y > m.top - 0.5 && this.isOver(m, p, 1));
+    return this.mesas.some((m) => p.y > m.top - 0.5 && this.isOver(m, p, 1)) || this.buildings.some((b) => b.height > 0 && p.y > topOfBuilding(b) - 0.5 && gapTo(b, p) < 1);
   }
 
-  /** Whether rock hides two points from each other. */
+  /** Call when a building has come down. `rubble` is the share of its height that is left. */
+  collapse(item: SceneryItem, rubble: number): void {
+    const b = this.buildings.find((o) => o.item === item);
+    if (b) b.height *= rubble;
+  }
+
+  /** Whether rock or a building hides two points from each other. */
   blocks(a: Vec3, b: Vec3): boolean {
-    return this.mesas.some((m) => lineHitsMesa(m, a, b)) || this.arches.some((arch) => lineHitsArch(arch, a, b));
+    return this.mesas.some((m) => lineHitsMesa(m, a, b)) || this.arches.some((arch) => lineHitsArch(arch, a, b)) || this.buildings.some((s) => lineHitsBuilding(s, a, b));
   }
 
-  /** Whether a point is inside rock or underground. */
+  /** Whether a point is inside rock or a building, or underground. */
   isSolid(p: Vec3): boolean {
-    if (p.y < this.heightAt(p.x, p.z) || this.arches.some((a) => isInArch(a, p))) return true;
+    if (p.y < this.heightAt(p.x, p.z) || this.arches.some((a) => isInArch(a, p)) || this.buildings.some((b) => p.y < topOfBuilding(b) && gapTo(b, p) < 0)) return true;
     return this.mesas.some((m) => {
       const d = dist2d(m, p);
       return p.y < m.top && d < m.radius && d < mesaRadiusAt(m, directionFrom(m, p), p.y);
@@ -256,6 +270,7 @@ export class Terrain {
       x = m.x + dir.x * keep;
       z = m.z + dir.z * keep;
     }
+    for (const b of this.buildings) ({ x, z } = pushOutOf(b, { x, z }, margin));
     return { x, z };
   }
 
@@ -266,6 +281,11 @@ export class Terrain {
     const dir = { x: (goal.x - from.x) / total, z: (goal.z - from.z) / total };
     let nearest: (Vec2 & { radius: number }) | null = null;
     let nearestAlong = Infinity;
+    let building: Building | null = null;
+    for (const b of this.buildings) {
+      const along = (inTheWay(b, from, goal, margin) ?? Infinity) * total;
+      if (along < nearestAlong) [building, nearestAlong] = [b, along];
+    }
     for (const m of this.obstacles) {
       const along = (m.x - from.x) * dir.x + (m.z - from.z) * dir.z;
       if (along <= 0 || along - m.radius > total || along >= nearestAlong) continue;
@@ -276,7 +296,7 @@ export class Terrain {
       nearest = m;
       nearestAlong = along;
     }
-    if (!nearest) return goal;
+    if (!nearest) return building ? aroundBuilding(building, from, goal, margin) : goal;
     const cross = (nearest.x - from.x) * dir.z - (nearest.z - from.z) * dir.x;
     const side = cross > 0 ? -1 : 1;
     const reach = nearest.radius + margin;
@@ -310,6 +330,11 @@ export class Terrain {
         x += normal.x * (radius - gap);
         z += normal.z * (radius - gap);
       }
+    }
+    for (const b of this.buildings) {
+      if (b.height < flyOver || topOfBuilding(b) < p.y) continue;
+      const hit = bumpInto(b, { x, z }, radius);
+      if (hit) ({ x, z, normal } = hit);
     }
     for (const arch of this.arches) {
       if (dist2d(arch, { x, z }) > arch.radius + radius + 1) continue;

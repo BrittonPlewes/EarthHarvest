@@ -3,6 +3,7 @@ import { PROPS, type PropId } from '../config/props';
 import type { Liftable } from '../entities/liftable';
 import { at, drawn, instanced, merged, painted } from './geometry';
 import { modelMaterial } from './modelMaterial';
+import { dumpster } from './models/city';
 import { hayBale } from './models/farm';
 import { cube, fuelTank, idol, meteorite, orb, septicTank } from './models/specials';
 import { interpolate } from './interpolate';
@@ -25,6 +26,7 @@ const MODELS: Record<PropId, () => THREE.BufferGeometry> = {
   crate: () => boxGeometry(0xc98d4b, 0x8a5a2c),
   cargoBox: () => boxGeometry(0x3f8f8a, 0xe8c14a),
   hayBale,
+  dumpster,
   fuelTank,
   septicTank,
   meteorite,

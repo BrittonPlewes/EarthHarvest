@@ -12,6 +12,7 @@ import type { Bullet, Pursuer, Rider } from '../entities/pursuer';
 import type { Ship } from '../entities/ship';
 import { addVehicleBody, distanceToObstacle } from '../physics/physics';
 import type { Terrain } from '../world/terrain';
+import { onStreet, routeAlongStreets, streetEnds, type Streets } from '../world/streets';
 import { heatAfterCall, nextHeat, wantedCount } from './heat';
 import { fireBullet, stepBullets } from './projectiles';
 import { gunnersOf, isActive, isForgotten, isOutOfAction, letCrewOut, OFFICER_ID_BASE, spotInWorld, stepFalling } from './vehicles';
@@ -56,6 +57,8 @@ export interface PursuitContext {
   world: RAPIER.World;
   level: LevelConfig;
   terrain: Terrain;
+  /** In a city, cars keep to these. */
+  streets: Streets | null;
   ship: Ship;
   /** Everything the beam can pick up. Officers on foot are added here. */
   items: Liftable[];
@@ -129,24 +132,32 @@ const waysOut = ({ world, terrain }: PursuitContext, at: Vec2): number =>
   Array.from({ length: 8 }, (_, i) => distanceToObstacle(world, terrain, at, (i * Math.PI) / 4, DRIVING.wayOutLength)).filter((d) => d === null).length;
 
 function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: number): boolean {
-  const { rng, level, ship } = ctx;
+  const { rng, level, ship, streets } = ctx;
   const def = getPursuer(defId);
   const edge = level.halfSize - EDGE;
   let at: Vec2 = { x: edge, z: edge };
-  for (let i = 0; i < 30; i++) {
+  const far = (p: Vec2): boolean => dist2d(p, ship.pos) > DRIVING.spawnDistance && dist2d(p, level.mothership) > level.mothership.dockRadius + DRIVING.mothershipMargin;
+  if (streets) {
+    const ends = streetEnds(streets, edge);
+    const free = ends.filter(far);
+    const choice = free.length > 0 ? free : ends;
+    at = choice[rng.int(0, choice.length - 1)]!;
+  }
+  for (let i = 0; i < 30 && !streets; i++) {
     const along = rng.range(-edge, edge);
     const side = rng.next() < 0.5 ? -edge : edge;
     at = rng.next() < 0.5 ? { x: along, z: side } : { x: side, z: along };
     if (
-      dist2d(at, ship.pos) > DRIVING.spawnDistance &&
-      dist2d(at, level.mothership) > level.mothership.dockRadius + DRIVING.mothershipMargin &&
+      far(at) &&
       dist2d(at, ctx.terrain.pushOut(at, DRIVING.spawnRoom)) < 0.01 && // some mesas stand right at the edge
       distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null &&
       waysOut(ctx, at) >= DRIVING.minWaysOut
     ) break;
   }
   const aboard = createCrew(state, def, rng);
-  const car = createVehicle(state.nextId++, ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), defId);
+  // Straight down the street, or else toward the middle.
+  const yaw = !streets ? Math.atan2(-at.x, -at.z) : Math.abs(at.x) === edge ? Math.atan2(-at.x, 0) : Math.atan2(0, -at.z);
+  const car = createVehicle(state.nextId++, ctx.world, ctx.terrain, at, yaw, defId);
   state.pursuers.push({ ...car, tier, mode: 'searching', goal: { ...(state.lastKnown ?? { x: 0, z: 0 }) }, aboard });
   ctx.emit({ type: 'pursuer-arrived', name: def.name, force: def.force });
   return true;
@@ -282,14 +293,16 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
     p.goal = { x: around.x + Math.cos(a) * r, z: around.z + Math.sin(a) * r };
   } else if (p.mode === 'leaving') {
     const alongX = Math.abs(p.pos.x) > Math.abs(p.pos.z);
-    p.goal = alongX ? { x: Math.sign(p.pos.x) * (edge + 4), z: p.pos.z } : { x: p.pos.x, z: Math.sign(p.pos.z) * (edge + 4) };
+    const ends = ctx.streets && streetEnds(ctx.streets, edge + 4);
+    p.goal = ends ? ends.reduce((a, b) => (dist2d(b, p.pos) < dist2d(a, p.pos) ? b : a)) : alongX ? { x: Math.sign(p.pos.x) * (edge + 4), z: p.pos.z } : { x: p.pos.x, z: Math.sign(p.pos.z) * (edge + 4) };
     if (Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)) >= edge) {
       removePursuer(state, p, ctx);
       return;
     }
   }
   if (p.mode !== 'leaving') {
-    p.goal = ctx.terrain.pushOut(keepInBounds(p.goal, edge, ctx.level.mothership), DRIVING.mesaMargin);
+    const goal = keepInBounds(p.goal, edge, ctx.level.mothership);
+    p.goal = ctx.streets ? onStreet(ctx.streets, goal) : ctx.terrain.pushOut(goal, DRIVING.mesaMargin);
   }
 
   const holding = stepCrew(state, p, def, distance, ctx);
@@ -329,11 +342,13 @@ function shootFromBed(state: PursuitState, p: Pursuer, def: PursuerDef, ctx: Pur
 
 /** Lets officers out, gives them orders, and gets them back in. Returns true while the car must stay put. */
 function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: number, ctx: PursuitContext): boolean {
-  const { dt, ship } = ctx;
+  const { dt, ship, streets } = ctx;
+  const deployRange = def.deployRange * (streets ? DRIVING.city.deploy : 1);
+  const recallRange = def.recallRange * (streets ? DRIVING.city.recall : 1);
   if (p.officers.length === 0) {
     p.recalling = false;
     if (p.loose) return true;
-    if (p.mode !== 'chasing' || distance > def.deployRange || gunnersOf(p).length > 0) {
+    if (p.mode !== 'chasing' || distance > deployRange || gunnersOf(p).length > 0) {
       p.crewSec = 0;
       return false;
     }
@@ -344,7 +359,7 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
 
   // Those who belong in the back of a truck climb in again as soon as they can, unless only one is left.
   const rides = def.bed !== undefined && p.aboard.length + p.officers.length > 1;
-  const recall = !p.loose && (rides || p.mode !== 'chasing' || distance > def.recallRange);
+  const recall = !p.loose && (rides || p.mode !== 'chasing' || distance > recallRange);
   if (recall !== p.recalling) {
     p.recalling = recall;
     p.crewSec = 0;
@@ -372,7 +387,7 @@ function stepCrew(state: PursuitState, p: Pursuer, def: PursuerDef, distance: nu
       dist2d(person.pos, ship.pos) < def.gun.range &&
       !ctx.terrain.blocks(person.pos, ship.pos);
     // Without a car they only follow a ship that stays close.
-    const follow = !inRange && !ctx.disguised && dist2d(person.pos, ship.pos) < def.recallRange;
+    const follow = !inRange && !ctx.disguised && dist2d(person.pos, ship.pos) < recallRange;
     person.npc.orders = { goal: follow ? { x: ship.pos.x, z: ship.pos.z } : null, aiming: inRange };
     if (!inRange) continue;
     o.reloadSec -= dt;
@@ -409,8 +424,9 @@ function keepInBounds(goal: Vec2, edge: number, dock: LevelConfig['mothership'])
 }
 
 function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContext, rush = false): void {
-  const { dt, world, terrain } = ctx;
-  const next = terrain.routeTo(p.pos, p.goal, DRIVING.mesaMargin);
+  const { dt, world, terrain, streets } = ctx;
+  const next = streets ? routeAlongStreets(streets, p.pos, p.yaw, p.goal) : terrain.routeTo(p.pos, p.goal, DRIVING.mesaMargin);
+  const lookAhead = streets ? DRIVING.city.lookAhead : DRIVING.lookAhead;
   if (holding) p.reverseSec = p.stuckSec = 0;
   p.sinceJamSec += dt;
   const distance = dist2d(p.pos, p.goal);
@@ -429,8 +445,8 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
     // On each side one feeler slanting outward and one straight ahead from the edge of the car. It turns away from whichever side finds something closer.
     const feel = (side: 1 | -1): number => {
       const edge = { x: p.pos.x + Math.cos(p.yaw) * def.half.width * side, z: p.pos.z - Math.sin(p.yaw) * def.half.width * side };
-      const slanted = distanceToObstacle(world, terrain, p.pos, p.yaw + DRIVING.whiskerAngle * side, DRIVING.lookAhead);
-      return Math.min(slanted ?? Infinity, distanceToObstacle(world, terrain, edge, p.yaw, DRIVING.lookAhead) ?? Infinity);
+      const slanted = distanceToObstacle(world, terrain, p.pos, p.yaw + DRIVING.whiskerAngle * side, lookAhead);
+      return Math.min(slanted ?? Infinity, distanceToObstacle(world, terrain, edge, p.yaw, lookAhead) ?? Infinity);
     };
     const [left, right] = [feel(1), feel(-1)];
     if (Math.min(left, right) < Infinity) {

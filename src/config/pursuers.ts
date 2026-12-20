@@ -11,7 +11,7 @@ export interface GunDef {
 }
 
 /** Who they belong to. */
-export type Force = 'police' | 'militia' | 'fbi';
+export type Force = 'police' | 'militia' | 'fbi' | 'nobody';
 
 /**
  * Anyone who hunts the ship, described as data. Later tiers (militia, FBI...)
@@ -70,6 +70,29 @@ export interface PursuerDef {
   /** Used by the crew, on foot. */
   gun: GunDef;
 }
+
+/** Parked along a street. Nobody drives it, so most of this never matters. */
+const parked = (name: string, massKg: number): PursuerDef => ({
+  name,
+  force: 'nobody',
+  massKg,
+  half: { width: 1.05, height: 0.75, length: 2.2 },
+  speed: 13,
+  searchSpeed: 8,
+  accel: 12,
+  turnRate: 2.4,
+  sightDark: 0,
+  sightBright: 0,
+  spotSec: 1,
+  loseSec: 1,
+  standOff: 9,
+  searchRadius: 28,
+  crew: { archetype: 'commuter', count: 0 },
+  deployRange: 0,
+  deploySec: 1,
+  recallRange: 0,
+  gun: { range: 0, everySec: 1, damage: 0, bulletSpeed: 1, spread: 0, lead: 0 },
+});
 
 export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
   patrolCar: {
@@ -140,6 +163,8 @@ export const PURSUERS: Readonly<Record<string, PursuerDef>> = {
     recallRange: 24,
     gun: { range: 20, everySec: 3, damage: 6, bulletSpeed: 30, spread: 2.4, lead: 0.4 },
   },
+  sedan: parked('Car', 1100),
+  taxi: parked('Taxi', 1200),
   // Fast, well aimed and well organized. Outrunning them works; staying put doesn't.
   fbiCar: {
     name: 'FBI car',
@@ -177,6 +202,8 @@ export function getPursuer(id: string): PursuerDef {
 /** Driving habits shared by all ground pursuers. */
 export const DRIVING = {
   lookAhead: 9,
+  /** Between buildings they look less far ahead. They get out further from the ship, because it is often above a roof. */
+  city: { lookAhead: 5.5, deploy: 1.6, recall: 1.4 },
   whiskerAngle: 0.4,
   /** Something about as far away on both sides is straight ahead. */
   evenGap: 0.4,

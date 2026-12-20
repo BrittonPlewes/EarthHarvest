@@ -1,5 +1,6 @@
 import { ARTIFACTS, CRATER_RADIUS, type FindId } from '../config/finds';
 import type { LevelConfig } from '../config/level';
+import type { SceneryKind } from '../config/props';
 import type { Vec2 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { LevelLayout } from './generateLevel';
@@ -12,6 +13,8 @@ interface SpecialsSite {
 }
 
 const METEORITE_ROOM = 6;
+/** Where people hide what they found. */
+const HIDEOUTS: readonly SceneryKind[] = ['barn', 'warehouse'];
 
 /**
  * Tanks beside the buildings they belong to, and things to discover. Comes last, so the rest
@@ -41,7 +44,7 @@ export function placeSpecials({ layout, rng, claim, findSpot }: SpecialsSite, { 
     }
   }
   const missing = ARTIFACTS.filter((a) => !found.includes(a));
-  const barns = layout.scenery.filter((i) => i.kind === 'barn');
+  const barns = layout.scenery.filter((i) => HIDEOUTS.includes(i.kind));
   const artifact = missing[Math.floor(which * missing.length)];
   const barn = barns[Math.floor(whose * barns.length)];
   if (artifactRoll < artifactChance && artifact && barn) layout.secrets.push({ scenery: barn, prop: artifact });

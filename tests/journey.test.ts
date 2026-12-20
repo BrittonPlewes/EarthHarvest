@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ARRIVAL, JOURNEY } from '../src/config/journey';
-import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
+import { CITY_LEVEL, COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
 import { LOOP } from '../src/config/loop';
 import { BASE_STATS, CREDITS } from '../src/config/progression';
 import { REQUESTS } from '../src/config/requests';
@@ -18,7 +18,7 @@ beforeAll(initPhysics);
 const STILL = { x: 0, z: 0 };
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
-describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 7)]] as const)('the way through the %s', (_, base) => {
+describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 7)], ['city', nightLevel(CITY_LEVEL, 12)]] as const)('the way through the %s', (_, base) => {
   it('leads from one end of the road to the other, with the mothership somewhere else each time', () => {
     const places = new Set<string>();
     for (const seed of SEEDS) {

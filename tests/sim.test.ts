@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
+import { CITY_LEVEL, COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
 import { HEAT } from '../src/config/heat';
 import { LOOP } from '../src/config/loop';
 import { dist2d, limitLength, type Vec2, type Vec3 } from '../src/core/math';
@@ -14,7 +14,7 @@ import { createRng } from '../src/core/rng';
 import { createPerson } from '../src/entities/person';
 import { enterShelter } from '../src/systems/npc/hiding';
 import type { NpcWorld } from '../src/systems/npc/npcWorld';
-import { nightLevel, shipStats } from '../src/systems/progression';
+import { nightLevel, shipStats, trialProgress } from '../src/systems/progression';
 import { reportCall } from '../src/systems/pursuit';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { around, mesaRadiusAt } from '../src/world/mesaShape';
@@ -1026,8 +1026,14 @@ describe('level outcome', () => {
   it.each([
     ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),
+    ...[1, 2, 3, 4, 5].map((seed) => ['city', seed] as const),
   ])('is winnable by a simple bot (%s, seed %i)', (land, seed) => {
-    sim = land === 'desert' ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed) : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
+    sim =
+      land === 'desert'
+        ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed)
+        : land === 'city'
+          ? new GameSim(nightLevel(CITY_LEVEL, 11), seed, shipStats(trialProgress(11, seed).upgrades))
+          : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       // Like a player, it heads home with whatever it has once something doesn't fit.
@@ -1051,7 +1057,7 @@ describe('level outcome', () => {
     const log = sim.drainEvents();
     console.log(
       `${land} ${seed}: ${sim.quotaMet ? 'met' : sim.shotDown ? 'SHOT DOWN' : 'missed'} at ${sim.elapsedSec.toFixed(0)}s, ` +
-        `${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
+        `${sim.deliveredValue}/${sim.level.quota}, ${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
     );
     expect(sim.quotaMet).toBe(true);
     while (sim.status === 'playing') sim.step({ move: flyToward(sim.layout.journey!.exit), beam: false });

@@ -134,6 +134,71 @@ export function meadowMaterial(map: THREE.Texture, extent: number): THREE.MeshLa
   return material;
 }
 
+/**
+ * Streets, crossings and sidewalks, worked out for each pixel from a map of where the streets are
+ * (`createStreetMap`), so that the lines stay sharp. Inside the blocks, the color of the ground. Owns the map.
+ */
+export function cityMaterial(map: THREE.Texture, extent: number): THREE.MeshLambertMaterial {
+  const material = surfaceMaterial('city', {
+    attributes: [],
+    uniforms: () => ({ uGrass: { value: getGrassTexture() }, uStreets: { value: map }, uExtent: { value: extent } }),
+    declare: 'uniform sampler2D uGrass, uStreets;\nuniform float uExtent;',
+    body: /* glsl */ `
+      vec2 p = vLand.xz;
+      vec4 sx = texture2D(uStreets, vec2(p.x / (2.0 * uExtent) + 0.5, 0.25));
+      vec4 sz = texture2D(uStreets, vec2(p.y / (2.0 * uExtent) + 0.5, 0.75));
+      // How far into a street running up the map (x), and into one running across (z).
+      float dx = abs(p.x - sx.r) - sx.g;
+      float dz = abs(p.y - sz.r) - sz.g;
+      vec3 grain = surface(uGravel, p / 3.0);
+      vec3 wear = surface(uMudMap, p / 15.0);
+      vec3 broad = surface(uSand, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 43.0);
+      vec3 tone;
+      vec2 slope;
+      if (dx < 0.0 || dz < 0.0) {
+        tone = vec3(0.25, 0.245, 0.29) * mix(1.0, grain.z, 0.5) * mix(1.0, wear.z, 0.45);
+        slope = grain.xy * 0.25;
+        float paint = 0.0;
+        vec3 color = vec3(0.92, 0.9, 0.84);
+        // Lines down the middle, stopping before the crossings, and stripes to walk across.
+        if (dx < 0.0 && dz > 0.0) {
+          float middle = abs(p.x - sx.r);
+          if (dz > 3.6) {
+            if (sx.b > 0.5) { paint = step(abs(middle - 0.2), 0.08); color = vec3(1.0, 0.8, 0.3); }
+            else paint = step(middle, 0.1) * step(fract(p.y / 6.0), 0.5);
+          } else if (dz > 0.6 && dz < 3.0 && dx < -0.4) paint = step(fract(p.x / 1.1), 0.5);
+          else if (dz > 3.0 && dz < 3.35 && p.x > sx.r && dx < -0.4) paint = 1.0;
+        }
+        if (dz < 0.0 && dx > 0.0) {
+          float middle = abs(p.y - sz.r);
+          if (dx > 3.6) paint = step(middle, 0.1) * step(fract(p.x / 6.0), 0.5);
+          else if (dx > 0.6 && dx < 3.0 && dz < -0.4) paint = step(fract(p.y / 1.1), 0.5);
+          else if (dx > 3.0 && dx < 3.35 && p.y < sz.r && dz < -0.4) paint = 1.0;
+        }
+        tone = mix(tone, color * mix(1.0, wear.z, 0.6), paint * 0.85);
+      } else {
+        float edge = min(dx, dz);
+        if (edge < 3.0) {
+          // Slabs of concrete, with a curb along the street.
+          vec2 slab = abs(fract(p / 1.5) - 0.5);
+          float joint = smoothstep(0.47, 0.5, max(slab.x, slab.y));
+          tone = vec3(0.64, 0.62, 0.6) * mix(1.0, grain.z, 0.25) * mix(1.0, wear.z, 0.3) * (1.0 - joint * 0.25);
+          tone *= mix(1.0, 1.18, step(edge, 0.25));
+          slope = grain.xy * 0.12;
+        } else {
+          vec3 grass = surface(uGrass, p / 7.0);
+          float green = smoothstep(0.1, 0.5, diffuseColor.g - diffuseColor.r);
+          tone = diffuseColor.rgb * mix(mix(1.0, grain.z, 0.4) * mix(1.0, wear.z, 0.4), grass.z * mix(1.0, broad.z, 0.8), green);
+          slope = mix(grain.xy * 0.2, grass.xy * 0.8, green);
+        }
+      }
+      diffuseColor.rgb = tone * mix(1.0, broad.z, 0.25);
+      normal = tilt(normal, vec3(slope.x, 0.0, slope.y));`,
+  });
+  material.addEventListener('dispose', () => map.dispose());
+  return material;
+}
+
 /** Layered cliffs. `aScree` goes from 0 on bare rock to 1 at the foot of a slope of rubble. */
 export const rockMaterial = (): THREE.MeshLambertMaterial =>
   surfaceMaterial('rock', {

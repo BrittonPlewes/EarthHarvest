@@ -4,10 +4,10 @@ import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
-export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades';
+export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades' | 'hardHat' | 'beanie';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
@@ -224,6 +224,80 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [1, 5],
     behaviors: CIVILIAN,
     look: { shirts: [0x6f9fd8, 0xe88fa0, 0xf2d06b, 0x8fc4a0, 0xb48fd8, 0xf4efe6], pants: [0x3d4a6a, 0x7a5f4a, 0x5a5a66, 0x8a4a5a], scale: 1, build: 1, hair: [['short'], ['ponytail'], ['long'], ['short', 'beard']] },
+  },
+  // Off to the last train, with other things on their mind.
+  commuter: {
+    name: 'Commuter',
+    massKg: 75,
+    value: 15,
+    walkSpeed: 2.2,
+    runSpeed: 4.4,
+    senses: { ship: 0.8, beam: 1, witness: 1.1, crash: 1, crowd: 1.3 },
+    shelterRange: 35,
+    wanderRadius: 12,
+    pauseSec: [0, 0.8],
+    behaviors: WATCHFUL,
+    look: { shirts: [0x3a4258, 0x5a4a44, 0x2f4f4a, 0x6b6470], pants: [0x2c3040, 0x3a3434, 0x4a4a55], scale: 1.04, build: 1, hair: [['short'], ['ponytail'], ['short', 'beard'], ['long']], gear: ['briefcase'] },
+  },
+  // Out for the evening. The lights are part of the fun, at first.
+  nightOwl: {
+    name: 'Night owl',
+    massKg: 65,
+    value: 14,
+    walkSpeed: 1.6,
+    runSpeed: 4.1,
+    senses: { ship: 0.6, beam: 0.8, witness: 1, crash: 1, crowd: 1.2 },
+    shelterRange: 35,
+    wanderRadius: 8,
+    pauseSec: [0.5, 3],
+    behaviors: { ...WATCHFUL, curious: ['greet', 'patrol', 'wander'], suspicious: ['greet', 'stare'] },
+    look: { shirts: [0xff4f9a, 0x36d6e0, 0xffd23c, 0x9b5bff, 0xff7a3c, 0x5fe08a], pants: [0x2a2438, 0x3f3f78, 0x6a2f5a], scale: 1, build: 0.94, hair: [['long'], ['short'], ['ponytail']] },
+  },
+  nightWorker: {
+    name: 'Night-shift worker',
+    massKg: 90,
+    value: 18,
+    walkSpeed: 1.8,
+    runSpeed: 4,
+    senses: { ship: 1.1, beam: 1.1, witness: 1.1, crash: 0.7, crowd: 1 },
+    shelterRange: 40,
+    wanderRadius: 6,
+    pauseSec: [1, 4],
+    behaviors: WATCHFUL,
+    look: { shirts: [0x4a5f8f, 0x6a5a4a, 0x4f6a5a], pants: [0x33466e, 0x4a4a55], scale: 1.1, build: 1.15, hair: [['short'], ['short', 'beard'], ['ponytail']], headwear: 'hardHat', gear: ['vest'] },
+  },
+  // Walks around a building with a flashlight, like a farmer around the yard.
+  watchman: {
+    name: 'Watchman',
+    massKg: 90,
+    value: 16,
+    walkSpeed: 1.5,
+    runSpeed: 4,
+    senses: { ship: 1.4, beam: 1.4, witness: 1.3, crash: 1.3, crowd: 1 },
+    callSec: 4,
+    shelterRange: 45,
+    wanderRadius: 8,
+    pauseSec: [1, 3],
+    watch: { extraReach: 9, angle: 0.6 },
+    turnRate: 5,
+    behaviors: WATCHFUL,
+    look: { shirts: [0x4d5a78], pants: [0x23283a], scale: 1.08, build: 1.15, hair: [['short'], ['short', 'beard']], headwear: 'policeCap', gear: ['dutyBelt', 'flashlight'] },
+  },
+  // A UFO hunter with followers: what they film is online in no time.
+  blogger: {
+    name: 'Conspiracy blogger',
+    massKg: 70,
+    value: 25,
+    walkSpeed: 2.1,
+    runSpeed: 4.6,
+    senses: { ship: 1.6, beam: 1.6, witness: 1, crash: 1, crowd: 0.6 },
+    shelterRange: 0,
+    wanderRadius: 30,
+    pauseSec: [1, 3],
+    skeptic: true,
+    camera: { range: 20, needSec: 6, restSec: 25 },
+    behaviors: SEEKING,
+    look: { shirts: [0x2f3a2f, 0x3a2f4a, 0x4a3a2a], pants: [0x2a2a34, 0x3d4a6a], scale: 1.04, build: 0.95, hair: [['long'], ['short', 'beard'], ['short']], headwear: 'beanie', gear: ['camera', 'backpack'] },
   },
   // Not afraid of the ship at all, which makes them easy to catch, but they are the ones a disguise has to fear.
   ufoHunter: {

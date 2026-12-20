@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Gear, HairStyle, Headwear } from '../../config/npcs';
 import { at, merged, painted } from '../geometry';
-import { CHROME, GLASS, NEON, SATIN } from '../modelMaterial';
+import { CHROME, GLASS, NEON, PAINT, SATIN } from '../modelMaterial';
 import { ball, bar, hose, loft, roundBox } from './shapes';
 
 type Geo = THREE.BufferGeometry;
@@ -104,6 +104,16 @@ export const HEADWEAR: Record<Headwear, () => Geo> = {
       painted(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 8), 0xffd75e, at(0, 0.99, 0.42, 1.25), CHROME),
     ]),
   truckerCap: () => onHead(cap(0xf6ead2, 0x2f9e6e)),
+  hardHat: () =>
+    onHead([
+      painted(loft([{ at: 0, w: 0.43, d: 0.47 }, { at: 0.03, w: 0.43, d: 0.47 }, { at: 0.05, w: 0.36, d: 0.37 }, { at: 0.2, w: 0.34, d: 0.35 }, { at: 0.3, w: 0.24, d: 0.25 }, { at: 0.34, w: 0.08, d: 0.08 }], { sides: 16 }), 0xffc22e, at(0, 0.76, 0.02, 0.04), PAINT),
+      painted(roundBox(0.06, 0.06, 0.4, 0.02), 0xffc22e, at(0, 1.08, 0.02), PAINT),
+    ]),
+  beanie: () =>
+    onHead([
+      painted(loft([{ at: 0, w: 0.36, d: 0.37 }, { at: 0.1, w: 0.365, d: 0.375 }, { at: 0.12, w: 0.35, d: 0.36 }, { at: 0.25, w: 0.3, d: 0.31 }, { at: 0.34, w: 0.12, d: 0.12 }], { sides: 16 }), (_x, y) => (y < 0.12 ? 0x2f6a5a : 0x3f8f78), at(0, 0.76, -0.02, -0.08)),
+      painted(ball(0.08, 8), 0xf6ead2, at(0, 1.1, -0.06)),
+    ]),
   huntingCap: () =>
     onHead([
       ...cap(0xff7a1f, 0xff7a1f),
@@ -188,6 +198,16 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
         ...[-0.022, 0.022].map((x) => bar([x, -0.3, 0.07], [x, -0.88, 0.085], 0.026, 0x3a3a46, CHROME)),
         painted(roundBox(0.085, 0.24, 0.08, 0.025), 0x9a6238, at(0, -0.5, 0.05), SATIN),
         painted(roundBox(0.065, 0.32, 0.13, 0.03), 0x9a6238, at(0, -0.1, 0.02, 0.18), SATIN),
+      ]),
+  },
+  briefcase: {
+    held: true,
+    make: () =>
+      merged([
+        painted(roundBox(0.09, 0.3, 0.4, 0.03), 0x5a3826, at(0, -0.5, 0.02), SATIN),
+        painted(roundBox(0.1, 0.02, 0.4, 0.01), 0xd8b04a, at(0, -0.45, 0.02), CHROME),
+        bar([0, -0.34, -0.06], [0, -0.3, 0.02], 0.015, 0x2a1a12),
+        bar([0, -0.3, 0.02], [0, -0.34, 0.1], 0.015, 0x2a1a12),
       ]),
   },
   camera: {

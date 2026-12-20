@@ -31,6 +31,15 @@ export const STRUCTURES: Partial<Record<SceneryKind, StructureDef>> = {
   store: { name: 'Store', health: 340, rubble: 0.5 },
   church: { name: 'Church', health: 420, rubble: 0.5 },
   waterTower: { name: 'Water tower', health: 90, rubble: 0.3 },
+  // Towers are too big to wreck.
+  brownstone: { name: 'House', health: 520, rubble: 0.5 },
+  cornerShop: { name: 'Shop', health: 400, rubble: 0.5 },
+  warehouse: { name: 'Warehouse', health: 440, rubble: 0.45 },
+  cinema: { name: 'Cinema', health: 560, rubble: 0.5 },
+  trafficLight: { name: 'Traffic light', health: 12, rubble: 0 },
+  hydrant: { name: 'Hydrant', health: 20, rubble: 0 },
+  bench: { name: 'Bench', health: 15, rubble: 0 },
+  foodCart: { name: 'Food cart', health: 30, rubble: 0 },
 };
 
 export const WRECKING = {

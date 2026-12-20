@@ -22,18 +22,24 @@ export const NEON: Finish = { gloss: 0, glow: 1.2 };
 export const beamSpot = { value: new THREE.Vector3() };
 
 const SEE_THROUGH = /* glsl */ `
-  vec3 fromSpot = vPlace - uSpot;
-  vec3 sight = normalize(cameraPosition - uSpot);
+  vec3 from = uSpot + vec3(0.0, HOLE_LIFT, 0.0);
+  vec3 fromSpot = vPlace - from;
+  vec3 sight = normalize(cameraPosition - from);
   float ahead = dot(fromSpot, sight);
-  float open = (1.0 - smoothstep(3.2, 5.0, length(fromSpot - sight * ahead))) * smoothstep(0.5, 1.5, ahead);
+  float open = (1.0 - smoothstep(HOLE_INNER, HOLE_OUTER, length(fromSpot - sight * ahead))) * smoothstep(0.5, 1.5, ahead + HOLE_LIFT * 0.3);
   // A fine pattern of holes, because really blending would need the trees sorted.
   if (open * 0.8 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;`;
 
+/** Size of the hole: around the spot below the ship for trees, and wider and higher for buildings, to show the ship as well. */
+const HOLES = { narrow: { lift: 0, inner: 3.2, outer: 5 }, wide: { lift: 7, inner: 7, outer: 9.5 } } as const;
+
 /** For everything that people made, and the people themselves. Needs the `aLook` that `painted` adds. */
-export function modelMaterial({ seeThrough = false } = {}): THREE.MeshLambertMaterial {
+export function modelMaterial({ seeThrough = false, wide = false } = {}): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     if (seeThrough) {
+      const hole = HOLES[wide ? 'wide' : 'narrow'];
+      shader.defines = { ...shader.defines, HOLE_LIFT: hole.lift.toFixed(1), HOLE_INNER: hole.inner.toFixed(1), HOLE_OUTER: hole.outer.toFixed(1) };
       shader.uniforms['uSpot'] = beamSpot;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
@@ -81,6 +87,6 @@ export function modelMaterial({ seeThrough = false } = {}): THREE.MeshLambertMat
         #include <opaque_fragment>`,
       );
   };
-  material.customProgramCacheKey = () => (seeThrough ? 'model-see-through' : 'model');
+  material.customProgramCacheKey = () => (seeThrough ? `model-see-through-${wide}` : 'model');
   return material;
 }

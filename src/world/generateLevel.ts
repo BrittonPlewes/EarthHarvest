@@ -1,6 +1,6 @@
 import type { CampKind, LevelConfig, Roster } from '../config/level';
 import type { PropId, SceneryKind } from '../config/props';
-import type { RoadConfig } from '../config/road';
+import { ROAD, type RoadConfig } from '../config/road';
 import { dist2d, type Vec2 } from '../core/math';
 import { createRng, type Rng } from '../core/rng';
 import { BROADSIDE, FORMATIONS, TERRAIN } from '../config/terrain';
@@ -11,6 +11,8 @@ import { JOURNEY } from '../config/journey';
 import { hullSpot, planJourney, type Journey } from './journey';
 import { createRoad, roadGap, type Road } from './road';
 import { pickWeighted } from './roster';
+import { placeCity } from './city';
+import { planStreets, streetGap, type Streets } from './streets';
 import type { FormationSpot, MesaSpot } from './terrain';
 
 export interface SceneryItem extends Vec2 {
@@ -39,6 +41,12 @@ export interface LevelLayout {
   mesas: FormationSpot[];
   rim: MesaSpot[];
   road: Road | null;
+  /** The grid of a city. The road is one of its streets. */
+  streets: Streets | null;
+  /** Buildings outside the map, which are only there to be seen. */
+  backdrop: SceneryItem[];
+  /** What covers the ground inside the blocks of a city. */
+  lots: Lot[];
   /** Where the ship comes in and leaves, if the night is part of a trip. */
   journey: Journey | null;
   /** Dirt tracks. */
@@ -150,10 +158,26 @@ function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng,
   return stops;
 }
 
+export interface Lot {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  cover: 'grass' | 'paving' | 'asphalt';
+}
+
+/** The avenue of a city, from the bottom of the map to the top. */
+const straightRoad = ({ avenue }: Streets, reach: number): Road => ({
+  halfWidth: avenue.halfWidth,
+  points: Array.from({ length: Math.ceil((reach * 2) / ROAD.step) + 1 }, (_, i) => ({ x: avenue.at, z: reach - i * ROAD.step })),
+});
+
 /** Lays out a level. The same seed always gives the same level. */
 export function generateLevel(config: LevelConfig, seed: number, found: readonly FindId[] = []): LevelLayout {
   const rng = createRng(seed);
-  const road = config.road && createRoad(config.road, config.halfSize + TERRAIN.margin, config.mothership, rng);
+  const reach = config.halfSize + TERRAIN.margin;
+  const streets = config.city ? planStreets(config.mothership, reach, rng) : null;
+  const road = streets ? straightRoad(streets, reach) : config.road && createRoad(config.road, reach, config.mothership, rng);
   const layout: LevelLayout = {
     people: [],
     props: [],
@@ -165,6 +189,9 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     mesas: [],
     rim: createRim(config, road, rng),
     road,
+    streets,
+    backdrop: [],
+    lots: [],
     journey: road && config.journey ? planJourney(road, config) : null,
     lanes: [],
     fields: [],
@@ -186,7 +213,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
         ? { x: near.x + rng.range(-near.within, near.within), z: near.z + rng.range(-near.within, near.within) }
         : { x: rng.range(-limit, limit), z: rng.range(-limit, limit) };
       if (Math.abs(p.x) > limit || Math.abs(p.z) > limit) continue;
-      if (roadGap(road, p) < r + ROADSIDE) continue;
+      if ((streets ? streetGap(streets, p) : roadGap(road, p)) < r + ROADSIDE) continue;
       if (taken.every((t) => dist2d(t, p) >= t.r + r)) return p;
     }
     return null;
@@ -201,6 +228,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     claim(p, 0.8);
   };
 
+  if (streets && config.city) placeCity({ layout, rng, streets, halfSize: config.halfSize, limit, mothership: config.mothership, claim, findSpot, addPerson }, config.city);
   const site: Site | null = road && { layout, rng, road, limit, mothership: config.mothership, taken, claim, unclaim, findSpot, addPerson };
   const fillCountryside = site && config.countryside ? placeCountryside(site, config.countryside) : null;
   /** Everything up to here keeps its place. */

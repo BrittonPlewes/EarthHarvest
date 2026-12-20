@@ -66,6 +66,12 @@ export function addObstacle(world: RAPIER.World, shape: ObstacleShape, at: Vec3,
   return world.createCollider(desc.setTranslation(at.x, at.y + h, at.z).setRotation(yawQuat(yaw)));
 }
 
+/** Nothing rubs against it. */
+export function makeSlippery(collider: RAPIER.Collider): void {
+  collider.setFriction(0);
+  collider.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+}
+
 export function addPersonBody(world: RAPIER.World, { x, y, z }: Vec3, size: { radius: number; halfSegment: number; flat: boolean; stand: number }, massKg: number): RAPIER.RigidBody {
   const { radius, halfSegment, flat, stand } = size;
   const body = world.createRigidBody(

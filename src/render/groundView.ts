@@ -7,7 +7,8 @@ import { nearestOnRoad, type Road } from '../world/road';
 import type { Terrain } from '../world/terrain';
 import { createLandMap } from './landMap';
 import { fractal } from './noise';
-import { groundMaterial, LAND, meadowMaterial, roadMaterial } from './surfaces';
+import { createStreetMap } from './streetMap';
+import { cityMaterial, groundMaterial, LAND, meadowMaterial, roadMaterial } from './surfaces';
 
 /** Direction the ground faces, averaged over a tile, so light rolls smoothly over the hills. */
 export function groundNormal(terrain: Pick<Terrain, 'heightAt'>, x: number, z: number): [number, number, number] {
@@ -61,6 +62,18 @@ function meadowPainter(layout: LevelLayout, salt: number): Painter {
   };
 }
 
+/** Grass in the parks, worn paving between buildings, asphalt in parking lots. Streets and sidewalks are drawn by the material. */
+function cityPainter(layout: LevelLayout, salt: number): Painter {
+  const covers = { grass: new THREE.Color(LAND.grass), paving: new THREE.Color(0x9d968f), asphalt: new THREE.Color(0x5a5762) };
+  const lush = new THREE.Color(LAND.lushGrass);
+  return (p, _height, c) => {
+    const lot = layout.lots.find((l) => p.x >= l.x0 - 1 && p.x <= l.x1 + 1 && p.z >= l.z0 - 1 && p.z <= l.z1 + 1);
+    c.copy(covers[lot?.cover ?? 'paving']);
+    if (lot?.cover === 'grass') c.lerp(lush, clamp01((fractal(p.x / 30, p.z / 30, 3, salt) - 0.4) * 2.5));
+    return { gravel: 0, mud: 0 };
+  };
+}
+
 /** The hills, drawn from the same grid of heights that physics uses. */
 export function createGround(terrain: Terrain, layout: LevelLayout, seed: number, biome: Biome): THREE.Mesh {
   const { tiles, extent, heights } = terrain.grid;
@@ -73,7 +86,7 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
   const mud = new Float32Array(n * n);
   const c = new THREE.Color();
   const salt = seed % 1000;
-  const paint = biome === 'desert' ? desertPainter(terrain, layout, salt) : meadowPainter(layout, salt);
+  const paint = biome === 'desert' ? desertPainter(terrain, layout, salt) : biome === 'urban' ? cityPainter(layout, salt) : meadowPainter(layout, salt);
   const { hills, bumps } = terrain.land;
   for (let i = 0; i < n * n; i++) {
     const p = { x: (i % n) * size - extent, z: Math.floor(i / n) * size - extent };
@@ -99,7 +112,12 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
   geo.setAttribute('aGravel', new THREE.BufferAttribute(gravel, 1));
   geo.setAttribute('aMud', new THREE.BufferAttribute(mud, 1));
   geo.setIndex(indices);
-  const mesh = new THREE.Mesh(geo, biome === 'desert' ? groundMaterial() : meadowMaterial(createLandMap(layout, extent), extent));
+  const material = layout.streets
+    ? cityMaterial(createStreetMap(layout.streets, extent), extent)
+    : biome === 'desert'
+      ? groundMaterial()
+      : meadowMaterial(createLandMap(layout, extent), extent);
+  const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   return mesh;
 }
