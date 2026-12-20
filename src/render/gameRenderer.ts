@@ -106,6 +106,14 @@ export class GameRenderer {
   get showingIntro(): boolean {
     return this.intro !== null;
   }
+  /** Sends the saucer in the opening picture down to the Earth. */
+  descendIntro(): void {
+    this.intro?.descend();
+  }
+  /** True once that dive is over. */
+  get introLanded(): boolean {
+    return this.intro?.landed ?? false;
+  }
   renderIntro(dt: number): void {
     if (!this.intro) return;
     this.intro.update(dt);

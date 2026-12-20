@@ -1,3 +1,4 @@
+import { INTRO } from './config/intro';
 import './ui/style.css';
 import { LANDS } from './config/level';
 import { DISGUISES, type DisguiseId } from './config/disguises';
@@ -45,6 +46,14 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 const screens = createScreens(byId('screen'));
+
+/** Fades the picture in from a flat color, after the dive from space. */
+function fadeIn(color: number): void {
+  const cover = document.createElement('div');
+  cover.style.cssText = `position:fixed;inset:0;pointer-events:none;background:#${color.toString(16).padStart(6, '0')}`;
+  document.body.append(cover);
+  cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' }).finished.finally(() => cover.remove());
+}
 
 async function start(): Promise<void> {
   await initPhysics();
@@ -105,6 +114,7 @@ async function start(): Promise<void> {
   /** The same, but first the ship comes up the road. Not for another try at the same night. */
   const enterNight = (): void => {
     renderer.setIntro(false);
+    document.body.classList.remove('in-intro');
     playNight();
     renderer.arrive(sim);
     if (!renderer.arriving) return;
@@ -164,17 +174,20 @@ async function start(): Promise<void> {
       hud.setVisible(true);
     });
   };
-  const startOver = (): void => {
-    keep(newProgress(Date.now() % 1_000_000));
-    enterNight();
-  };
   // `?race` goes straight to the race before the night, for trying it out.
   if (params.has('race')) playRace();
   else {
     // The opening picture stays behind the first card.
     renderer.setIntro(true);
-    if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, enterNight, startOver);
-    else screens.title(enterNight);
+    document.body.classList.add('in-intro');
+    // Descend sends the saucer down to the Earth first; the night comes when it gets there.
+    const descend = (): void => renderer.descendIntro();
+    const startOver = (): void => {
+      keep(newProgress(Date.now() % 1_000_000));
+      descend();
+    };
+    if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, descend, startOver);
+    else screens.title(descend);
   }
 
   const advance = createFixedStepper(() => {
@@ -206,6 +219,10 @@ async function start(): Promise<void> {
     }
     if (renderer.showingIntro) {
       renderer.renderIntro(Math.min(dt, 0.1));
+      if (renderer.introLanded) {
+        enterNight();
+        fadeIn(INTRO.dive.flash);
+      }
       return;
     }
     if (showingRoad && !playing && !arriving) return;

@@ -1141,3 +1141,7 @@ button {
 .card.monitor dd.credits {
   color: var(--amber);
 }
+/* No thumbs needed above the Earth. */
+.in-intro #touch {
+  display: none;
+}

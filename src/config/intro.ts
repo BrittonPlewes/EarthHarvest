@@ -15,6 +15,8 @@ export const INTRO = {
     /** On a tall screen it moves this share of the height, so the ship sits above the words. */
     tallLift: 0.3,
   },
+  /** After Descend: how long the dive takes, where the camera chases it from, and when the evening light fades in. */
+  dive: { sec: 2.6, behind: [0, 7, 22] as [number, number, number], fadeFrom: 0.72, flash: 0xffc89a },
   stars: 1600,
   starSeed: 7,
 } as const;
