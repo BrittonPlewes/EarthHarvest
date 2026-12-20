@@ -1,6 +1,8 @@
 import { DISGUISE_IDS, DISGUISES, type DisguiseId } from '../config/disguises';
 import { FINDS } from '../config/finds';
 import { EXTRA_IDS, EXTRAS, type ExtraId, UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
+import { isDone } from '../systems/requests';
+import { CREDITS } from '../config/progression';
 import type { GameSim } from '../core/sim';
 import { nextPrice, statAt, type Earnings, type Progress } from '../systems/progression';
 
@@ -59,10 +61,10 @@ export function createScreens(root: HTMLElement) {
   };
 
   return {
-    title(quota: number, start: () => void): void {
+    title(start: () => void): void {
       show({
         title: 'Ufo Harvest',
-        bodyHtml: `<p>Beam up ${quota} points of people and cargo, and get them to the mothership before dawn.</p>${HOW_TO_PLAY}`,
+        bodyHtml: `<p>Follow the blue glow at the edge of the screen to find the mothership, and get your orders. Bring it people and cargo, then follow the road out before dawn.</p>${HOW_TO_PLAY}`,
         button: 'Start abducting',
         action: start,
       });
@@ -100,18 +102,22 @@ export function createScreens(root: HTMLElement) {
       const animals = count('animal');
       const won = sim.status === 'won';
       const lostAboard = sim.cargo.length;
+      const { journey } = sim.level;
+      const good = sim.leftByRoad ? `You slip away down the road to ${journey?.next ?? 'the next town'}.` : `You met the quota, but dawn caught you. Follow the road out in time for ${CREDITS.departure} extra credits.`;
+      const short = sim.briefed ? `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.` : 'You never found the mothership. Follow the blue glow at the edge of the screen.';
       show({
         title: won ? `${sim.level.name} survived` : sim.shotDown ? 'Shot down' : 'The sun is up',
         bodyHtml: `
-          <p>${won ? 'The mothership is pleased.' : sim.shotDown ? 'You took too many hits. Keep moving to dodge shots, and repair at the mothership.' : `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.`}</p>
+          <p>${won ? good : sim.shotDown ? 'You took too many hits. Keep moving to dodge shots, and repair at the mothership.' : short}</p>
           <dl>
             <div><dt>People</dt><dd>${count('person')}</dd></div>
             ${animals ? `<div><dt>Animals</dt><dd>${animals}</dd></div>` : ''}
             <div><dt>Cargo</dt><dd>${count('prop')}</dd></div>
+            ${sim.briefed && sim.requests.length ? `<div><dt>Requests</dt><dd>${sim.requests.filter(isDone).length} / ${sim.requests.length}</dd></div>` : ''}
             <div><dt>Points</dt><dd>${sim.deliveredValue} / ${sim.level.quota}</dd></div>
           </dl>
           <p class="earned"><b class="credits">+${earned.total} credits</b>${
-            earned.bonus ? `<span>including ${earned.bonus} for beating the quota</span>` : won ? '' : '<span>a quarter of the usual pay</span>'
+            earned.bonus || earned.extra ? `<span>including ${[earned.bonus && `${earned.bonus} for beating the quota`, earned.extra && `${earned.extra} in extras`].filter(Boolean).join(' and ')}</span>` : won ? '' : '<span>a quarter of the usual pay</span>'
           }</p>
           ${sim.finds.map((id) => `<p class="new-land">You brought home a ${FINDS[id].name.toLowerCase()}. The workshop can use that.</p>`).join('')}
           ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}`,
@@ -120,7 +126,7 @@ export function createScreens(root: HTMLElement) {
       });
     },
     /** `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, next: { quota: number; place: string; isNew: boolean }, saved: boolean, purchase: (id: ItemId) => Progress | null, go: () => void): void {
+    shop(start: Progress, next: { quota: number; place: string; land: string; isNew: boolean }, saved: boolean, purchase: (id: ItemId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -174,8 +180,8 @@ export function createScreens(root: HTMLElement) {
       show({
         title: 'Mothership workshop',
         bodyHtml: `<div data-list>${list()}</div>
-          ${next.isNew ? `<p class="new-land">New hunting ground: <b>${next.place}</b></p>` : ''}
-          <p class="hint">Night ${progress.night}, ${next.place}: deliver ${next.quota} points before dawn.${saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
+          ${next.isNew ? `<p class="new-land">New hunting ground: <b>${next.land}</b></p>` : ''}
+          <p class="hint">Night ${progress.night}, ${next.place}: find the mothership, deliver ${next.quota} points, and follow the road out before dawn.${saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
         button: `Start night ${progress.night}`,
         action: go,
         wide: true,

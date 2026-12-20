@@ -1,5 +1,6 @@
 import type { CountrysideConfig } from './countryside';
 import type { ResponseTier } from './heat';
+import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
 import type { RoadConfig } from './road';
 import { DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
@@ -23,6 +24,8 @@ export interface LevelConfig {
   name: string;
   biome: Biome;
   land: LandForm;
+  /** Set for nights that are part of a trip: in along the road, find the mothership, and out at the other end. */
+  journey?: JourneyConfig;
   durationSec: number;
   quota: number;
   /** The ship can fly within ±halfSize on both axes. */
@@ -214,9 +217,14 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
 };
 
 /** Which land each night is played in. The last one goes on forever. */
-export const LANDS: readonly { fromNight: number; level: LevelConfig }[] = [
-  { fromNight: 1, level: PROTOTYPE_LEVEL },
-  { fromNight: 6, level: COUNTRYSIDE_LEVEL },
+export const LANDS: readonly {
+  fromNight: number;
+  level: LevelConfig;
+  /** The stops along the road, one for each night. They start over if there are more nights. */
+  places: readonly string[];
+}[] = [
+  { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
+  { fromNight: 6, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

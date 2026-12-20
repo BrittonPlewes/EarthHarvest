@@ -152,16 +152,82 @@ button {
   background: #fff6cf;
   box-shadow: 0 0 0 2px var(--night);
 }
-.clock button {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 10px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--green);
-  color: var(--night);
+.requests {
+  margin: 9px 0 0;
+  padding: 7px 0 0;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  list-style: none;
+  font-size: 13px;
+}
+.requests li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.5;
+}
+.requests .done {
+  color: var(--green);
+}
+.requests[hidden] {
+  display: none;
+}
+/* Between the panels at the top, or below them where there is no room. */
+.orders {
+  position: absolute;
+  top: var(--safe-t, 12px);
+  left: 50%;
+  width: min(380px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 12px 18px;
+  border: 2px solid var(--cyan);
+  border-radius: 14px;
+  background: var(--panel);
+  transform: translate(-50%, -14px);
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.orders.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+.orders > b {
+  color: var(--cyan);
+}
+.orders p {
+  margin: 5px 0 0;
+}
+.orders em {
+  color: var(--yellow);
+  font-style: normal;
   font-weight: 700;
-  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  .orders {
+    width: min(380px, calc(100vw - 400px));
+  }
+}
+/* On an upright phone it goes below the ship, where it doesn't hide it. */
+@media (max-width: 639px) {
+  .orders {
+    top: auto;
+    bottom: calc(var(--safe-b) + 212px);
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .orders p {
+    margin-top: 3px;
+  }
+  .touch.has-disguise .orders {
+    bottom: calc(var(--safe-b) + 234px);
+  }
+  /* The orders are more important than a message about something delivered. */
+  .orders.show ~ .toast {
+    opacity: 0;
+  }
 }
 .beam-meter {
   position: absolute;
@@ -219,9 +285,13 @@ button {
   position: absolute;
   top: 18px;
   transform: translateX(-50%);
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 700;
   text-shadow: 0 1px 3px var(--night);
+}
+.home-arrow.exit {
+  color: var(--green);
 }
 .home-arrow.urgent {
   color: var(--yellow);
@@ -360,7 +430,8 @@ button {
 }
 .card dl {
   display: flex;
-  gap: 26px;
+  flex-wrap: wrap;
+  gap: 8px 22px;
   margin: 0 0 16px;
 }
 .card dt {
@@ -369,6 +440,7 @@ button {
 }
 .card dd {
   margin: 0;
+  white-space: nowrap;
   font-size: 24px;
   font-weight: 700;
 }

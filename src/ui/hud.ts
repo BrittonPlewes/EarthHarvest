@@ -1,4 +1,5 @@
 import { LIT_UP } from '../config/lights';
+import { isDone } from '../systems/requests';
 import { STRUCTURES } from '../config/structures';
 import { getPursuer, type Force } from '../config/pursuers';
 import { DISGUISE, DISGUISES } from '../config/disguises';
@@ -11,6 +12,8 @@ import { isActive } from '../systems/vehicles';
 import { cargoMass, nextCrate } from '../systems/payload';
 
 const TOAST_MS = 2200;
+/** The orders stay up long enough to read them. */
+const ORDERS_MS = 9000;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
@@ -67,7 +70,13 @@ function messageFor(e: SimEvent): string | null {
     case 'unloaded':
       return `${e.name} delivered, +${e.value}`;
     case 'quota-met':
-      return 'Quota met! Keep going, or head home';
+      return 'Quota met! The road out is open';
+    case 'arrived':
+      return `Welcome to ${e.place}! Follow the blue glow`;
+    case 'request-done':
+      return `Request done: ${e.label.toLowerCase()}, +${e.credits} credits`;
+    case 'exit-closed':
+      return e.briefed ? 'The road is closed until you meet the quota' : 'The road is closed. Find the mothership first';
     case 'called':
       return `${e.name} called the police`;
     case 'filmed':
@@ -99,11 +108,12 @@ function messageFor(e: SimEvent): string | null {
     case 'ship-hit':
     case 'lift-started':
     case 'ended':
+    case 'orders':
       return null;
   }
 }
 
-export function createHud(root: HTMLElement, onFinish: () => void) {
+export function createHud(root: HTMLElement) {
   root.innerHTML = `
     <div class="panel stats">
       <div class="row"><span>Quota</span><b data-id="quota"></b></div>
@@ -115,6 +125,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="bar disguise"><i data-id="disguiseBar"></i></div></div>
       <div class="row"><span>Hull</span><b data-id="hull"></b></div>
       <div class="bar hull"><i data-id="hullBar"></i></div>
+      <ul class="requests" data-id="requests" hidden></ul>
     </div>
     <div class="panel clock">
       <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
@@ -123,11 +134,12 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots" data-id="militiaDots" role="img"></span></div>
       <div class="row heat fbi" data-id="fbi" hidden><span>FBI</span><span class="dots" data-id="fbiDots" role="img"></span></div>
       <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
-      <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
+    <div class="orders" data-id="orders" role="status"></div>
     <div class="toast" data-id="toast" role="status"></div>
     <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
+    <div class="home-arrow exit" data-id="exit" hidden><i></i><span>Way out</span></div>
     <div class="hurt" data-id="hurt"></div>`;
   const el = (id: string): HTMLElement => {
     const found = root.querySelector<HTMLElement>(`[data-id="${id}"]`);
@@ -157,15 +169,17 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     clock: el('clock'),
     nightName: el('nightName'),
     sun: el('sun'),
-    finish: el('finish'),
+    requests: el('requests'),
+    orders: el('orders'),
+    exit: el('exit'),
     meter: el('meter'),
     meterLabel: el('meterLabel'),
     meterBar: el('meterBar'),
     toast: el('toast'),
     arrow: el('arrow'),
   };
+  let requestList = '';
   const arrowText = ui.arrow.querySelector<HTMLElement>('span')!;
-  ui.finish.addEventListener('click', onFinish);
 
   // Touching the page only when text changes keeps the HUD cheap.
   const text = (node: HTMLElement, value: string): void => {
@@ -189,12 +203,26 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
   let toastTimer = 0;
+  let ordersTimer = 0;
+  let ordersDue = false;
+  const showOrders = (sim: GameSim): void => {
+    const { journey, quota } = sim.level;
+    ui.orders.innerHTML = `
+      <b>Orders from the mothership</b>
+      <p>Bring us <em>${quota} points</em> of people and cargo.</p>
+      ${sim.requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
+      <p>Then follow the road to ${journey?.next ?? 'the next place'}.</p>`;
+    ui.orders.classList.add('show');
+    window.clearTimeout(ordersTimer);
+    ordersTimer = window.setTimeout(() => ui.orders.classList.remove('show'), ORDERS_MS);
+  };
 
   return {
     setVisible: (on: boolean): void => void root.classList.toggle('hidden', !on),
 
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
+        if (e.type === 'orders') ordersDue = true;
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
         }
@@ -207,10 +235,21 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
         toastTimer = window.setTimeout(() => ui.toast.classList.remove('show'), TOAST_MS);
       }
     },
-    clearToast: (): void => ui.toast.classList.remove('show'),
+    clearToast: (): void => {
+      ordersDue = false;
+      ui.toast.classList.remove('show');
+      ui.orders.classList.remove('show');
+    },
 
     update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {
-      text(ui.quota, `${sim.deliveredValue} / ${sim.level.quota}`);
+      if (ordersDue) showOrders(sim);
+      ordersDue = false;
+      text(ui.quota, sim.briefed ? `${sim.deliveredValue} / ${sim.level.quota}` : '? ? ?');
+      ui.requests.hidden = !sim.briefed || sim.requests.length === 0;
+      if (!ui.requests.hidden) {
+        const list = sim.requests.map((r) => `<li${isDone(r) ? ' class="done"' : ''}><span>${r.def.label}</span><b>${isDone(r) ? '✓' : `${r.have}/${r.count}`}</b></li>`).join('');
+        if (list !== requestList) ui.requests.innerHTML = requestList = list;
+      }
       fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
@@ -254,7 +293,6 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       text(ui.nightName, sim.level.name);
       text(ui.clock, clockLabel(sim.progress));
       ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;
-      ui.finish.hidden = !sim.quotaMet || sim.status !== 'playing';
 
       const { beam } = sim;
       ui.meter.hidden = beam.phase === 'idle';
@@ -265,7 +303,13 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       }
 
       const { x, z } = sim.level.mothership;
-      pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
+      // Until it is found there is only a glow to go by, and once the quota is met it matters less than the way out.
+      const wanted = sim.briefed && (!sim.quotaMet || sim.cargo.length > 0 || !sim.layout.journey);
+      if (wanted) pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
+      else ui.arrow.hidden = true;
+      const exit = sim.layout.journey?.exit;
+      if (exit && sim.quotaMet) pointAt(ui.exit, bearingTo({ x: exit.x, y: sim.terrain.heightAt(exit.x, exit.z), z: exit.z }));
+      else ui.exit.hidden = true;
       arrowText.style.opacity = sim.load > 0.6 ? '1' : '0.75';
       ui.arrow.classList.toggle('urgent', sim.load > 0.6);
     },

@@ -110,9 +110,11 @@ interface TownItem {
   side: 1 | -1;
   back: number;
 }
-export const TOWN: { radius: number; buildings: readonly TownItem[] } = {
+export const TOWN: { radius: number; overlap: number; buildings: readonly TownItem[] } = {
   /** Half the length of the town, all of it on level ground. */
   radius: 30,
+  /** Its outer edge is mostly empty, so other things may reach this far into it. */
+  overlap: 4,
   buildings: [
     { kind: 'church', along: -21, side: 1, back: 10.5 },
     { kind: 'townhouse', along: -7.5, side: 1, back: 8 },

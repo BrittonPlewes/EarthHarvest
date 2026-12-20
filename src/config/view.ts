@@ -58,6 +58,10 @@ export const GLOWS = {
   fire: { reach: 46, size: 1, strength: 1.2 },
   /** Rare things shimmer, so a careful pilot notices them from a distance. */
   finds: { reach: 30, size: 0.75, strength: 1.4 },
+  /** The mothership shimmers at the edge of the picture from any distance, until it is found. `far` is how strong it is from `reach` meters away. */
+  mothership: { reach: 170, size: 1.15, far: 0.9, near: 1.1 },
+  /** The road sign at the way out. */
+  sign: { reach: 40, size: 0.9, strength: 0.7 },
   /** Around a light that is in the picture itself, the glow is this much smaller and fainter. */
   inView: { size: 0.42, strength: 0.6 },
   /** How much of the glow is left in full daylight. */

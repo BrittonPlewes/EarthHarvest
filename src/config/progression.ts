@@ -120,6 +120,8 @@ export const CREDITS = {
   bonusPerPoint: 0.5,
   /** Share of the credits kept after a failed night, so nobody gets stuck. */
   failedShare: 0.25,
+  /** For leaving by the road before dawn. */
+  departure: 30,
 } as const;
 
 /** How each night gets harder than the last. */
@@ -128,6 +130,8 @@ export const NIGHTS = {
   maxQuota: 350,
   /** Meteorites fall from this night on, until one was found. */
   meteorites: { fromNight: 3, chance: 0.5 },
+  /** The mothership has one more special request from each of these nights on. */
+  requests: [2, 5, 9],
   /** One more pair of UFO hunters is around from each of these nights on. */
   seekers: [4, 7, 10],
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */

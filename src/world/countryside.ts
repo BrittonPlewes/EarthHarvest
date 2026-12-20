@@ -71,12 +71,12 @@ function addProps({ layout, rng, claim, findSpot }: Site, prop: PropId, count: n
 
 /** Houses on both sides of a stretch of road. */
 function placeTown(site: Site, town: TownConfig): (() => void) | null {
-  const { layout, rng, road, limit, mothership, claim } = site;
+  const { layout, rng, road, limit, mothership, taken, claim } = site;
   const { points } = road;
-  // The stretch of road with the most room around it that isn't at the edge or near the mothership.
+  // The stretch of road with the most room around it that isn't at the edge, near the mothership, or around a road sign.
   const fits = points
     .map((p, i) => ({ p, i }))
-    .filter(({ p }) => Math.max(Math.abs(p.x), Math.abs(p.z)) < limit - TOWN.radius && dist2d(p, mothership) > TOWN.radius + mothership.dockRadius + 8);
+    .filter(({ p }) => Math.max(Math.abs(p.x), Math.abs(p.z)) < limit - TOWN.radius && dist2d(p, mothership) > TOWN.radius + mothership.dockRadius + 8 && taken.every((t) => dist2d(p, t) > t.r + TOWN.radius - TOWN.overlap));
   if (fits.length === 0) return null;
   const { p: center, i: middle } = fits[rng.int(0, fits.length - 1)]!;
   const before = points[middle - 1]!;

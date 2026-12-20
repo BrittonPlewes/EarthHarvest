@@ -9,6 +9,7 @@ import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
 import { isTouchDevice } from './device';
 import { createDisguiseView } from './disguiseView';
+import { createExitView } from './exitView';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
 import { disposeTree } from './geometry';
@@ -58,6 +59,7 @@ export class GameRenderer {
   setLevel(sim: GameSim): void {
     if (this.level) {
       this.level.markers.dispose();
+      this.level.exit.dispose();
       disposeTree(this.level.root);
     }
     this.level = this.buildLevel(sim);
@@ -88,6 +90,7 @@ export class GameRenderer {
       this.level.wrecking.update(sim, this.time);
       this.level.spills.update(sim, this.time);
       this.level.mothership.update(sim, this.time);
+      this.level.exit.update(sim, this.time, dt);
     }
     this.debug.update(sim.world);
     // On phones, shadows are redrawn in every other frame. They keep their place on the ground in between.
@@ -129,13 +132,10 @@ export class GameRenderer {
       glows: createGlowsView(root),
       wrecking: createWreckingView(root),
       spills: createSpillsView(root, sim.terrain, sim.layout.craters),
+      exit: createExitView(root, sim),
       disguise: createDisguiseView(root, sim.terrain),
       ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
-      mothership: createMothershipView(
-        root,
-        sim.level.mothership,
-        sim.terrain.heightAt(sim.level.mothership.x, sim.level.mothership.z),
-      ),
+      mothership: createMothershipView(root, sim.level.mothership, sim.terrain),
     };
   }
 

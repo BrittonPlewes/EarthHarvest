@@ -24,6 +24,10 @@ export type SimEvent =
   | { type: 'structure-wrecked'; name: string; people: number }
   | { type: 'hid'; name: string; place: string }
   | { type: 'unloaded'; name: string; value: number }
+  | { type: 'arrived'; place: string }
+  | { type: 'orders' }
+  | { type: 'request-done'; label: string; credits: number }
+  | { type: 'exit-closed'; briefed: boolean }
   | { type: 'quota-met' }
   | { type: 'called'; name: string }
   | { type: 'filmed'; name: string }

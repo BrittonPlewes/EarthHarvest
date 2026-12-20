@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Terrain } from '../world/terrain';
+import { createDrape } from './drape';
 import type { LevelConfig } from '../config/level';
 import { VIEW } from '../config/view';
 import type { GameSim } from '../core/sim';
@@ -10,7 +12,8 @@ const LIGHTS = 18;
 const HULL_OFFSET = 17;
 
 /** The mothership, parked behind its drop-off circle so it never hides the player. */
-export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['mothership'], ground: number) {
+export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['mothership'], terrain: Terrain) {
+  const ground = terrain.heightAt(dock.x, dock.z);
   const hull = new THREE.Group();
   const body = new THREE.Mesh(
     merged([
@@ -32,7 +35,7 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
     new THREE.RingGeometry(dock.dockRadius - 0.4, dock.dockRadius, 56).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, depthWrite: false }),
   );
-  ring.position.set(dock.x, ground + 0.12, dock.z);
+  createDrape(ring, terrain, 0.2)(dock.x, dock.z);
   const column = new THREE.Mesh(
     new THREE.CylinderGeometry(dock.dockRadius, dock.dockRadius, 16, 40, 1, true).translate(0, 8, 0),
     new THREE.MeshBasicMaterial({

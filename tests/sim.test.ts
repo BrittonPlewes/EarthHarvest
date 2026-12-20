@@ -977,12 +977,6 @@ describe('level outcome', () => {
     expect(sim.status).toBe('lost');
   });
 
-  it('cannot be finished early before the quota is met', () => {
-    sim = new GameSim(PROTOTYPE_LEVEL, 1);
-    sim.finishEarly();
-    expect(sim.status).toBe('playing');
-  });
-
   // A simple bot that flies to the nearest person and hauls them back.
   // It guards the tuning: if numbers change so the quota can't be reached, this fails.
   const flyToward = (goal: Vec2): Vec2 => {
@@ -996,7 +990,7 @@ describe('level outcome', () => {
     ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),
   ])('is winnable by a simple bot (%s, seed %i)', (land, seed) => {
-    sim = land === 'desert' ? new GameSim(PROTOTYPE_LEVEL, seed) : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
+    sim = land === 'desert' ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed) : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       // Like a player, it heads home with whatever it has once something doesn't fit.
@@ -1023,9 +1017,10 @@ describe('level outcome', () => {
         `${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
     );
     expect(sim.quotaMet).toBe(true);
-    sim.finishEarly();
+    while (sim.status === 'playing') sim.step({ move: flyToward(sim.layout.journey!.exit), beam: false });
     expect(sim.status).toBe('won');
-  });
+    expect(sim.leftByRoad).toBe(true);
+  }, 20_000); // a whole night takes a while when other tests run at the same time
 });
 
 describe('the farm', () => {

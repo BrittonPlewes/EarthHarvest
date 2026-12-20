@@ -1,5 +1,6 @@
 import { LANDS, type LevelConfig } from '../config/level';
 import { DISGUISES, type DisguiseId } from '../config/disguises';
+import { milesAfter } from '../config/journey';
 import type { FindId } from '../config/finds';
 import { BASE_STATS, CREDITS, EXTRAS, type ExtraId, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
 
@@ -79,17 +80,19 @@ export function chooseDisguise(p: Progress, id: DisguiseId): Progress | null {
 export interface Earnings {
   delivered: number;
   bonus: number;
+  /** Special requests, and leaving in time. Only paid for a night that was won. */
+  extra: number;
   total: number;
 }
 
-export function earnings(points: number, quota: number, won: boolean): Earnings {
+export function earnings(points: number, quota: number, won: boolean, extra = 0): Earnings {
   if (!won) {
     const total = Math.round(points * CREDITS.perPoint * CREDITS.failedShare);
-    return { delivered: total, bonus: 0, total };
+    return { delivered: total, bonus: 0, extra: 0, total };
   }
   const delivered = Math.round(points * CREDITS.perPoint);
   const bonus = Math.round(Math.max(0, points - quota) * CREDITS.bonusPerPoint);
-  return { delivered, bonus, total: delivered + bonus };
+  return { delivered, bonus, extra, total: delivered + bonus + extra };
 }
 
 /** Pays out a finished night. A won night moves on to the next; a lost one is played again. Finds that made it home are kept either way. */
@@ -100,10 +103,10 @@ export const afterNight = (p: Progress, earned: Earnings, won: boolean, finds: r
   night: won ? p.night + 1 : p.night,
 });
 
-/** The land a night is played in, and whether it is the first night there. */
-export function landFor(night: number): { level: LevelConfig; isNew: boolean } {
-  const { level, fromNight } = [...LANDS].reverse().find((l) => night >= l.fromNight) ?? LANDS[0]!;
-  return { level, isNew: night > 1 && night === fromNight };
+/** The land a night is played in, whether it is the first night there, and the name of the place. */
+export function landFor(night: number): { level: LevelConfig; isNew: boolean; place: string } {
+  const { level, fromNight, places } = [...LANDS].reverse().find((l) => night >= l.fromNight) ?? LANDS[0]!;
+  return { level, isNew: night > 1 && night === fromNight, place: places[(night - fromNight) % places.length]! };
 }
 
 /** The level for a given night: a higher quota, and police that respond sooner and in greater numbers. */
@@ -116,6 +119,7 @@ export function nightLevel(base: LevelConfig, night: number): LevelConfig {
   return {
     ...base,
     name: `Night ${night}`,
+    journey: { place: landFor(night).place, next: landFor(night + 1).place, miles: milesAfter(night), requests: NIGHTS.requests.filter((from) => night >= from).length },
     specials: {
       ...base.specials,
       ...(night >= fromNight && { meteoriteChance: chance }),

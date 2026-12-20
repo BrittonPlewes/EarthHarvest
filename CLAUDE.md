@@ -29,18 +29,21 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Phase 6 is done.
 - Phase 7 (disguises) is built. The workshop sells a cloud (must hold still) and a blimp (drifts slowly); numbers are in `src/config/disguises.ts`, rules in `src/systems/disguise.ts`, looks in `src/render/disguiseView.ts`. While `GameSim.disguisedAs` is set, nobody sees the ship, and people even come out of hiding. It is broken by the beam, dropping things, moving too fast, a hit, an empty charge, or a `skeptic` (armed farmers, the FBI, UFO hunters) inside the purple ring. It can't be put on while a pursuer, gun or camera is on the ship.
 - UFO hunters (`ufoHunter`) come in pairs from nights 4, 7 and 10 (`NIGHTS.seekers`). They walk up to odd clouds and film the ship, and the tape goes to the police (`src/systems/npc/behaviors/investigate.ts`).
-- Next: a round of balancing at some point, then Phase 8.
+- The trip between nights, step 1 (arrive and leave by road) is built. Set by `journey` in the level config, which `nightLevel` fills in; a level without it starts at the mothership as before. The ship comes in at one end of the road, and the mothership is somewhere else on every map (`hideMothership`, so always read `sim.level.mothership`). A blue glow at the edge of the screen hints at it until it is found (`GameSim.briefed`), and only then do the quota, the requests and the arrow show. Once the quota is met, the exit at the other end of the road opens (`src/world/journey.ts`, `src/render/exitView.ts`), with a road sign naming the next place (`places` in `LANDS`). Leaving there sets `leftByRoad` and pays `CREDITS.departure`. Dawn with the quota met still counts, without that bonus.
+- Special requests are optional and pay credits (`src/config/requests.ts`, `src/systems/requests.ts`, `NIGHTS.requests`). They are only picked if the map has enough of what they ask for.
+- Next: step 2 of the trip, a mini game on the road between nights (race along the road for bonus credits; a crash costs some of the bonus, never the night; it can be skipped). Then Phase 8. A round of balancing at some point.
 - Only the lamps nearest the ship use real lights (`VIEW.maxLamps`: 6, or 3 on phones), so levels can have as many lamps as they like.
 - Speed on phones: simpler crops without shadows, shadows redrawn every other frame, and a resolution that goes down by itself when frames take too long (`src/render/sharpness.ts`, `SHARPNESS`). Britton's test phone is a Pixel 4a. `?debug` shows frames per second and the sharpness.
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 
 ## Core loop
 
+0. You fly in at one end of the road and find the **mothership**, which gives you your orders. You can abduct on the way.
 1. A level starts at **sunset**. The level timer is the time of day; the level ends at **dawn**.
 2. Abduct people and valuable objects to meet the **quota**.
 3. Your ship has a **payload capacity**. A heavier payload makes the ship more sluggish (lower acceleration, top speed, turn rate).
 4. Fly back to the **mothership** to unload. Staying out longer means more abductions, but the sky keeps brightening toward dawn, so you're **easier to spot** the later it gets. Balancing payload against time is the core tension.
-5. Meet quota by dawn → level complete → earn **credits** → buy **upgrades** → next level.
+5. Meet quota, then leave at the other end of the road (or last until dawn, without the bonus) → level complete → earn **credits** → buy **upgrades** → next level.
 6. **Fail:** if you're shot down, retry the level. (No other fail states yet.)
 
 ## Tech stack

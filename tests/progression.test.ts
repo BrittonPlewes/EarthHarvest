@@ -9,7 +9,7 @@ import { afterNight, buy, earnings, newProgress, nextPrice, nightLevel, nightSee
 
 describe('credits', () => {
   it('pay for what was delivered, with a bonus above the quota', () => {
-    expect(earnings(100, 100, true)).toEqual({ delivered: 100, bonus: 0, total: 100 });
+    expect(earnings(100, 100, true)).toEqual({ delivered: 100, bonus: 0, extra: 0, total: 100 });
     expect(earnings(160, 100, true).total).toBe(190);
   });
   it('are much lower after a failed night, but never nothing to show for it', () => {
@@ -74,7 +74,7 @@ describe('lands', () => {
 
 describe('nights', () => {
   it('get harder, without changing the first', () => {
-    const { name: _, ...first } = nightLevel(PROTOTYPE_LEVEL, 1);
+    const { name: _, journey: __, ...first } = nightLevel(PROTOTYPE_LEVEL, 1);
     expect(PROTOTYPE_LEVEL).toMatchObject(first);
     for (let n = 2; n < 12; n++) {
       const before = nightLevel(PROTOTYPE_LEVEL, n - 1);

@@ -3,8 +3,11 @@ import type { LevelConfig } from '../config/level';
 import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights';
 import { LOOP } from '../config/loop';
 import { METEORITE_LIGHT, REVEAL, type FindId } from '../config/finds';
+import { VIEW } from '../config/view';
 import { OBSTACLES, propDef, SHELTERS, type PropId } from '../config/props';
 import type { DisguiseDef, DisguiseId } from '../config/disguises';
+import { JOURNEY } from '../config/journey';
+import { CREDITS } from '../config/progression';
 import type { ShipStats } from '../config/progression';
 import { SHIP } from '../config/ship';
 import { STRUCTURES } from '../config/structures';
@@ -32,6 +35,8 @@ import { stepWrecking } from '../systems/wrecking';
 import { stepSpills } from '../systems/spills';
 import { loseOfficer } from '../systems/vehicles';
 import { cargoMass, fitsAboard, nextCrate, type CargoItem } from '../systems/payload';
+import { isDone, pickRequests, updateRequests, type Request } from '../systems/requests';
+import { hideMothership } from '../world/journey';
 import { generateLevel, type LevelLayout, type SceneryItem } from '../world/generateLevel';
 import { Terrain } from '../world/terrain';
 import type { SimEvent } from './events';
@@ -63,6 +68,13 @@ export class GameSim {
   /** Rare things that made it home tonight. */
   readonly finds: FindId[] = [];
   readonly level: LevelConfig;
+  /** What else the mothership would like. */
+  readonly requests: Request[];
+  /** Whether the mothership was found, which is when it tells what it wants. */
+  briefed: boolean;
+  /** Left at the other end of the road, before dawn. */
+  leftByRoad = false;
+  private atExit = false;
   readonly seed: number;
   deliveredValue = 0;
   elapsedSec = 0;
@@ -77,7 +89,7 @@ export class GameSim {
   private nextId = 0;
 
   constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = [], disguise: DisguiseId | null = null) {
-    this.level = level;
+    this.level = level = hideMothership(level, seed);
     this.disguise = createDisguise(disguise);
     this.seed = seed;
     this.layout = generateLevel(level, seed, found);
@@ -85,8 +97,21 @@ export class GameSim {
     this.terrain = new Terrain(level.halfSize, seed, flats, mesas, rim, road, level.land);
     this.world = createWorld(this.terrain);
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
-    this.ship = createShip(this.onGround(level.mothership), stats);
+    const { journey } = this.layout;
+    this.ship = createShip(this.onGround(journey?.start ?? level.mothership), stats);
     this.spawn();
+    this.briefed = !journey;
+    this.requests = pickRequests(level.journey?.requests ?? 0, this.items, this.town.structures, createRng(seed ^ 0x2545f491));
+    if (!journey) return;
+    const { dir } = journey.start;
+    this.ship.vel = { x: dir.x * JOURNEY.startSpeed, z: dir.z * JOURNEY.startSpeed };
+    this.emit({ type: 'arrived', place: level.journey!.place });
+    for (const side of [-1, 1]) {
+      const aside = side * JOURNEY.sign.postGap;
+      const { x, z } = journey.sign;
+      const { yaw } = VIEW.camera; // the sign faces the camera
+      addObstacle(this.world, JOURNEY.sign.post, this.onGround({ x: x + Math.cos(yaw) * aside, z: z - Math.sin(yaw) * aside }), yaw, 1);
+    }
   }
 
   /** Level progress: 0 = sunset, 1 = dawn. */
@@ -120,6 +145,10 @@ export class GameSim {
   }
   get quotaMet(): boolean {
     return this.deliveredValue >= this.level.quota;
+  }
+  /** Credits for special requests and for leaving in time. */
+  get extraCredits(): number {
+    return this.requests.filter(isDone).reduce((sum, r) => sum + r.def.credits, this.leftByRoad ? CREDITS.departure : 0);
   }
   get shotDown(): boolean {
     return this.ship.hull <= 0;
@@ -173,14 +202,28 @@ export class GameSim {
     this.sinceHitSec += dt;
     const { hull, selfRepair } = this.ship.stats;
     if (this.sinceHitSec > SHIP.selfRepairDelaySec) this.ship.hull = Math.min(hull, this.ship.hull + selfRepair * dt);
+    if (this.docked && !this.briefed) {
+      this.briefed = true;
+      this.emit({ type: 'orders' });
+    }
     this.unload(dt);
+    for (const { def } of updateRequests(this.requests, this.delivered, this.town.structures)) {
+      if (this.briefed) this.emit({ type: 'request-done', label: def.label, credits: def.credits });
+    }
     this.elapsedSec += dt;
-    if (this.elapsedSec >= this.level.durationSec) this.end();
+    this.tryToLeave();
+    if (this.status === 'playing' && this.elapsedSec >= this.level.durationSec) this.end();
   }
 
-  /** Leave before dawn. Only allowed once the quota is met. */
-  finishEarly(): void {
-    if (this.status === 'playing' && this.quotaMet) this.end();
+  /** The far end of the road leads to the next place, once the quota is met. */
+  private tryToLeave(): void {
+    const { journey } = this.layout;
+    const there = journey !== null && dist2d(this.ship.pos, journey.exit) <= JOURNEY.exitRadius;
+    if (there && this.quotaMet) {
+      this.leftByRoad = true;
+      this.end();
+    } else if (there && !this.atExit) this.emit({ type: 'exit-closed', briefed: this.briefed });
+    this.atExit = there;
   }
 
   drainEvents(): SimEvent[] {

@@ -49,7 +49,7 @@ async function start(): Promise<void> {
   const forced = Number(params.get('seed') ?? NaN);
   // `?land=rural` does the same for the kind of land.
   const land = LANDS.find((l) => l.level.biome === params.get('land'));
-  const landOf = (night: number): ReturnType<typeof landFor> => (land ? { level: land.level, isNew: false } : landFor(night));
+  const landOf = (night: number): ReturnType<typeof landFor> => (land ? { level: land.level, isNew: false, place: land.places[0]! } : landFor(night));
   const store = browserStore();
   const saved = loadGame(store);
   // `?night=6` tries out a night with the ship you might have by then. Nothing is saved.
@@ -72,7 +72,7 @@ async function start(): Promise<void> {
 
   const renderer = new GameRenderer(byId<HTMLCanvasElement>('view'));
   const inputs = [createKeyboardInput(window), createTouchInput(byId('touch'))];
-  const hud = createHud(byId('hud'), () => sim.finishEarly());
+  const hud = createHud(byId('hud'));
   const debug = createDebugOverlay(renderer, params.has('debug'));
 
   let sim = createNight();
@@ -92,14 +92,14 @@ async function start(): Promise<void> {
     playing = false;
     hud.setVisible(false);
     const won = sim.status === 'won';
-    const earned = earnings(sim.deliveredValue, sim.level.quota, won);
+    const earned = earnings(sim.deliveredValue, sim.level.quota, won, won ? sim.extraCredits : 0);
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
     screens.result(sim, earned, openShop);
   };
   const openShop = (): void => {
-    const { level, isNew } = landOf(progress.night);
-    const next = { quota: nightLevel(level, progress.night).quota, place: level.name, isNew };
+    const { level, isNew, place } = landOf(progress.night);
+    const next = { quota: nightLevel(level, progress.night).quota, place, land: level.name, isNew };
     screens.shop(progress, next, canSave, (id) => {
       const after = purchase(progress, id);
       if (after) keep(after);
@@ -111,7 +111,7 @@ async function start(): Promise<void> {
     playNight();
   };
   if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, openShop, startOver);
-  else screens.title(sim.level.quota, playNight);
+  else screens.title(playNight);
 
   const advance = createFixedStepper(() => {
     if (!playing) return;
