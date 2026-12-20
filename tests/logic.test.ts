@@ -10,7 +10,9 @@ import { createFixedStepper } from '../src/core/loop';
 import { createShip, stepShip } from '../src/entities/ship';
 import { combineInputs, screenToWorld, createPress } from '../src/input/InputState';
 import { liftSpeed, nextStability } from '../src/systems/beamMath';
+import { LIGHTS } from '../src/config/lights';
 import { brightness, clockLabel } from '../src/systems/dayClock';
+import { exposureAt, type LightSource } from '../src/systems/exposure';
 import { nextHeat, wantedCount } from '../src/systems/heat';
 import { alarmCeiling, nextLevel } from '../src/systems/npc/awareness';
 import { fitsAboard, loadFactors } from '../src/systems/payload';
@@ -118,6 +120,23 @@ describe('awareness rules', () => {
   it('lets only nearby things cause panic', () => {
     expect(alarmCeiling(0.01)).toBeLessThan(AWARENESS.stages.suspicious);
     expect(alarmCeiling(0.6)).toBe(1);
+  });
+});
+
+describe('light', () => {
+  const lamp = (x: number, on = true): LightSource => ({ pos: { x, z: 0 }, def: LIGHTS.lampPost, isOn: () => on });
+  const here = { x: 0, z: 0 };
+  it('makes the ship easier to spot close to a lamp, and fades with distance', () => {
+    const at = [0, 8, 16, 24, 30].map((x) => exposureAt(here, 0.1, [lamp(x)]));
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeLessThan(at[i - 1]!);
+    expect(at[0]).toBeGreaterThan(0.6);
+    expect(at[4]).toBeCloseTo(0.1);
+  });
+  it('adds up from several lamps without passing full daylight, and ignores broken ones', () => {
+    const two = exposureAt(here, 0.1, [lamp(5), lamp(-5)]);
+    expect(two).toBeGreaterThan(exposureAt(here, 0.1, [lamp(5)]));
+    expect(exposureAt(here, 0.9, Array.from({ length: 20 }, () => lamp(0)))).toBeLessThanOrEqual(1);
+    expect(exposureAt(here, 0.1, [lamp(0, false)])).toBeCloseTo(0.1);
   });
 });
 

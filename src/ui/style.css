@@ -109,6 +109,18 @@ button {
 .heat .dots.seen {
   color: var(--red);
 }
+.bar.seen {
+  width: 54px;
+  margin: 0;
+  align-self: center;
+}
+.bar.seen i {
+  background: var(--dim);
+  transition: background 0.3s;
+}
+.bar.seen i.lit {
+  background: var(--yellow);
+}
 .hurt {
   position: absolute;
   inset: 0;

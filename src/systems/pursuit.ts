@@ -55,7 +55,8 @@ export interface PursuitContext {
   items: Liftable[];
   /** The mothership shields a docked ship. */
   docked: boolean;
-  brightness: number;
+  /** How well lit the ship is, 0..1. */
+  exposure: number;
   rng: Rng;
   emit: (e: SimEvent) => void;
   dt: number;
@@ -175,7 +176,7 @@ function stepPursuer(state: PursuitState, p: Pursuer, ctx: PursuitContext): void
   }
   if (p.mode !== 'leaving') {
     const visible =
-      !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.brightness) && !ctx.terrain.blocks(p.pos, ship.pos);
+      !ctx.docked && ship.hull > 0 && distance < lerp(def.sightDark, def.sightBright, ctx.exposure) && !ctx.terrain.blocks(p.pos, ship.pos);
     p.sighting = clamp01(p.sighting + (visible ? dt / def.spotSec : -dt / def.loseSec));
     if (p.mode === 'searching' && p.sighting >= 1) {
       p.mode = 'chasing';

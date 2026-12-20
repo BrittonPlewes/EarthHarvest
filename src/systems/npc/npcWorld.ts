@@ -24,7 +24,8 @@ export interface NpcWorld {
   beamOn: boolean;
   /** The person being lifted right now, if any. */
   victim: PersonEntity | null;
-  brightness: number;
+  /** How well lit the ship is, 0..1. */
+  exposure: number;
   people: readonly PersonEntity[];
   shelters: Shelter[];
   /** Crashes and explosions of the last moments. */

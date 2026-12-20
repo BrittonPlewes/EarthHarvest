@@ -10,6 +10,8 @@ import type { Pursuer } from '../src/entities/pursuer';
 import type { Structure } from '../src/entities/structure';
 import { SHIP } from '../src/config/ship';
 import { addBoxBody, initPhysics, rayToGround } from '../src/physics/physics';
+import { createRng } from '../src/core/rng';
+import { createPerson } from '../src/entities/person';
 import { enterShelter } from '../src/systems/npc/hiding';
 import type { NpcWorld } from '../src/systems/npc/npcWorld';
 import { reportCall } from '../src/systems/pursuit';
@@ -761,6 +763,32 @@ describe('wrecking', () => {
       dropOn(lamps[0]!, 'crate');
       expect(lamps.map((l) => l.wrecked)).toEqual([true, false, false, false, false]);
     }
+  });
+
+  it('people spot the ship sooner under the lamps, until the lamps are out', () => {
+    /** How worried someone 24 m away gets within a few seconds at midnight. */
+    const worry = (wreckLamps: boolean): number => {
+      clear();
+      sim.elapsedSec = 0.45 * sim.level.durationSec;
+      for (const l of sim.town.structures) if (wreckLamps && l.item.kind === 'lampPost') l.wrecked = true;
+      const diner = find('diner');
+      sim.ship.pos.x = diner.pos.x;
+      sim.ship.pos.z = diner.pos.z;
+      const at = { x: diner.pos.x + 24, z: diner.pos.z };
+      const p = createPerson(sim.world, 1, 'camper', { ...at, y: sim.terrain.heightAt(at.x, at.z) }, createRng(1));
+      sim.items.push(p);
+      let most = 0;
+      for (let i = 0; i < 6; i++) {
+        run(0.5, STILL, false);
+        most = Math.max(most, p.npc.awareness);
+      }
+      return most;
+    };
+    const lit = worry(false);
+    sim.dispose();
+    const dark = worry(true);
+    expect(lit).toBeGreaterThan(0.1);
+    expect(dark).toBe(0);
   });
 
   it('a crate only scratches a van, and nothing breaks on its own', () => {

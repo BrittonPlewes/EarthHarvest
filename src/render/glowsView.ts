@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHTS } from '../config/lights';
+import { lightOf } from '../config/lights';
 import { GLOWS } from '../config/view';
 import { getPursuer } from '../config/pursuers';
 import { clamp01, lerp, type Vec3 } from '../core/math';
@@ -99,7 +99,7 @@ export function createGlowsView(scene: THREE.Object3D) {
         if (p.air === 'grounded') add(camera, spot, HEADLIGHT, GLOWS.headlights, dim);
       }
       for (const { item, pos, wrecked } of sim.town.structures) {
-        const lamp = LIGHTS[item.kind];
+        const lamp = lightOf(item.kind)?.lamp;
         if (lamp && !wrecked) {
           add(camera, { x: pos.x, y: pos.y + lamp.height, z: pos.z }, LAMP, GLOWS.lamps, dim);
           continue;

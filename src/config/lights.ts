@@ -1,22 +1,31 @@
 import type { SceneryKind } from './props';
 
-/**
- * Scenery that lights up its surroundings. Only for looks so far. Once light matters for stealth,
- * the same numbers can decide how well the ship and people are lit.
- */
+/** Scenery that lights up its surroundings. A ship in the light is easier to spot. */
 export interface LightDef {
-  color: number;
-  /** Where the light comes from, above the ground. */
-  height: number;
   /** Nothing further away than this is lit. */
   reach: number;
-  /** Brightness in the light's own units: what arrives gets weaker with the square of the distance. */
-  power: number;
+  /** How much of the darkness it takes away right next to it, from 0 to 1. */
+  exposes: number;
+  /** For lamps that light up what is around them with a real light. */
+  lamp?: {
+    color: number;
+    /** Where the light comes from, above the ground. */
+    height: number;
+    /** Brightness in the light's own units: what arrives gets weaker with the square of the distance. */
+    power: number;
+  };
 }
 
-export const LIGHTS: Partial<Record<SceneryKind, LightDef>> = {
-  lampPost: { color: 0xffc46b, height: 8, reach: 28, power: 420 },
-};
+export const LIGHTS = {
+  lampPost: { reach: 28, exposes: 0.6, lamp: { color: 0xffc46b, height: 8, power: 420 } },
+  // As wide as the glow on the ground.
+  campfire: { reach: 8, exposes: 0.35 },
+} as const satisfies Partial<Record<SceneryKind, LightDef>>;
+
+export const lightOf = (kind: SceneryKind): LightDef | undefined => (LIGHTS as Partial<Record<SceneryKind, LightDef>>)[kind];
 
 /** Lamps look this much weaker in full daylight. */
 export const LAMP_IN_DAYLIGHT = 0.3;
+
+/** The ship counts as lit up, for the display, once lamps and fires add this much to the light of the sky. */
+export const LIT_UP = 0.12;

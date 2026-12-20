@@ -25,9 +25,9 @@ const hidden = (p: PersonEntity, at: Vec3, radius: number, w: NpcWorld): boolean
 export const STIMULI = {
   ship: (p, w) => {
     const c = AWARENESS.ship;
-    const radius = lerp(c.radiusDark, c.radiusBright, w.brightness);
+    const radius = lerp(c.radiusDark, c.radiusBright, w.exposure);
     if (hidden(p, w.ship, radius, w)) return NOTHING;
-    return { closeness: falloff(dist2d(p.pos, w.ship), radius), rate: lerp(c.rateDark, c.rateBright, w.brightness) };
+    return { closeness: falloff(dist2d(p.pos, w.ship), radius), rate: lerp(c.rateDark, c.rateBright, w.exposure) };
   },
   beam: (p, w) =>
     w.beamOn && !hidden(p, w.ship, AWARENESS.beam.radius, w)

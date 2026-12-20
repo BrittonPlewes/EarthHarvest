@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHTS } from '../config/lights';
 import type { SceneryKind } from '../config/props';
 import { drawDistance } from './device';
 import { dist2d, type Vec2 } from '../core/math';
@@ -46,8 +47,6 @@ function wreckPose(kind: SceneryKind): THREE.Matrix4 {
 }
 
 const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = { diner: dinerRemains, fuelPump: fuelPumpRemains };
-
-const FIRELIGHT_RADIUS = 8;
 
 /** A soft pool of light on the ground, far cheaper than a real light. */
 const firelight = (): THREE.ShaderMaterial =>
@@ -163,7 +162,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
       fires.forEach((f, i) => {
         const flicker = 1 + Math.sin(time * 11 + i * 2) * 0.12 + Math.sin(time * 17 + i) * 0.08;
         flames.setMatrixAt(i, at(f.x, f.y, f.z, 0, time * 2, 0, 1, flicker, 1));
-        glow.setMatrixAt(i, at(f.x, f.y + 0.12, f.z, 0, 0, 0, FIRELIGHT_RADIUS * (0.9 + flicker * 0.1)));
+        glow.setMatrixAt(i, at(f.x, f.y + 0.12, f.z, 0, 0, 0, LIGHTS.campfire.reach * (0.9 + flicker * 0.1)));
       });
       flames.instanceMatrix.needsUpdate = true;
       glow.instanceMatrix.needsUpdate = true;

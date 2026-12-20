@@ -21,7 +21,7 @@ const HOW_TO_PLAY = `
     <li><kbd>Beam button</kbd> hold for the tractor beam</li>
     <li><kbd>Drop button</kbd> drop a crate on something</li>
   </ul>
-  <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police.</p>`;
+  <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police. Stay out of the light: you're much harder to spot in the dark.</p>`;
 
 /** Title, result and shop screens, shown over the game. */
 export function createScreens(root: HTMLElement) {

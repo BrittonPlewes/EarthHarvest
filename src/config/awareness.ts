@@ -8,8 +8,8 @@ export const AWARENESS = {
   stages: { curious: 0.2, suspicious: 0.45, alarmed: 0.75 },
   /** Lost per second when nothing is alarming them. */
   decay: 0.05,
-  /** Seeing the ship. It reaches further, and works faster, the brighter the sky is. */
-  ship: { radiusDark: 22, radiusBright: 40, rateDark: 0.3, rateBright: 0.7 },
+  /** Seeing the ship. It reaches further, and works faster, the better lit the ship is. */
+  ship: { radiusDark: 18, radiusBright: 40, rateDark: 0.24, rateBright: 0.7 },
   /** The glow of the tractor beam stands out at any hour. */
   beam: { radius: 22, rate: 0.16 },
   /** Watching somebody get abducted. */
@@ -29,7 +29,7 @@ export const AWARENESS = {
   comeOut: { distance: 28, awareness: 0.65 },
 } as const;
 
-/** How light it is through the night, from 0 to 1. */
+/** How light the sky is through the night, from 0 to 1. Lamps and fires add to it (`lights.ts`). */
 export const BRIGHTNESS_KEYS: readonly { t: number; value: number }[] = [
   { t: 0, value: 0.45 },
   { t: 0.25, value: 0.1 },

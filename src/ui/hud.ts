@@ -1,9 +1,10 @@
+import { LIT_UP } from '../config/lights';
 import { STRUCTURES } from '../config/structures';
 import type { SimEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import type { Bearing } from '../render/bearing';
-import { clockLabel } from '../systems/dayClock';
+import { brightness, clockLabel } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
 import { cargoMass } from '../systems/payload';
 
@@ -33,6 +34,7 @@ function messageFor(e: SimEvent): string | null {
       return `${e.name} wrecked!`;
     case 'structure-wrecked':
       if (e.name === STRUCTURES.fuelPump?.name) return 'Boom!';
+      if (e.name === STRUCTURES.lampPost?.name) return "Lights out! You're harder to spot there now";
       return e.people > 0 ? `${e.name} wrecked! Nowhere left to hide for ${e.people} inside` : `${e.name} wrecked!`;
     case 'vehicle-stranded':
       return `${e.name} stranded on a mesa!`;
@@ -83,6 +85,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       <div class="night"><i data-id="sun"></i></div>
       <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
       <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots">●</span></div>
+      <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
       <button type="button" data-id="finish" tabindex="-1" hidden>Head home</button>
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
@@ -105,6 +108,7 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
     hullBar: el('hullBar'),
     dots: el('dots'),
     militia: el('militia'),
+    seenBar: el('seenBar'),
     hurt: el('hurt'),
     clock: el('clock'),
     nightName: el('nightName'),
@@ -182,6 +186,9 @@ export function createHud(root: HTMLElement, onFinish: () => void) {
       text(ui.dots, '●'.repeat(active) + '○'.repeat(Math.max(0, slots - active)));
       ui.dots.setAttribute('aria-label', `${active} of ${slots}`);
       ui.dots.classList.toggle('seen', pursuers.some((p) => p.mode === 'chasing'));
+      const { exposure } = sim;
+      fill(ui.seenBar, exposure);
+      ui.seenBar.classList.toggle('lit', exposure - brightness(sim.progress) > LIT_UP);
       text(ui.nightName, sim.level.name);
       text(ui.clock, clockLabel(sim.progress));
       ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAMP_IN_DAYLIGHT, LIGHTS } from '../config/lights';
+import { LAMP_IN_DAYLIGHT, lightOf } from '../config/lights';
 import { lerp } from '../core/math';
 import type { Structure } from '../entities/structure';
 import { lightBeams } from './lightBeams';
@@ -13,10 +13,11 @@ const SPREAD = 0.75;
 /** Lamps that really light up what is around them. A wrecked one goes dark. */
 export function createLampsView(scene: THREE.Object3D, structures: readonly Structure[]) {
   const lamps = structures.flatMap((structure) => {
-    const def = LIGHTS[structure.item.kind];
+    const source = lightOf(structure.item.kind);
+    const def = source?.lamp;
     if (!def) return [];
     // The number of lights never changes, because that would make the browser rebuild every material.
-    const light = new THREE.PointLight(def.color, 0, def.reach, 2);
+    const light = new THREE.PointLight(def.color, 0, source.reach, 2);
     const { pos, item } = structure;
     light.position.set(pos.x + Math.sin(item.yaw) * ARM, pos.y + def.height, pos.z + Math.cos(item.yaw) * ARM);
     scene.add(light);

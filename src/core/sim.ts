@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelConfig } from '../config/level';
+import { lightOf } from '../config/lights';
 import { LOOP } from '../config/loop';
 import { OBSTACLES, PROPS, SHELTERS } from '../config/props';
 import type { ShipStats } from '../config/progression';
@@ -13,6 +14,7 @@ import type { InputState } from '../input/InputState';
 import { addBoxBody, addObstacle, createWorld } from '../physics/physics';
 import { createBeam, releaseBeam, stepBeam, type BeamState } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
+import { exposureAt, type LightSource } from '../systems/exposure';
 import { stepNpc } from '../systems/npc/npcSystem';
 import type { NpcWorld, Shelter } from '../systems/npc/npcWorld';
 import { createPursuit, createVehicle, reportCall, stepPursuit, syncPursuers, type PursuitContext, type PursuitState } from '../systems/pursuit';
@@ -46,6 +48,7 @@ export class GameSim {
   readonly items: Liftable[] = [];
   readonly shelters: Shelter[] = [];
   readonly town: Town = createTown();
+  readonly lights: LightSource[] = [];
   readonly cargo: CargoItem[] = [];
   readonly delivered: CargoItem[] = [];
   readonly level: LevelConfig;
@@ -76,6 +79,10 @@ export class GameSim {
   /** Level progress: 0 = sunset, 1 = dawn. */
   get progress(): number {
     return Math.min(1, this.elapsedSec / this.level.durationSec);
+  }
+  /** How well lit the ship is, 0..1, by the sky and by lamps and fires nearby. More makes it easier to spot. */
+  get exposure(): number {
+    return exposureAt(this.ship.pos, brightness(this.progress), this.lights);
   }
   get load(): number {
     return cargoMass(this.cargo) / this.ship.stats.capacityKg;
@@ -160,7 +167,7 @@ export class GameSim {
       ship: this.ship.pos,
       beamOn: this.beam.on,
       victim: target?.kind === 'person' ? target : null,
-      brightness: brightness(this.progress),
+      exposure: this.exposure,
       people: this.items.filter((i): i is PersonEntity => i.kind === 'person'),
       shelters: this.shelters,
       bursts: this.town.bursts,
@@ -179,7 +186,7 @@ export class GameSim {
       ship: this.ship,
       items: this.items,
       docked: this.docked,
-      brightness: brightness(this.progress),
+      exposure: this.exposure,
       rng: this.rng,
       emit: this.emit,
       dt,
@@ -228,6 +235,8 @@ export class GameSim {
         ? { kind: 'structure', item: s, def, pos: this.onGround(s), health: def.health, wrecked: false, fuseSec: null, collider, shelter: null }
         : null;
       if (structure) this.town.structures.push(structure);
+      const light = lightOf(s.kind);
+      if (light) this.lights.push({ pos: { x: s.x, z: s.z }, def: light, isOn: () => !structure?.wrecked });
       const shelter = SHELTERS[s.kind];
       if (!shelter) continue;
       const { name, capacity, enterRadius, door = 0 } = shelter;
