@@ -2,6 +2,7 @@ import './ui/style.css';
 import { LANDS } from './config/level';
 import { DISGUISES, type DisguiseId } from './config/disguises';
 import { EXTRAS } from './config/progression';
+import { RACE_VIEW } from './config/race';
 import { VIEW } from './config/view';
 import { createFixedStepper } from './core/loop';
 import { browserStore, loadGame, saveGame } from './core/save';
@@ -25,8 +26,10 @@ import {
   trialProgress,
   type Progress,
 } from './systems/progression';
+import { RaceSim } from './systems/race';
 import { createDebugOverlay } from './ui/debugOverlay';
 import { createHud } from './ui/hud';
+import { createRaceHud } from './ui/raceHud';
 import { createScreens, type ItemId } from './ui/screens';
 
 const isExtra = (id: ItemId): id is keyof typeof EXTRAS => id in EXTRAS;
@@ -77,6 +80,9 @@ async function start(): Promise<void> {
 
   let sim = createNight();
   let playing = false;
+  let race: RaceSim | null = null;
+  /** Seconds since the finish line, while the ship flies on into the distance. */
+  let sinceFinish = 0;
   renderer.setLevel(sim);
   hud.setVisible(false);
 
@@ -96,8 +102,33 @@ async function start(): Promise<void> {
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
     const { level, isNew, place } = landOf(progress.night);
-    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, playNight);
+    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, playNight, playRace);
   };
+  /** The road to the night that comes next. Whatever happens there, that night is safe already. */
+  const playRace = (): void => {
+    const { place, level } = landOf(progress.night);
+    const seed = nightSeed(progress);
+    race = new RaceSim(seed, progress.night);
+    sinceFinish = 0;
+    renderer.setRace(race, seed, { from: landOf(Math.max(1, progress.night - 1)).level.biome, to: level.biome });
+    raceHud.show(place);
+  };
+  /** Pays what was won so far. */
+  const endRace = (): RaceSim | null => {
+    const ended = race;
+    if (!ended) return null;
+    race = null;
+    raceHud.hide();
+    if (ended.bonus > 0) keep({ ...progress, credits: progress.credits + ended.bonus });
+    return ended;
+  };
+  const leaveRace = (): void => {
+    playNight();
+    renderer.setRace(null);
+  };
+  const raceHud = createRaceHud(byId('race'), () => {
+    if (endRace()) leaveRace();
+  });
   /** The workshop is on board the mothership. Time stands still in there. */
   const openShop = (): void => {
     playing = false;
@@ -119,21 +150,40 @@ async function start(): Promise<void> {
     keep(newProgress(Date.now() % 1_000_000));
     playNight();
   };
-  if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, playNight, startOver);
+  // `?race` goes straight to the race before the night, for trying it out.
+  if (params.has('race')) playRace();
+  else if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, playNight, startOver);
   else screens.title(playNight);
 
   const advance = createFixedStepper(() => {
-    if (!playing) return;
+    if (!playing && !race) return;
     const input = combineInputs(inputs);
+    if (race) return race.step(input);
     sim.step({ move: screenToWorld(input.move, VIEW.camera.yaw), beam: input.beam, drop: input.drop, disguise: input.disguise });
   });
 
+  let showingRoad = false;
   let last = performance.now();
   const frame = (now: number): void => {
     requestAnimationFrame(frame);
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
     const alpha = advance(dt);
+    if (race) {
+      if (!race.done) renderer.keepSmooth(dt);
+      renderer.renderRace(alpha, Math.min(dt, 0.1));
+      raceHud.update(race);
+      raceHud.notify(race.drainEvents(), race);
+      if (race.done && (sinceFinish += dt) > RACE_VIEW.outroSec) {
+        const ended = endRace();
+        // The last picture of the road stays behind the card.
+        if (ended) screens.arrived(ended, landOf(progress.night).place, leaveRace);
+        showingRoad = true;
+      }
+      return;
+    }
+    if (showingRoad && !playing) return;
+    showingRoad = false;
     // Before drawing, because changing the resolution empties the picture.
     if (playing) renderer.keepSmooth(dt);
     renderer.render(sim, playing ? alpha : 1, Math.min(dt, 0.1));
@@ -147,7 +197,7 @@ async function start(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Lets automated play-tests inspect the game. Left out of production builds.
-  if (import.meta.env.DEV) Object.assign(window, { __ufo: { get sim() { return sim; } } });
+  if (import.meta.env.DEV) Object.assign(window, { __ufo: { get sim() { return sim; }, get race() { return race; } } });
 }
 
 start().catch((err: unknown) => {

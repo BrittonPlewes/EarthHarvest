@@ -10,7 +10,7 @@ import { fractal } from './noise';
 import { groundMaterial, LAND, meadowMaterial, roadMaterial } from './surfaces';
 
 /** Direction the ground faces, averaged over a tile, so light rolls smoothly over the hills. */
-function groundNormal(terrain: Terrain, x: number, z: number): [number, number, number] {
+export function groundNormal(terrain: Pick<Terrain, 'heightAt'>, x: number, z: number): [number, number, number] {
   const e = TERRAIN.cell;
   const nx = (terrain.heightAt(x - e, z) - terrain.heightAt(x + e, z)) / (2 * e);
   const nz = (terrain.heightAt(x, z - e) - terrain.heightAt(x, z + e)) / (2 * e);
@@ -108,7 +108,7 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
 const ROAD_CUTS = 4;
 
 /** The road: a ribbon of asphalt with painted lines, laid over the ground. */
-export function createRoadMesh({ points, halfWidth }: Road, terrain: Terrain): THREE.Mesh {
+export function createRoadMesh({ points, halfWidth }: Road, terrain: Pick<Terrain, 'heightAt'>): THREE.Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const normals: number[] = [];

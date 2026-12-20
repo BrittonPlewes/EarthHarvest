@@ -673,3 +673,96 @@ button {
 .stats [data-id='crates'] {
   margin-bottom: 6px;
 }
+
+/* The race between two nights */
+#race {
+  position: fixed;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+#race.show {
+  display: block;
+}
+.race-stats {
+  width: 150px;
+}
+.race-stats .bar i.low {
+  background: var(--red);
+}
+.race-way {
+  position: absolute;
+  top: calc(var(--safe-t) + 4px);
+  left: 50%;
+  width: min(320px, 36vw);
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 0 1px 3px var(--night);
+}
+.race-way .bar {
+  background: rgb(20 16 48 / 0.6);
+}
+.touch #race .arrival,
+#race .arrival {
+  top: 17%;
+  bottom: auto;
+}
+@media (max-width: 639px) {
+  .race-way {
+    top: calc(var(--safe-t) + 84px);
+    width: 70vw;
+  }
+}
+.race-skip {
+  position: absolute;
+  top: var(--safe-t);
+  right: var(--safe-r);
+  min-width: 76px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--panel);
+  font-weight: 700;
+  pointer-events: auto;
+}
+.race-skip:hover {
+  background: rgb(60 48 120 / 0.9);
+}
+.race-pops {
+  position: absolute;
+  top: 37%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.race-pops b {
+  display: block;
+  color: var(--yellow);
+  font-size: 26px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px 4px var(--night), 0 0 12px var(--night);
+  animation: race-pop 1.1s ease-out forwards;
+}
+.race-pops .bad {
+  color: #ff8a8a;
+}
+@keyframes race-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  15% { transform: scale(1.1); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-26px); opacity: 0; }
+}
+.arrival .touch-only,
+.touch .arrival .keys-only {
+  display: none;
+}
+.touch .arrival .touch-only {
+  display: block;
+}
+.racing .drop-button,
+.racing .disguise-button {
+  display: none;
+}

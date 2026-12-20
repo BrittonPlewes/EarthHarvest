@@ -22,8 +22,8 @@ const glowMaterial = (color: number, opacity: number): THREE.MeshBasicMaterial =
     side: THREE.DoubleSide,
   });
 
-/** The saucer, its beam, the aiming circle on the ground and the stability ring. */
-export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: number) {
+/** The saucer itself, with its pilot and the lights around its rim. */
+export function createSaucer() {
   const ship = new THREE.Group();
   const hullMaterial = modelMaterial();
   const hull = new THREE.Mesh(
@@ -48,6 +48,27 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
   const lights = instanced(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), RIM_LIGHTS);
   lights.castShadow = false;
   ship.add(hull, dome, lights);
+  const color = new THREE.Color();
+  return {
+    ship,
+    /** Lights it up red, from 0 to 1. */
+    flash: (amount: number): void => void hullMaterial.emissive.setRGB(amount, amount * 0.15, amount * 0.1),
+    update(time: number): void {
+      for (let i = 0; i < RIM_LIGHTS; i++) {
+        const a = (i / RIM_LIGHTS) * Math.PI * 2 + time * 0.8;
+        lights.setMatrixAt(i, at(Math.cos(a) * 2.75, 0, Math.sin(a) * 2.75));
+        lights.setColorAt(i, color.set((i + Math.floor(time * 4)) % 2 ? 0xffe46b : 0xff6fa5));
+      }
+      lights.instanceMatrix.needsUpdate = true;
+      if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+    },
+  };
+}
+
+/** The saucer, its beam, the aiming circle on the ground and the stability ring. */
+export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: number) {
+  const saucer = createSaucer();
+  const { ship } = saucer;
 
   const cone = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, radius, 1, 28, 1, true),
@@ -88,7 +109,6 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
   let flash = 0;
   let flashHull = 0;
 
-  const color = new THREE.Color();
   return {
     /** `disguise` runs from 0 (a saucer) to 1 (hidden inside something else). */
     update(sim: GameSim, at3: Vec3, time: number, dt: number, disguise: number): void {
@@ -109,7 +129,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
       const hurt = s.hull < flashHull;
       flashHull = s.hull;
       flash = hurt ? 1 : Math.max(0, flash - dt * 5);
-      hullMaterial.emissive.setRGB(flash, flash * 0.15, flash * 0.1);
+      saucer.flash(flash);
       // Smoke gets thicker as the hull gets weaker.
       const smoking = Math.round((1 - s.hull / s.stats.hull) * SMOKE);
       smoke.count = smoking < 2 || disguise > 0.5 ? 0 : smoking;
@@ -122,13 +142,7 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
         );
       }
       smoke.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < RIM_LIGHTS; i++) {
-        const a = (i / RIM_LIGHTS) * Math.PI * 2 + time * 0.8;
-        lights.setMatrixAt(i, at(Math.cos(a) * 2.75, 0, Math.sin(a) * 2.75));
-        lights.setColorAt(i, color.set((i + Math.floor(time * 4)) % 2 ? 0xffe46b : 0xff6fa5));
-      }
-      lights.instanceMatrix.needsUpdate = true;
-      if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
+      saucer.update(time);
 
       const ground = terrain.skinAt(x, z);
       cone.visible = rings.visible = beam.on;

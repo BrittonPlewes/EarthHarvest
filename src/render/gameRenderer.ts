@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { VIEW } from '../config/view';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
+import type { Biome } from '../config/level';
+import type { RaceSim } from '../systems/race';
 import { beamRadius } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
@@ -21,6 +23,7 @@ import { createMothershipView } from './mothershipView';
 import { createPeopleView } from './peopleView';
 import { createPhysicsDebugView } from './physicsDebugView';
 import { createPropsView } from './propsView';
+import { createRaceView } from './raceView';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
 import { createSharpness } from './sharpness';
@@ -40,6 +43,7 @@ export class GameRenderer {
   private readonly lighting = createLighting(this.scene);
   private readonly debug = createPhysicsDebugView(this.scene);
   private level: ReturnType<GameRenderer['buildLevel']> | null = null;
+  private race: ReturnType<typeof createRaceView> | null = null;
   private readonly shipPos = new THREE.Vector3();
   private time = 0;
   private snap = true;
@@ -65,6 +69,20 @@ export class GameRenderer {
     this.level = this.buildLevel(sim);
     this.view.version++;
     this.snap = true;
+  }
+
+  /** Gets a race ready to be drawn, or frees the last one. */
+  setRace(race: RaceSim | null, seed = 0, lands: { from: Biome; to: Biome } = { from: 'desert', to: 'desert' }): void {
+    this.race?.dispose();
+    this.race = race && createRaceView(race, seed, lands);
+    this.race?.resize(window.innerWidth, window.innerHeight);
+  }
+
+  renderRace(alpha: number, dt: number): void {
+    if (!this.race) return;
+    this.race.update(alpha, dt);
+    this.redrawShadows();
+    this.gl.render(this.race.scene, this.race.camera);
   }
 
   render(sim: GameSim, alpha: number, dt: number): void {
@@ -93,9 +111,13 @@ export class GameRenderer {
       this.level.exit.update(sim, this.time, dt);
     }
     this.debug.update(sim.world);
-    // On phones, shadows are redrawn in every other frame. They keep their place on the ground in between.
-    this.gl.shadowMap.needsUpdate = !isTouchDevice || this.frame++ % 2 === 0;
+    this.redrawShadows();
     this.gl.render(this.scene, this.follow.camera);
+  }
+
+  /** On phones, shadows are redrawn in every other frame. They keep their place on the ground in between. */
+  private redrawShadows(): void {
+    this.gl.shadowMap.needsUpdate = !isTouchDevice || this.frame++ % 2 === 0;
   }
 
   /** Keeps an eye on the speed while playing, and lowers the resolution if it is too slow. `frameSec` is the time since the last frame. */
@@ -143,5 +165,6 @@ export class GameRenderer {
     this.gl.setPixelRatio(this.sharpness.ratio);
     this.gl.setSize(window.innerWidth, window.innerHeight);
     this.follow.resize(window.innerWidth, window.innerHeight);
+    this.race?.resize(window.innerWidth, window.innerHeight);
   };
 }

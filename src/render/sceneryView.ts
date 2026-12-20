@@ -22,12 +22,12 @@ import type { ViewArea } from './viewArea';
 /** Two rounded stones. */
 const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
 
-const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
+export const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire,
   oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
 };
 /** Kinds that come in several colors. */
-const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
+export const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
   tent: [0xf0643c, 0x3fa7a0, 0xf2b63c, 0x6fa04e, 0x5f7fd0],
   camperVan: [0xffffff, 0xffd9c8, 0xd8e0ff],
   townhouse: [0xffffff, 0xffe0b0, 0xbfe0e8, 0xf6c3b4, 0xd2e6b8],

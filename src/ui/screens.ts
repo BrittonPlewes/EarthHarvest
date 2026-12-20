@@ -3,7 +3,9 @@ import { FINDS } from '../config/finds';
 import { EXTRA_IDS, EXTRAS, type ExtraId, UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
 import { isDone } from '../systems/requests';
 import { CREDITS } from '../config/progression';
+import { RACE } from '../config/race';
 import type { GameSim } from '../core/sim';
+import type { RaceSim } from '../systems/race';
 import { nextPrice, statAt, type Earnings, type Progress } from '../systems/progression';
 
 /** Anything the workshop sells. */
@@ -15,6 +17,8 @@ interface ScreenContent {
   button: string;
   action: () => void;
   wide?: boolean;
+  /** A second, less obvious button. */
+  other?: { button: string; action: () => void };
 }
 
 const HOW_TO_PLAY = `
@@ -56,6 +60,18 @@ export function createScreens(root: HTMLElement) {
     shownAt = performance.now();
     root.innerHTML = `<div class="card${c.wide ? ' wide' : ''}"><h1>${c.title}</h1>${c.bodyHtml}<button type="button" class="main">${c.button}</button></div>`;
     root.querySelector('.main')!.addEventListener('click', confirm);
+    if (c.other) {
+      const { button, action: run } = c.other;
+      const quiet = document.createElement('button');
+      quiet.type = 'button';
+      quiet.className = 'quiet';
+      quiet.textContent = button;
+      quiet.addEventListener('click', () => {
+        action = run;
+        confirm();
+      });
+      root.querySelector('.card')!.append(quiet);
+    }
     root.scrollTop = 0;
     root.classList.add('show');
   };
@@ -97,7 +113,7 @@ export function createScreens(root: HTMLElement) {
       });
       root.querySelector('.card')!.append(again);
     },
-    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean }, go: () => void): void {
+    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean }, go: () => void, race: () => void): void {
       const count = (kind: string): number => sim.delivered.filter((c) => c.kind === kind).length;
       const animals = count('animal');
       const won = sim.status === 'won';
@@ -123,7 +139,21 @@ export function createScreens(root: HTMLElement) {
           ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}
           ${next.newLand ? `<p class="new-land">New hunting ground: <b>${next.newLand}</b></p>` : ''}
           <p class="hint">${earned.total > 0 ? 'Spend your credits in the workshop on the mothership.' : ''}${next.saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
-        button: won ? `On to ${next.place}` : 'Try again',
+        ...(won ? { button: `Race to ${next.place}`, action: race, other: { button: 'Skip the race', action: go } } : { button: 'Try again', action: go }),
+      });
+    },
+    /** The end of the race between two nights. */
+    arrived(race: RaceSim, place: string, go: () => void): void {
+      show({
+        title: `Welcome to ${place}`,
+        bodyHtml: `
+          <p>${race.crashes === 0 ? 'Not a scratch on the ship!' : race.credits > 0 ? 'A bumpy ride, but you made it.' : 'You made it, more or less in one piece.'}</p>
+          <dl>
+            <div><dt>Snatched</dt><dd>${race.snatched}</dd></div>
+            <div><dt>Crashes</dt><dd>${race.crashes}</dd></div>
+          </dl>
+          <p class="earned"><b class="credits">+${race.bonus} credits</b>${race.crashes === 0 ? `<span>including ${RACE.cleanBonus} for a clean run</span>` : ''}</p>`,
+        button: 'Start the night',
         action: go,
       });
     },

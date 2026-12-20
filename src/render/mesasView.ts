@@ -62,7 +62,7 @@ const smoothstep = (v: number, from: number, to: number): number => {
 };
 
 /** A weathered rock formation, inside the shape that physics uses. */
-function mesaGeometry(m: Mesa): THREE.BufferGeometry {
+export function mesaGeometry(m: Mesa): THREE.BufferGeometry {
   const { shape } = m;
   const detail = m.form === 'rim' ? DETAIL.rim : DETAIL.mesa;
   const sides = Math.round(clamp(m.radius * detail.sides, 36, 96));

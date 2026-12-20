@@ -8,8 +8,8 @@ import { directionAt, shineAt } from './skyPath';
 /** Nothing closer than this is hazy. */
 const HAZE_NEAR = 55;
 
-/** Sun, moon, sky and fog, all driven by how far the night has progressed. */
-export function createLighting(scene: THREE.Scene) {
+/** Sun, moon, sky and fog, all driven by how far the night has progressed. `glowShare` dims the glow around the sun and moon. */
+export function createLighting(scene: THREE.Scene, glowShare = 1) {
   // The sun and moon share one light, because they are never up together and shadows are costly.
   const light = new THREE.DirectionalLight();
   light.castShadow = true;
@@ -69,7 +69,7 @@ export function createLighting(scene: THREE.Scene) {
       SKY_BODIES.forEach((body, n) => {
         const toward = directionAt(body, progress);
         const shine = shineAt(body, Math.asin(toward.y));
-        haze.set(n, toward, blend(glow, body.glow[0], body.glow[1], shine.high), shine.glow * hazeAmount);
+        haze.set(n, toward, blend(glow, body.glow[0], body.glow[1], shine.high), shine.glow * hazeAmount * glowShare);
         if (shine.light <= light.intensity) return;
         light.intensity = shine.light;
         blend(light.color, body.color[0], body.color[1], shine.high);
