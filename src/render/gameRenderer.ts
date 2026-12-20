@@ -29,6 +29,8 @@ import { createPhysicsDebugView } from './physicsDebugView';
 import { createPropsView } from './propsView';
 import { createRaceView } from './raceView';
 import { createIntroView } from './introView';
+import { createUnloadView } from './unloadView';
+import type { SimEvent } from '../core/events';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
 import { createSharpness } from './sharpness';
@@ -90,6 +92,11 @@ export class GameRenderer {
   endArrival(): void {
     this.arrival = null;
     this.snap = true;
+  }
+
+  /** Lets the picture follow what happened in the simulation. */
+  notify(events: readonly SimEvent[]): void {
+    for (const e of events) if (e.type === 'unloaded') this.level?.unload.launch(e.kind, this.shipPos);
   }
 
   /** Shows the opening picture, the saucer above the Earth, or frees it. */
@@ -163,6 +170,7 @@ export class GameRenderer {
       this.level.wrecking.update(sim, this.time);
       this.level.spills.update(sim, this.time);
       this.level.mothership.update(sim, this.time, (arrival?.swoop.share ?? 0) > 0.15);
+      this.level.unload.update(sim, this.shipPos, dt, arrival !== null);
       this.level.exit.update(sim, this.time, dt);
     }
     this.debug.update(sim.world);
@@ -214,6 +222,7 @@ export class GameRenderer {
       disguise: createDisguiseView(root, sim.terrain),
       ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
       mothership: createMothershipView(root, sim.level.mothership, sim.terrain),
+      unload: createUnloadView(root, sim, sim.terrain),
     };
   }
 

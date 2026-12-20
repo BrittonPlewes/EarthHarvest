@@ -1,5 +1,6 @@
 import type { SpillKind } from '../config/spills';
 import type { Force } from '../config/pursuers';
+import type { CargoItem } from '../systems/payload';
 
 /** What ended a disguise. */
 export type DisguiseBreak = 'done' | 'beam' | 'drop' | 'moved' | 'hit' | 'skeptic' | 'empty';
@@ -23,7 +24,7 @@ export type SimEvent =
   | { type: 'structure-damaged'; name: string }
   | { type: 'structure-wrecked'; name: string; people: number }
   | { type: 'hid'; name: string; place: string }
-  | { type: 'unloaded'; name: string; value: number }
+  | { type: 'unloaded'; name: string; value: number; kind: CargoItem['kind'] }
   | { type: 'arrived'; place: string }
   | { type: 'orders' }
   | { type: 'request-done'; label: string; credits: number }

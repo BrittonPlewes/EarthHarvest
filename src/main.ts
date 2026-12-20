@@ -242,6 +242,7 @@ async function start(): Promise<void> {
     hud.update(sim, (p) => renderer.bearingTo(p));
     const events = sim.drainEvents();
     hud.notify(events);
+    renderer.notify(events);
     debug.update(sim, dt);
     if (playing && sim.status !== 'playing') finish();
     else if (events.some((e) => e.type === 'orders')) openShop();

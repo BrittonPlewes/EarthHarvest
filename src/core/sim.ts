@@ -427,7 +427,7 @@ export class GameSim {
     const metBefore = this.quotaMet;
     this.delivered.push(item);
     this.deliveredValue += item.value;
-    this.emit({ type: 'unloaded', name: item.name, value: item.value });
+    this.emit({ type: 'unloaded', name: item.name, value: item.value, kind: item.kind });
     const find = item.prop && propDef(item.prop).find;
     if (find) {
       this.finds.push(find);
