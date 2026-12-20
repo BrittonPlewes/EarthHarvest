@@ -104,6 +104,7 @@ async function start(): Promise<void> {
   };
   /** The same, but first the ship comes up the road. Not for another try at the same night. */
   const enterNight = (): void => {
+    renderer.setIntro(false);
     playNight();
     renderer.arrive(sim);
     if (!renderer.arriving) return;
@@ -169,8 +170,12 @@ async function start(): Promise<void> {
   };
   // `?race` goes straight to the race before the night, for trying it out.
   if (params.has('race')) playRace();
-  else if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, enterNight, startOver);
-  else screens.title(enterNight);
+  else {
+    // The opening picture stays behind the first card.
+    renderer.setIntro(true);
+    if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, enterNight, startOver);
+    else screens.title(enterNight);
+  }
 
   const advance = createFixedStepper(() => {
     if (!playing && !race) return;
@@ -197,6 +202,10 @@ async function start(): Promise<void> {
         if (ended) screens.arrived(ended, landOf(progress.night).place, leaveRace);
         showingRoad = true;
       }
+      return;
+    }
+    if (renderer.showingIntro) {
+      renderer.renderIntro(Math.min(dt, 0.1));
       return;
     }
     if (showingRoad && !playing && !arriving) return;

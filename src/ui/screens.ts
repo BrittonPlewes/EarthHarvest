@@ -19,6 +19,8 @@ interface ScreenContent {
   wide?: boolean;
   /** Drawn as an old monitor receiving a transmission, with this line at the top. For the mothership's pages. */
   monitor?: string;
+  /** Sits beside the opening picture: to the right on a wide screen, below it on a tall one. */
+  intro?: boolean;
   /** A second way on. `strong` draws it as a real choice, not as a way out. */
   other?: { button: string; action: () => void; strong?: boolean };
 }
@@ -75,6 +77,7 @@ export function createScreens(root: HTMLElement) {
       });
       root.querySelector('.card')!.append(quiet);
     }
+    root.classList.toggle('intro', c.intro === true);
     root.scrollTop = 0;
     root.classList.add('show');
   };
@@ -83,9 +86,20 @@ export function createScreens(root: HTMLElement) {
     title(start: () => void): void {
       show({
         title: 'Ufo Harvest',
-        bodyHtml: `<p>Follow the pulses back to where they come from to find the mothership, and get your orders. Bring it people and cargo, then follow the road out before dawn.</p>${HOW_TO_PLAY}`,
-        button: 'Start abducting',
+        bodyHtml: `
+          <div class="orders hive">
+            <p class="whisper">Small one. Can you hear us? Good.</p>
+            <p>Below you turns the blue world. Its earthlings sleep when their star goes down, and that is when you will descend.</p>
+            <p>Each night, a mothership hides among them. It calls to you with a pulse. Follow the pulse and receive your orders.</p>
+            <p>Lift what we desire with your beam: <em>earthlings, their domesticated animals, their belongings</em>. Hold still while they rise, or they fall. Collect them, and return them to us.</p>
+            <p>Stay in the dark. Earthlings who see you hide, and call their guardians. Their guardians have weapons.</p>
+            <p>When the hive is fed, follow the black ribbon to the next place, before their star returns.</p>
+            <p>The hive is hungry. Do not disappoint the hive.</p>
+          </div>${HOW_TO_PLAY}`,
+        button: 'Descend',
         action: start,
+        monitor: 'Incoming transmission',
+        intro: true,
       });
     },
     /** The title screen when there is a saved game. */
@@ -98,6 +112,8 @@ export function createScreens(root: HTMLElement) {
             <div><dt>Credits</dt><dd class="credits">${progress.credits}</dd></div>
           </dl>${HOW_TO_PLAY}`,
         button: 'Continue',
+        monitor: 'Link restored',
+        intro: true,
         action: resume,
       });
       const again = document.createElement('button');

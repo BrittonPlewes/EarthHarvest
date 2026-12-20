@@ -28,6 +28,7 @@ import { createPeopleView } from './peopleView';
 import { createPhysicsDebugView } from './physicsDebugView';
 import { createPropsView } from './propsView';
 import { createRaceView } from './raceView';
+import { createIntroView } from './introView';
 import { createPursuersView } from './pursuersView';
 import { createSceneryView } from './sceneryView';
 import { createSharpness } from './sharpness';
@@ -48,6 +49,7 @@ export class GameRenderer {
   private readonly debug = createPhysicsDebugView(this.scene);
   private level: ReturnType<GameRenderer['buildLevel']> | null = null;
   private race: ReturnType<typeof createRaceView> | null = null;
+  private intro: ReturnType<typeof createIntroView> | null = null;
   private arrival: ReturnType<typeof createArrival> = null;
   private readonly shipPos = new THREE.Vector3();
   private time = 0;
@@ -88,6 +90,26 @@ export class GameRenderer {
   endArrival(): void {
     this.arrival = null;
     this.snap = true;
+  }
+
+  /** Shows the opening picture, the saucer above the Earth, or frees it. */
+  setIntro(on: boolean): void {
+    if (on && !this.intro) {
+      this.intro = createIntroView();
+      this.intro.resize(window.innerWidth, window.innerHeight);
+    }
+    if (!on && this.intro) {
+      this.intro.dispose();
+      this.intro = null;
+    }
+  }
+  get showingIntro(): boolean {
+    return this.intro !== null;
+  }
+  renderIntro(dt: number): void {
+    if (!this.intro) return;
+    this.intro.update(dt);
+    this.gl.render(this.intro.scene, this.intro.camera);
   }
 
   /** Gets a race ready to be drawn, or frees the last one. */
@@ -192,5 +214,6 @@ export class GameRenderer {
     this.gl.setSize(window.innerWidth, window.innerHeight);
     this.follow.resize(window.innerWidth, window.innerHeight);
     this.race?.resize(window.innerWidth, window.innerHeight);
+    this.intro?.resize(window.innerWidth, window.innerHeight);
   };
 }

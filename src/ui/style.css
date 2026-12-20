@@ -787,7 +787,8 @@ button {
   --glow: rgb(80 255 140 / 0.55);
   --amber: #ffd36b;
   position: relative;
-  overflow: hidden;
+  /* Not hidden: that would let a long card shrink to the screen and cut off its end. */
+  overflow: clip;
   border: 10px solid #1d1f22;
   border-radius: 26px;
   background: radial-gradient(ellipse at 50% 40%, #0b2a1a 0%, #061710 60%, #020805 100%);
@@ -1106,4 +1107,37 @@ button {
   .bar.seen {
     width: 46px;
   }
+}
+
+/* The opening card sits beside the picture of the ship above the Earth. */
+#screen.intro {
+  background: none;
+}
+@media (min-aspect-ratio: 11/10) {
+  #screen.intro .card {
+    margin: auto 4vw auto auto;
+    width: min(460px, 46vw);
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  #screen.intro .card {
+    margin: 38vh auto 0;
+  }
+}
+.card.monitor kbd {
+  border: 1px solid rgb(141 255 176 / 0.45);
+  border-radius: 3px;
+  background: rgb(141 255 176 / 0.08);
+  color: var(--phosphor);
+  font-family: inherit;
+}
+.card.monitor .hint,
+.card.monitor dt {
+  color: rgb(141 255 176 / 0.7);
+}
+.card.monitor dd {
+  color: var(--phosphor);
+}
+.card.monitor dd.credits {
+  color: var(--amber);
 }
