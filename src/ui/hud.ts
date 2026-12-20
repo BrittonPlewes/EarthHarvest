@@ -267,9 +267,7 @@ export function createHud(root: HTMLElement) {
         if (alert) {
           ui.alertText.textContent = alert;
           ui.alert.classList.toggle('bad', BAD.has(e.type));
-          // Restarts the flicker, also when one follows another.
-          ui.alert.classList.remove('show');
-          void ui.alert.offsetWidth;
+          // Comes on with a flicker only when nothing is up yet; a new word just replaces the text.
           ui.alert.classList.add('show');
           window.clearTimeout(alertTimer);
           alertTimer = window.setTimeout(() => ui.alert.classList.remove('show'), ALERT_MS);

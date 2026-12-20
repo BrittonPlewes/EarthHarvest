@@ -1150,7 +1150,8 @@ button {
 .alert {
   position: absolute;
   left: 50%;
-  top: 22%;
+  /* In the messages' place at the bottom, so it keeps the view around the ship clear. */
+  bottom: var(--safe-b);
   width: max-content;
   max-width: min(520px, calc(100vw - 24px));
   padding: 10px 18px 12px;
@@ -1211,9 +1212,31 @@ button {
   75% { opacity: 0.3; }
   100% { opacity: 1; transform: translateX(-50%); }
 }
+/* While the hive speaks, smaller news waits and the beam meter moves up out of the way. */
+body:has(.alert.show) .toast {
+  opacity: 0;
+}
+body:has(.alert.show) .beam-meter {
+  bottom: calc(var(--safe-b) + 92px);
+}
+@media (min-width: 640px) {
+  .touch .alert {
+    max-width: calc(100vw - 330px);
+  }
+}
 @media (max-width: 639px) {
-  .alert {
-    top: calc(var(--safe-t) + 172px);
+  .touch .alert {
+    bottom: calc(var(--safe-b) + 156px);
+    padding: 7px 12px 9px;
+  }
+  .touch.has-disguise .alert {
+    bottom: calc(var(--safe-b) + 234px);
+  }
+  .touch:has(.alert.show) .beam-meter {
+    bottom: calc(var(--safe-b) + 252px);
+  }
+  .touch.has-disguise:has(.alert.show) .beam-meter {
+    bottom: calc(var(--safe-b) + 330px);
   }
   .alert b {
     font-size: 15px;
