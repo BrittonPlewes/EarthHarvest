@@ -396,6 +396,14 @@ button {
   margin: 4px 0 0;
   line-height: 1.35;
 }
+.card .orders.hive p {
+  margin-top: 8px;
+}
+.card .orders .whisper {
+  margin-top: 0;
+  color: var(--dim);
+  font-style: italic;
+}
 .card .orders em {
   color: var(--yellow);
   font-style: normal;

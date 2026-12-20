@@ -212,22 +212,23 @@ export function createScreens(root: HTMLElement) {
         <h2>Strange science</h2><ul class="shop">${[...found, ...missing].map(extra).join('')}</ul>`;
       const orders = (): void =>
         show({
-          title: 'Your orders',
+          title: 'The hive speaks',
           bodyHtml: `
-            <div class="orders">
-              <p>Bring us <em>${level.quota} points</em> of people and cargo.</p>
-              ${requests.map(({ def, count }) => `<p>${def.story}. <em>${def.label}${count > 1 ? ` ×${count}` : ''}, +${def.credits} credits</em></p>`).join('')}
-              <p>Then follow the road to ${level.journey?.next ?? 'the next place'}.</p>
+            <div class="orders hive">
+              <p class="whisper">You have found us. Good.</p>
+              <p>The hive hungers. Gather <em>${level.quota} units</em> of earthlings, their domesticated animals and their belongings.</p>
+              ${requests.map(({ def, count }) => `<p>${def.story}. <em>${count > 1 ? `${count} ${def.wants}` : def.wants[0]!.toUpperCase() + def.wants.slice(1)}. +${def.credits} credits</em></p>`).join('')}
+              <p>Then follow the black ribbon to the place they call ${level.journey?.next ?? 'the next place'}. Do not let the sun find you.</p>
             </div>`,
-          button: 'Start abducting',
+          button: 'Obey',
           action: go,
-          other: { button: `Visit the workshop · ${progress.credits} credits`, action: workshop, strong: true },
+          other: { button: `Enter the workshop · ${progress.credits} credits`, action: workshop, strong: true },
         });
       const workshop = (): void => {
         show({
           title: 'Mothership workshop',
           bodyHtml: `<div data-list>${list()}</div>`,
-          button: 'Start abducting',
+          button: 'Obey',
           action: go,
           wide: true,
           other: { button: 'Back to the orders', action: orders },
