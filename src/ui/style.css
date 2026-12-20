@@ -1145,3 +1145,83 @@ button {
 .in-intro #touch {
   display: none;
 }
+
+/* A word from the hive over the middle of the screen, for warnings that matter. */
+.alert {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 10px 18px 12px;
+  border: 3px solid #1d1f22;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.26) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 35%, rgb(11 42 26 / 0.92) 0%, rgb(4 18 11 / 0.92) 100%);
+  box-shadow: 0 0 0 1px #3a3d42, 0 8px 24px rgb(0 0 0 / 0.5), 0 0 30px rgb(80 255 140 / 0.18);
+  color: var(--phosphor);
+  font-family: var(--mono);
+  text-align: center;
+  text-shadow: 0 0 6px var(--phosphor-glow);
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0s 0.4s;
+}
+.alert.show {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+  animation: alert-in 0.35s steps(4) both;
+}
+.alert .signal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  color: var(--phosphor-dim);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.alert .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--phosphor);
+  box-shadow: 0 0 6px var(--phosphor);
+}
+.alert.bad .dot {
+  background: #ff5a5a;
+  box-shadow: 0 0 8px #ff5a5a;
+  animation: monitor-blink 0.8s steps(1) infinite;
+}
+.alert b {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+@keyframes alert-in {
+  0% { opacity: 0; transform: translateX(-50%) scaleY(0.1); }
+  50% { opacity: 0.6; transform: translateX(-50%) scaleY(1); }
+  75% { opacity: 0.3; }
+  100% { opacity: 1; transform: translateX(-50%); }
+}
+@media (max-width: 639px) {
+  .alert {
+    top: calc(var(--safe-t) + 172px);
+  }
+  .alert b {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert.show,
+  .alert.bad .dot {
+    animation: none;
+  }
+}

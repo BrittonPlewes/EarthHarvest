@@ -12,6 +12,8 @@ import { isActive } from '../systems/vehicles';
 import { cargoMass, nextCrate } from '../systems/payload';
 
 const TOAST_MS = 2200;
+/** How long a word from the hive stays up. */
+const ALERT_MS = 3400;
 const TITLE_MS = 4500;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
@@ -36,6 +38,45 @@ const REFUSED: Readonly<Record<DisguiseRefusal, string>> = {
   charging: 'The disguise is still charging',
   moving: 'Slow down before you put on a disguise',
 };
+
+/** What the earthlings' guardians are called, in the hive's words. */
+const GUARDIANS: Readonly<Record<Force, string>> = {
+  police: 'Their guardians',
+  militia: 'Armed earthlings',
+  fbi: 'The ones in dark suits',
+  nobody: 'Earthlings',
+};
+
+/**
+ * Warnings that matter, said by the hive itself over the middle of the screen.
+ * Like the orders, it never uses the earthlings' words for things.
+ */
+function alertFor(e: SimEvent): string | null {
+  switch (e.type) {
+    case 'called':
+      return `An earthling has summoned its guardians. They are coming.`;
+    case 'filmed':
+      return 'An earthling captured your image and gave it to its guardians.';
+    case 'fbi-called':
+      return 'You are too loud. The ones in dark suits have been summoned.';
+    case 'pursuer-arrived':
+      return e.force === 'fbi' ? 'The ones in dark suits are here. They hunt together.' : `${GUARDIANS[e.force]} approach in a transport machine.`;
+    case 'spotted':
+      return `${GUARDIANS[e.by]} have seen you. Do not stay still.`;
+    case 'militia-rallying':
+      return `Earthlings in the ${e.place.toLowerCase()} are taking up weapons. Remove their transport machine.`;
+    case 'militia-formed':
+      return 'Armed earthlings hunt you from a transport machine.';
+    case 'militia-foiled':
+      return 'No machine, no hunters. The hive approves.';
+    case 'lost-them':
+      return 'They have lost you. Good.';
+    case 'quota-met':
+      return 'The hive is fed. The black ribbon opens.';
+    default:
+      return null;
+  }
+}
 
 function messageFor(e: SimEvent): string | null {
   switch (e.type) {
@@ -136,6 +177,7 @@ export function createHud(root: HTMLElement) {
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
     <div class="arrival" data-id="arrival" role="status"></div>
     <div class="toast" data-id="toast" role="status"></div>
+    <div class="alert" data-id="alert" role="alert"><span class="signal" aria-hidden="true"><span class="dot"></span>The hive</span><b data-id="alertText"></b></div>
     <div class="home-arrow" data-id="arrow" hidden><i></i><span>Mothership</span></div>
     <div class="home-arrow exit" data-id="exit" hidden><i></i><span>Way out</span></div>
     <div class="hurt" data-id="hurt"></div>`;
@@ -174,6 +216,8 @@ export function createHud(root: HTMLElement) {
     meterLabel: el('meterLabel'),
     meterBar: el('meterBar'),
     toast: el('toast'),
+    alert: el('alert'),
+    alertText: el('alertText'),
     arrow: el('arrow'),
   };
   let requestList = '';
@@ -201,6 +245,7 @@ export function createHud(root: HTMLElement) {
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
   let toastTimer = 0;
+  let alertTimer = 0;
   let titleTimer = 0;
   const showTitle = (place: string): void => {
     ui.arrival.innerHTML = `<span>${place}</span><b>Come to us. We are calling.</b><span>Follow the pulse to its source</span>`;
@@ -218,6 +263,18 @@ export function createHud(root: HTMLElement) {
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
         }
+        const alert = alertFor(e);
+        if (alert) {
+          ui.alertText.textContent = alert;
+          ui.alert.classList.toggle('bad', BAD.has(e.type));
+          // Restarts the flicker, also when one follows another.
+          ui.alert.classList.remove('show');
+          void ui.alert.offsetWidth;
+          ui.alert.classList.add('show');
+          window.clearTimeout(alertTimer);
+          alertTimer = window.setTimeout(() => ui.alert.classList.remove('show'), ALERT_MS);
+          continue;
+        }
         const message = messageFor(e);
         if (!message) continue;
         ui.toast.textContent = message;
@@ -229,6 +286,7 @@ export function createHud(root: HTMLElement) {
     },
     clearToast: (): void => {
       ui.toast.classList.remove('show');
+      ui.alert.classList.remove('show');
       ui.arrival.classList.remove('show');
     },
 
