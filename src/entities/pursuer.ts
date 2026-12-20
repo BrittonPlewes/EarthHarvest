@@ -46,6 +46,8 @@ export interface Pursuer extends LiftableBase {
   crewSec: number;
   recalling: boolean;
   stuckSec: number;
+  /** Where it was when that started counting. */
+  stuckAt: Vec2;
   reverseSec: number;
   /** Times it got stuck in a row, and how long ago the last one was. It tries harder each time. */
   jams: number;

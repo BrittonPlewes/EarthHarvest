@@ -178,16 +178,24 @@ export function getPursuer(id: string): PursuerDef {
 export const DRIVING = {
   lookAhead: 9,
   whiskerAngle: 0.4,
+  /** Something about as far away on both sides is straight ahead. */
+  evenGap: 0.4,
   /** Room left when driving around rock formations. */
   mesaMargin: 5,
+  /** Free ground around the place where a car appears, away from rock. */
+  spawnRoom: 3,
+  /** And it needs a clear way of this length in this many of eight directions, or it may be fenced in. */
+  wayOutLength: 14,
+  minWaysOut: 3,
   /** Close enough to its chosen spot to stop. */
   parkDistance: 3,
   /** How far ahead a circling truck looks along its circle, in radians. */
   circleAhead: 0.9,
   /** The militia goes home after searching in vain for this long. */
   giveUpSec: 45,
-  /** Barely moving for this long counts as stuck, so it backs up for a moment. */
-  stuckSec: 0.6,
+  /** Getting no further than `stuckRadius` in this time counts as stuck, so it backs up for a moment. */
+  stuckSec: 1,
+  stuckRadius: 0.8,
   reverseSec: 1,
   /** Stuck again within this time: it backs up further, up to this many times as far. */
   jamSec: 6,

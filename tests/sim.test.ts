@@ -643,6 +643,41 @@ describe('the hunt in the valley', () => {
   });
 });
 
+describe('patrol cars find their way', () => {
+  /** An empty map in the morning, with a call about the ship, which hangs still in the open. */
+  const call = (level: LevelConfig, seed: number): void => {
+    sim = new GameSim(level, seed);
+    for (const i of sim.items.splice(0)) sim.world.removeRigidBody(i.body);
+    sim.elapsedSec = sim.level.durationSec * 0.75;
+    Object.assign(sim.ship.pos, { x: 30, z: 0, y: sim.terrain.heightAt(30, 0) + SHIP.altitude });
+    run(LOOP.stepSec / 2, STILL, false); // until then, the cars' feelers find nothing
+    reportCall(sim.pursuit, sim.ship.pos);
+    run(LOOP.stepSec / 2, STILL, false);
+  };
+  const driving = (): Pursuer | undefined => sim.pursuit.pursuers.find((p) => p.mode !== 'parked');
+
+  it('never start out inside a mesa', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      if (seed > 1) sim.dispose(); // the last one is cleaned up by afterEach
+      call(PROTOTYPE_LEVEL, seed);
+      const { x, z } = driving()!.pos;
+      expect(dist2d({ x, z }, sim.terrain.pushOut({ x, z }, 1))).toBeLessThan(0.01);
+    }
+  }, 20_000);
+
+  // On these maps they used to start in a mesa or a paddock, or get wedged at a campfire or a rock.
+  it.each([
+    ['open', OPEN_LEVEL, 3],
+    ['valley', COUNTRYSIDE_LEVEL, 20],
+    ...[12, 14, 23, 30].map((seed) => ['desert', PROTOTYPE_LEVEL, seed] as const),
+  ] as const)('reach the ship (%s)', (_, level, seed) => {
+    call(level, seed);
+    let t = 0;
+    for (; t < 40 && driving()?.mode !== 'chasing'; t += LOOP.stepSec) run(LOOP.stepSec / 2, STILL, false);
+    expect(t).toBeLessThan(40);
+  }, 10_000);
+});
+
 describe('lifting and wrecking police cars', () => {
   /** A car with its crew inside, right below the ship. */
   const carAt = (x: number, z: number, level: LevelConfig = OPEN_LEVEL): Pursuer => {

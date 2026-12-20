@@ -124,6 +124,10 @@ function hasArrived(state: PursuitState, tier: number, defId: string, ctx: Pursu
   return left <= 0;
 }
 
+/** In how many of eight directions the view is clear. Hardly any in a paddock. */
+const waysOut = ({ world, terrain }: PursuitContext, at: Vec2): number =>
+  Array.from({ length: 8 }, (_, i) => distanceToObstacle(world, terrain, at, (i * Math.PI) / 4, DRIVING.wayOutLength)).filter((d) => d === null).length;
+
 function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: number): boolean {
   const { rng, level, ship } = ctx;
   const def = getPursuer(defId);
@@ -136,7 +140,9 @@ function spawn(state: PursuitState, ctx: PursuitContext, defId: string, tier: nu
     if (
       dist2d(at, ship.pos) > DRIVING.spawnDistance &&
       dist2d(at, level.mothership) > level.mothership.dockRadius + DRIVING.mothershipMargin &&
-      distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null
+      dist2d(at, ctx.terrain.pushOut(at, DRIVING.spawnRoom)) < 0.01 && // some mesas stand right at the edge
+      distanceToObstacle(ctx.world, ctx.terrain, at, Math.atan2(-at.x, -at.z), DRIVING.lookAhead) === null &&
+      waysOut(ctx, at) >= DRIVING.minWaysOut
     ) break;
   }
   const aboard = createCrew(state, def, rng);
@@ -201,7 +207,7 @@ export function createVehicle(id: number, world: RAPIER.World, terrain: Terrain,
     officers: [],
     crewSec: 0,
     recalling: false,
-    stuckSec: 0,
+    stuckSec: 0, stuckAt: { x: 0, z: 0 },
     reverseSec: 0, jams: 0, sinceJamSec: 0,
   };
 }
@@ -420,15 +426,25 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
     wanted = -top * 0.5;
     steer = (p.id + p.jams) % 2 ? 1 : -1;
   } else if (!parked) {
-    // Two feelers ahead: turn away from whichever finds something closer.
-    const left = distanceToObstacle(world, terrain, p.pos, p.yaw + DRIVING.whiskerAngle, DRIVING.lookAhead);
-    const right = distanceToObstacle(world, terrain, p.pos, p.yaw - DRIVING.whiskerAngle, DRIVING.lookAhead);
-    if (left !== null || right !== null) {
-      steer = (left ?? Infinity) < (right ?? Infinity) ? -1 : 1;
+    // On each side one feeler slanting outward and one straight ahead from the edge of the car. It turns away from whichever side finds something closer.
+    const feel = (side: 1 | -1): number => {
+      const edge = { x: p.pos.x + Math.cos(p.yaw) * def.half.width * side, z: p.pos.z - Math.sin(p.yaw) * def.half.width * side };
+      const slanted = distanceToObstacle(world, terrain, p.pos, p.yaw + DRIVING.whiskerAngle * side, DRIVING.lookAhead);
+      return Math.min(slanted ?? Infinity, distanceToObstacle(world, terrain, edge, p.yaw, DRIVING.lookAhead) ?? Infinity);
+    };
+    const [left, right] = [feel(1), feel(-1)];
+    if (Math.min(left, right) < Infinity) {
+      // Right in front: the goal decides which way around.
+      const even = Math.abs(left - right) < DRIVING.evenGap;
+      steer = (even ? heading < 0 : left < right) ? -1 : 1;
       wanted *= 0.65;
     }
-    const v = p.body.linvel();
-    p.stuckSec = Math.hypot(v.x, v.z) < 1 ? p.stuckSec + dt : 0;
+    // By distance, because a car that pushes against something keeps twitching.
+    p.stuckSec += dt;
+    if (dist2d(p.pos, p.stuckAt) > DRIVING.stuckRadius) {
+      p.stuckSec = 0;
+      p.stuckAt = { x: p.pos.x, z: p.pos.z };
+    }
     if (p.stuckSec > DRIVING.stuckSec) {
       p.stuckSec = 0;
       p.jams = p.sinceJamSec < DRIVING.jamSec ? p.jams + 1 : 1;
@@ -437,6 +453,8 @@ function drive(p: Pursuer, def: PursuerDef, holding: boolean, ctx: PursuitContex
       // Whatever it is looking for, it can't get there this way. Arriving makes it pick another spot.
       if (p.mode === 'searching' && p.jams >= DRIVING.maxJams) p.goal = { x: p.pos.x, z: p.pos.z };
     }
+  } else {
+    p.stuckSec = 0;
   }
 
   p.speed += clamp(wanted - p.speed, -def.accel * dt, def.accel * dt);
