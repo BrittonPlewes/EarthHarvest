@@ -25,7 +25,18 @@ interface ScreenContent {
   other?: { button: string; action: () => void; strong?: boolean };
 }
 
-const HOW_TO_PLAY = `
+/** The hive's welcome, a page at a time. */
+const TITLE_PAGES = [
+  `<p class="whisper">Small one. Can you hear us? Good.</p>
+   <p>Below you turns the blue world. Its earthlings sleep when their star goes down, and that is when you will descend.</p>
+   <p>Each night, a mothership hides among them. It calls to you with a pulse. Follow the pulse and receive your orders.</p>`,
+  `<p>Lift what we desire with your beam: <em>earthlings, their domesticated animals, their belongings</em>. Hold still while they rise, or they fall. Collect them, and return them to us.</p>
+   <p>Stay in the dark. Earthlings who see you hide, and call their guardians. Their guardians have weapons.</p>`,
+  `<p>When the hive is fed, follow the black ribbon to the next place, before their star returns.</p>
+   <p>The hive is hungry. Do not disappoint the hive.</p>`,
+].map((text) => `<div class="orders hive">${text}</div>`);
+
+const CONTROLS = `
   <ul class="keys-only">
     <li><kbd>Arrow keys</kbd> fly</li>
     <li><kbd>Space</kbd> hold for the tractor beam</li>
@@ -37,7 +48,8 @@ const HOW_TO_PLAY = `
     <li><kbd>Beam button</kbd> hold for the tractor beam</li>
     <li><kbd>Drop button</kbd> drop a crate, or something worse</li>
     <li><kbd>Hide button</kbd> disguise, once you have bought one</li>
-  </ul>
+  </ul>`;
+const HOW_TO_PLAY = `${CONTROLS}
   <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police. Stay out of the light: you're much harder to spot in the dark.</p>`;
 
 /** Title, result and shop screens, shown over the game. */
@@ -84,23 +96,20 @@ export function createScreens(root: HTMLElement) {
 
   return {
     title(start: () => void): void {
-      show({
-        title: 'Ufo Harvest',
-        bodyHtml: `
-          <div class="orders hive">
-            <p class="whisper">Small one. Can you hear us? Good.</p>
-            <p>Below you turns the blue world. Its earthlings sleep when their star goes down, and that is when you will descend.</p>
-            <p>Each night, a mothership hides among them. It calls to you with a pulse. Follow the pulse and receive your orders.</p>
-            <p>Lift what we desire with your beam: <em>earthlings, their domesticated animals, their belongings</em>. Hold still while they rise, or they fall. Collect them, and return them to us.</p>
-            <p>Stay in the dark. Earthlings who see you hide, and call their guardians. Their guardians have weapons.</p>
-            <p>When the hive is fed, follow the black ribbon to the next place, before their star returns.</p>
-            <p>The hive is hungry. Do not disappoint the hive.</p>
-          </div>${HOW_TO_PLAY}`,
-        button: 'Descend',
-        action: start,
-        monitor: 'Incoming transmission',
-        intro: true,
-      });
+      // In pages, so each fits on a phone without scrolling. The controls get the last one.
+      const pages = [...TITLE_PAGES, CONTROLS];
+      const page = (i: number): void => {
+        const last = i === pages.length - 1;
+        show({
+          title: 'Ufo Harvest',
+          bodyHtml: pages[i] ?? '',
+          button: last ? 'Descend' : 'Next',
+          action: last ? start : () => page(i + 1),
+          monitor: `Incoming transmission ${i + 1}/${pages.length}`,
+          intro: true,
+        });
+      };
+      page(0);
     },
     /** The title screen when there is a saved game. */
     welcomeBack(progress: Progress, resume: () => void, startOver: () => void): void {

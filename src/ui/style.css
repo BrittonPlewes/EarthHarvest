@@ -1121,7 +1121,8 @@ button {
 }
 @media (max-aspect-ratio: 11/10) {
   #screen.intro .card {
-    margin: 38vh auto 0;
+    margin: max(150px, 27vh) auto 0;
+    align-self: start;
   }
 }
 .card.monitor kbd {
