@@ -50,6 +50,9 @@ export const SHARPNESS = {
 } as const;
 
 /** Glows of nearby lights, also from just outside the picture, so you know they are there. */
+/** Until it is found, the mothership sends out rings like sonar, flat just under the ship. Meters and seconds. */
+export const SONAR = { color: 0x58ffb4, speed: 60, periodSec: 4.2, reach: 270, width: 2.2, wake: 7, below: 1.6, strength: 0.65 } as const;
+
 export const GLOWS = {
   /** Meters outside the picture at which a glow has faded away. */
   police: { reach: 36, size: 0.8, strength: 1.5 },
@@ -59,8 +62,6 @@ export const GLOWS = {
   fire: { reach: 46, size: 1, strength: 1.2 },
   /** Rare things shimmer, so a careful pilot notices them from a distance. */
   finds: { reach: 30, size: 0.75, strength: 1.4 },
-  /** The mothership shimmers at the edge of the picture from any distance, until it is found. `far` is how strong it is from `reach` meters away. */
-  mothership: { reach: 170, size: 1.15, far: 0.9, near: 1.1 },
   /** The road sign at the way out. */
   sign: { reach: 40, size: 0.9, strength: 0.7 },
   /** Around a light that is in the picture itself, the glow is this much smaller and fainter. */

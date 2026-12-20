@@ -966,3 +966,144 @@ button {
   font-size: 15px;
   letter-spacing: 0.03em;
 }
+
+/* The HUD as instruments: the same phosphor monitors as the mothership's pages. */
+:root {
+  --phosphor: #8dffb0;
+  --phosphor-dim: rgb(141 255 176 / 0.68);
+  --phosphor-glow: rgb(80 255 140 / 0.5);
+  --amber: #ffd36b;
+  --mono: 'Cascadia Mono', 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+.panel,
+.beam-meter,
+.toast {
+  border: 3px solid #1d1f22;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.26) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 35%, rgb(11 42 26 / 0.94) 0%, rgb(4 18 11 / 0.94) 100%);
+  box-shadow: 0 0 0 1px #3a3d42, 0 6px 18px rgb(0 0 0 / 0.45), inset 0 0 18px rgb(0 0 0 / 0.7);
+  color: var(--phosphor);
+  font-family: var(--mono);
+  text-shadow: 0 0 5px var(--phosphor-glow);
+}
+.panel {
+  font-size: 14px;
+}
+.stats {
+  width: 196px;
+}
+.clock {
+  min-width: 184px;
+}
+.clock b {
+  font-size: 17px;
+}
+.row span,
+.requests li span {
+  color: var(--phosphor-dim);
+}
+.row b {
+  color: var(--phosphor);
+}
+.bar {
+  border-radius: 1px;
+  background: rgb(141 255 176 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(141 255 176 / 0.25);
+}
+.bar i {
+  background: var(--phosphor);
+  box-shadow: 0 0 6px var(--phosphor-glow);
+}
+.bar.hold i {
+  background: var(--amber);
+  box-shadow: 0 0 6px rgb(255 200 80 / 0.5);
+}
+.bar.hull i {
+  background: #7dffe6;
+}
+.bar.hull i.low,
+.beam-meter[data-state='bad'] i {
+  background: var(--red);
+  box-shadow: 0 0 6px rgb(255 90 90 / 0.6);
+}
+.bar.seen i {
+  background: var(--phosphor-dim);
+}
+.bar.seen i.lit {
+  background: var(--amber);
+}
+.heat .dots.seen {
+  color: var(--red);
+  text-shadow: 0 0 6px rgb(255 90 90 / 0.6);
+}
+.requests {
+  border-top: 1px dashed rgb(141 255 176 / 0.4);
+}
+.requests .done,
+.requests .done span {
+  color: var(--amber);
+}
+.stats kbd {
+  border: 1px solid rgb(141 255 176 / 0.4);
+  background: none;
+  font-family: var(--mono);
+}
+.night {
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgb(141 255 176 / 0.3);
+  filter: saturate(0.75);
+}
+.toast.bad {
+  color: #ff9b9b;
+  text-shadow: 0 0 6px rgb(255 90 90 / 0.55);
+}
+/* The words when a night begins, as if from the hive. */
+.arrival {
+  font-family: var(--mono);
+  text-shadow: 0 0 8px var(--phosphor-glow), 0 2px 4px #000, 0 0 16px #000;
+}
+.arrival b {
+  color: var(--phosphor);
+  font-size: clamp(24px, 3.2vw, 40px);
+  letter-spacing: 0.02em;
+}
+.arrival span {
+  color: var(--phosphor-dim);
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.arrival span:last-child {
+  color: var(--phosphor);
+}
+.home-arrow span {
+  font-family: var(--mono);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 5px currentColor, 0 1px 3px #000;
+}
+@media (max-width: 639px) {
+  .panel {
+    padding: 8px 10px 10px;
+    font-size: 12px;
+  }
+  .stats {
+    width: 164px;
+  }
+  .clock {
+    min-width: 0;
+    width: 160px;
+  }
+  .clock b {
+    font-size: 14px;
+  }
+  .clock .row {
+    gap: 6px;
+  }
+  .bar.seen {
+    width: 46px;
+  }
+}

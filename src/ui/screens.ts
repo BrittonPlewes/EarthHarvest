@@ -83,7 +83,7 @@ export function createScreens(root: HTMLElement) {
     title(start: () => void): void {
       show({
         title: 'Ufo Harvest',
-        bodyHtml: `<p>Follow the blue glow at the edge of the screen to find the mothership, and get your orders. Bring it people and cargo, then follow the road out before dawn.</p>${HOW_TO_PLAY}`,
+        bodyHtml: `<p>Follow the pulses back to where they come from to find the mothership, and get your orders. Bring it people and cargo, then follow the road out before dawn.</p>${HOW_TO_PLAY}`,
         button: 'Start abducting',
         action: start,
       });
@@ -123,7 +123,7 @@ export function createScreens(root: HTMLElement) {
       const lostAboard = sim.cargo.length;
       const { journey } = sim.level;
       const good = sim.leftByRoad ? `You slip away down the road to ${journey?.next ?? 'the next town'}.` : `You met the quota, but dawn caught you. Follow the road out in time for ${CREDITS.departure} extra credits.`;
-      const short = sim.briefed ? `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.` : 'You never found the mothership. Follow the blue glow at the edge of the screen.';
+      const short = sim.briefed ? `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.` : 'You never found the mothership. Follow the pulses back to where they come from.';
       show({
         title: won ? `${sim.level.name} survived` : sim.shotDown ? 'Shot down' : 'The sun is up',
         bodyHtml: `

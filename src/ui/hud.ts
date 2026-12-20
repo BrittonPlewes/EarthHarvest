@@ -203,7 +203,7 @@ export function createHud(root: HTMLElement) {
   let toastTimer = 0;
   let titleTimer = 0;
   const showTitle = (place: string): void => {
-    ui.arrival.innerHTML = `<span>${place}</span><b>Find the mothership for instructions!</b><span>Follow the blue glow</span>`;
+    ui.arrival.innerHTML = `<span>${place}</span><b>Come to us. We are calling.</b><span>Follow the pulse to its source</span>`;
     ui.arrival.classList.add('show');
     window.clearTimeout(titleTimer);
     titleTimer = window.setTimeout(() => ui.arrival.classList.remove('show'), TITLE_MS);

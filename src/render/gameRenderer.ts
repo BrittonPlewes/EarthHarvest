@@ -17,6 +17,7 @@ import { createDisguiseView } from './disguiseView';
 import { createExitView } from './exitView';
 import { createFollowCamera } from './followCamera';
 import { createGlowsView } from './glowsView';
+import { createSonarView } from './sonarView';
 import { disposeTree } from './geometry';
 import { createLampsView } from './lampsView';
 import { createLighting } from './lighting';
@@ -127,7 +128,8 @@ export class GameRenderer {
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
       this.level.animals.update(sim.items, alpha, this.time, this.view);
       this.level.lamps.update(brightness(sim.progress), this.shipPos, sim.town.puddles, this.time);
-      this.level.glows.update(sim, this.follow.camera, this.time, 1 - (arrival?.swoop.share ?? 0));
+      this.level.glows.update(sim, this.follow.camera, this.time);
+      this.level.sonar.update(sim, this.shipPos.y, this.time, dt, 1 - (arrival?.swoop.share ?? 0));
       this.level.wrecking.update(sim, this.time);
       this.level.spills.update(sim, this.time);
       this.level.mothership.update(sim, this.time, (arrival?.swoop.share ?? 0) > 0.15);
@@ -175,6 +177,7 @@ export class GameRenderer {
       pursuers: createPursuersView(root),
       lamps: createLampsView(root, sim.town.structures),
       glows: createGlowsView(root),
+      sonar: createSonarView(root, sim),
       wrecking: createWreckingView(root),
       spills: createSpillsView(root, sim.terrain, sim.layout.craters),
       exit: createExitView(root, sim),

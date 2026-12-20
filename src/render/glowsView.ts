@@ -4,8 +4,7 @@ import { propDef } from '../config/props';
 import { lightOf } from '../config/lights';
 import { GLOWS } from '../config/view';
 import { getPursuer } from '../config/pursuers';
-import { bearingTo } from './bearing';
-import { clamp01, dist2d, lerp, type Vec3 } from '../core/math';
+import { clamp01, lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import { brightness } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
@@ -25,7 +24,6 @@ const FIND_GLOW: Record<FindId, THREE.Color> = {
   orb: new THREE.Color(0xb565ff),
   idol: new THREE.Color(0xa8ff6a),
 };
-const MOTHERSHIP = new THREE.Color(0x1fd4ff);
 const NEON = new THREE.Color(0xff5fae);
 
 /**
@@ -64,14 +62,6 @@ export function createGlowsView(scene: THREE.Object3D) {
   mesh.setColorAt(0, new THREE.Color()); // so that the shader knows about the colors from the start
   scene.add(mesh);
 
-  // This one covers what is behind it, so that it stays cyan in front of an orange evening.
-  const cover = material.clone();
-  cover.blendDst = THREE.OneMinusSrcAlphaFactor;
-  const beacon = instanced(new THREE.PlaneGeometry(2, 2), cover, 1);
-  beacon.castShadow = beacon.receiveShadow = false;
-  beacon.renderOrder = mesh.renderOrder + 0.01; // other lights don't wash it out
-  beacon.setColorAt(0, new THREE.Color());
-  scene.add(beacon);
 
   const seen = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
@@ -103,32 +93,11 @@ export function createGlowsView(scene: THREE.Object3D) {
     mesh.setColorAt(mesh.count++, color.copy(glow).multiplyScalar(strength * near * dim * lerp(GLOWS.inView.strength, 1, leaving)));
   };
 
-  /** A glow at the edge of the picture, in the direction of something far away, even if that is behind the camera. */
-  const addBeacon = (camera: THREE.PerspectiveCamera, sim: GameSim, time: number, hint: number): void => {
-    const { x, z } = sim.level.mothership;
-    const { visible, angle } = bearingTo(camera, sim.ship.pos, { x, y: sim.terrain.heightAt(x, z), z });
-    if (visible) return;
-    beacon.count = 1;
-    const { reach, size, far, near } = GLOWS.mothership;
-    const [dx, dy] = [Math.cos(angle), -Math.sin(angle)];
-    const k = Math.min(camera.aspect / Math.max(1e-6, Math.abs(dx)), 1 / Math.max(1e-6, Math.abs(dy)));
-    const short = Math.min(1, camera.aspect);
-    matrix.makeScale((size * short) / camera.aspect, size * short, 1);
-    matrix.setPosition((dx * k) / camera.aspect, dy * k, 0);
-    beacon.setMatrixAt(0, matrix);
-    beacon.instanceMatrix.needsUpdate = true;
-    const strength = lerp(near, far, clamp01(dist2d(sim.ship.pos, sim.level.mothership) / reach)) * (0.8 + 0.2 * Math.sin(time * 2.5));
-    beacon.setColorAt(0, color.copy(MOTHERSHIP).multiplyScalar(strength * hint));
-    beacon.instanceColor!.needsUpdate = true;
-  };
-
   const spot = { x: 0, y: 0, z: 0 };
   return {
-    /** `hint` is how much the mothership's glow shows, from 0 to 1. */
-    update(sim: GameSim, camera: THREE.PerspectiveCamera, time: number, hint = 1): void {
-      mesh.count = beacon.count = 0;
+    update(sim: GameSim, camera: THREE.PerspectiveCamera, time: number): void {
+      mesh.count = 0;
       const dim = lerp(1, GLOWS.inDaylight, brightness(sim.progress));
-      if (!sim.briefed && hint > 0) addBeacon(camera, sim, time, hint);
       const sign = sim.layout.journey?.sign;
       if (sign) add(camera, { x: sign.x, y: sim.terrain.heightAt(sign.x, sign.z) + 7, z: sign.z }, LAMP, GLOWS.sign, dim);
       for (const p of sim.pursuit.pursuers) {
