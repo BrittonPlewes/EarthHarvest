@@ -7,7 +7,7 @@ export interface RoadConfig {
   swing: [number, number];
   wavelength: [number, number];
   roster: readonly { archetype: string; weight: number }[];
-  truckStop: { radius: number; people: [number, number]; indoors: [number, number]; pickupChance: number; cargoBoxes: number };
+  truckStop: { radius: number; people: [number, number]; indoors: [number, number]; pickupChance: number; cargoBoxes: number } | null;
   /** Single trucks parked beside the road. */
   layBys: { count: number; people: [number, number] };
 }

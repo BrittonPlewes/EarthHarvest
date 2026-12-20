@@ -11,6 +11,21 @@ export const TERRAIN = {
   flatBlend: 16,
 } as const;
 
+/** The lie of the land in a level. */
+export interface LandForm {
+  hills: { height: number; spacing: number };
+  bumps: { height: number; spacing: number };
+  /** The ground climbs this much beyond the edge of the playable area, over this distance. Not where the road leaves. */
+  rise?: { height: number; over: number; roadGap: number };
+}
+export const DESERT_LAND: LandForm = { hills: TERRAIN.hills, bumps: TERRAIN.bumps };
+/** Long, soft hills that close in around the valley. */
+export const VALLEY_LAND: LandForm = {
+  hills: { height: 13, spacing: 74 },
+  bumps: { height: 0.9, spacing: 26 },
+  rise: { height: 17, over: 48, roadGap: 34 },
+};
+
 /** How one piece of rock is shaped. Shares are of the radius, which is the widest reach of the foot. */
 export interface RockForm {
   /** Width across, as a share of the length. */

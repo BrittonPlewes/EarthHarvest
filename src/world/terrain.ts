@@ -1,5 +1,5 @@
 import { ROAD } from '../config/road';
-import { FORMATIONS, TERRAIN, type FormationId, type FormationPart, type RockFormId } from '../config/terrain';
+import { DESERT_LAND, FORMATIONS, TERRAIN, type FormationId, type FormationPart, type LandForm, type RockFormId } from '../config/terrain';
 import { clamp, clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
 import { createRng } from '../core/rng';
 import { createArch, isInArch, lineHitsArch, type Arch, type Bead } from './arch';
@@ -54,11 +54,17 @@ function createNoise(seed: number, spacing: number): (x: number, z: number) => n
   };
 }
 
-function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { radius: number })[], road: Road | null): HeightGrid {
-  const hills = createNoise(seed, TERRAIN.hills.spacing);
-  const bumps = createNoise(seed ^ 0x5bd1e995, TERRAIN.bumps.spacing);
-  const raw = (x: number, z: number): number =>
-    hills(x, z) * TERRAIN.hills.height + bumps(x, z) * TERRAIN.bumps.height;
+function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { radius: number })[], road: Road | null, land: LandForm): HeightGrid {
+  const hills = createNoise(seed, land.hills.spacing);
+  const bumps = createNoise(seed ^ 0x5bd1e995, land.bumps.spacing);
+  const raw = (x: number, z: number): number => hills(x, z) * land.hills.height + bumps(x, z) * land.bumps.height;
+  /** The climb beyond the edge. */
+  const climb = (p: Vec2): number => {
+    if (!land.rise) return 0;
+    const out = smooth(clamp01((Math.max(Math.abs(p.x), Math.abs(p.z)) - halfSize) / land.rise.over));
+    if (out === 0 || !road) return out * land.rise.height;
+    return out * land.rise.height * smooth(clamp01((nearestOnRoad(road, p).distance - road.halfWidth - TERRAIN.cell) / land.rise.roadGap));
+  };
   const levels = flats.map((f) => ({ ...f, y: raw(f.x, f.z) }));
 
   const tiles = Math.ceil(((halfSize + TERRAIN.margin) * 2) / TERRAIN.cell);
@@ -78,7 +84,7 @@ function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { rad
         const t = clamp01((dist2d(p, f) - f.radius - TERRAIN.cell) / TERRAIN.flatBlend);
         y = lerp(f.y, y, smooth(t));
       }
-      heights[row * (tiles + 1) + col] = y;
+      heights[row * (tiles + 1) + col] = y + climb(p);
     }
   }
   return { tiles, extent, heights };
@@ -128,6 +134,7 @@ const directionFrom = (m: Vec2, p: Vec2): number => Math.atan2(p.x - m.x, p.z - 
 
 export class Terrain {
   readonly grid: HeightGrid;
+  readonly land: LandForm;
   /** Rock formations inside the playable area. */
   readonly mesas: readonly Mesa[];
   /** Cliffs around the edge. */
@@ -143,8 +150,10 @@ export class Terrain {
     formations: readonly FormationSpot[],
     rim: readonly MesaSpot[],
     road: Road | null = null,
+    land: LandForm = DESERT_LAND,
   ) {
-    this.grid = buildGrid(halfSize, seed, flats, road);
+    this.land = land;
+    this.grid = buildGrid(halfSize, seed, flats, road, land);
     const settle = ({ x, z, radius, height, yaw }: MesaSpot, form: RockFormId): Mesa => {
       const s = { x, z, radius, height, yaw };
       const base = this.heightAt(s.x, s.z);

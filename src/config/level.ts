@@ -1,7 +1,8 @@
+import type { CountrysideConfig } from './countryside';
 import type { ResponseTier } from './heat';
 import type { SceneryKind } from './props';
 import type { RoadConfig } from './road';
-import type { MesaKind } from './terrain';
+import { DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
 
 export type Roster = readonly { archetype: string; weight: number }[];
 
@@ -15,8 +16,13 @@ export interface CampKind {
   roster: Roster;
 }
 
+/** What the land looks like. */
+export type Biome = 'desert' | 'rural';
+
 export interface LevelConfig {
   name: string;
+  biome: Biome;
+  land: LandForm;
   durationSec: number;
   quota: number;
   /** The ship can fly within ±halfSize on both axes. */
@@ -25,12 +31,15 @@ export interface LevelConfig {
   /** Placed in this order, so list the ones that matter most first. */
   camps: readonly CampKind[];
   road: RoadConfig | null;
+  /** Farms and a town. Needs a road. */
+  countryside?: CountrysideConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
-  scenery: { cactus: number; rock: number };
+  /** Single things scattered over the map. Placed in this order. */
+  scenery: Partial<Record<SceneryKind, number>>;
   mesas: readonly MesaKind[];
-  /** Cliffs that mark the edge of the map. */
-  rim: { radius: [number, number]; height: [number, number] };
+  /** Cliffs that mark the edge of the map, if it has any. */
+  rim: { radius: [number, number]; height: [number, number] } | null;
   /** Nothing spawns closer than this to the mothership. */
   clearRadius: number;
   /** Who the strays are. */
@@ -41,6 +50,8 @@ export interface LevelConfig {
 
 export const PROTOTYPE_LEVEL: LevelConfig = {
   name: 'Desert outskirts',
+  biome: 'desert',
+  land: DESERT_LAND,
   durationSec: 180,
   quota: 100,
   halfSize: 130,
@@ -70,7 +81,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
   },
   strays: 10,
   crates: { crate: 20, cargoBox: 10 },
-  scenery: { cactus: 110, rock: 70 },
+  scenery: { rock: 70, cactus: 110 },
   mesas: [
     // Tall: fly around these, or through the arches, whose height follows from the ship's.
     // Much taller, and the camera wouldn't show their tops.
@@ -94,6 +105,70 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     { heat: 0.8, pursuer: 'patrolCar', count: 1 },
   ],
 };
+
+/** Farms and fields around a small town. */
+export const COUNTRYSIDE_LEVEL: LevelConfig = {
+  name: 'Harvest Valley',
+  biome: 'rural',
+  land: VALLEY_LAND,
+  durationSec: 180,
+  quota: 100,
+  halfSize: 130,
+  mothership: { x: -25, z: -25, dockRadius: 7, secPerUnload: 0.3 },
+  camps: [
+    {
+      count: 2,
+      people: [3, 4],
+      radius: 9,
+      van: 'camperVan',
+      tent: 'tent',
+      roster: [
+        { archetype: 'camper', weight: 3 },
+        { archetype: 'hiker', weight: 1 },
+      ],
+    },
+  ],
+  road: {
+    halfWidth: 4,
+    offset: [12, 45],
+    swing: [5, 10],
+    wavelength: [170, 240],
+    roster: [{ archetype: 'trucker', weight: 1 }],
+    truckStop: null,
+    layBys: { count: 1, people: [1, 2] },
+  },
+  countryside: {
+    town: { people: [11, 13], roster: [{ archetype: 'townsperson', weight: 5 }, { archetype: 'farmer', weight: 1 }], cargoBoxes: 3 },
+    farms: {
+      count: 5,
+      people: [3, 4],
+      roster: [{ archetype: 'farmer', weight: 1 }],
+      fields: 3,
+      workerChance: 0.6,
+      hayBales: 4,
+      pickupChance: 0.5,
+    },
+    groves: { count: 16, trees: [4, 8], spread: 9, pineShare: 0.4 },
+  },
+  strays: 12,
+  crates: { crate: 14, cargoBox: 6 },
+  scenery: { oak: 26, pine: 12 },
+  mesas: [],
+  rim: null,
+  clearRadius: 22,
+  roster: [
+    { archetype: 'townsperson', weight: 2 },
+    { archetype: 'hiker', weight: 2 },
+    { archetype: 'farmer', weight: 1 },
+  ],
+  response: PROTOTYPE_LEVEL.response,
+};
+
+/** Which land each night is played in. The last one goes on forever. */
+export const LANDS: readonly { fromNight: number; level: LevelConfig }[] = [
+  { fromNight: 1, level: PROTOTYPE_LEVEL },
+  { fromNight: 6, level: COUNTRYSIDE_LEVEL },
+];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */
 export const CLOCK = { sunsetHour: 19.5, dawnHour: 29.5 } as const;

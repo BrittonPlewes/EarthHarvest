@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
+import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
 import { HEAT } from '../src/config/heat';
 import { LOOP } from '../src/config/loop';
 import { dist2d, limitLength, type Vec2, type Vec3 } from '../src/core/math';
@@ -14,6 +14,7 @@ import { createRng } from '../src/core/rng';
 import { createPerson } from '../src/entities/person';
 import { enterShelter } from '../src/systems/npc/hiding';
 import type { NpcWorld } from '../src/systems/npc/npcWorld';
+import { nightLevel, shipStats } from '../src/systems/progression';
 import { reportCall } from '../src/systems/pursuit';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { around, mesaRadiusAt } from '../src/world/mesaShape';
@@ -24,7 +25,7 @@ const STILL = { x: 0, z: 0 };
 /** Open ground, for tests that need a clear view and a clear road. */
 const withPickup = (chance: number): LevelConfig => {
   const road = PROTOTYPE_LEVEL.road!;
-  return { ...PROTOTYPE_LEVEL, road: { ...road, truckStop: { ...road.truckStop, indoors: [3, 3], pickupChance: chance } } };
+  return { ...PROTOTYPE_LEVEL, road: { ...road, truckStop: { ...road.truckStop!, indoors: [3, 3], pickupChance: chance } } };
 };
 /** Without a pickup there are no vehicles until the police arrive. */
 const NO_PICKUP = withPickup(0);
@@ -917,12 +918,17 @@ describe('level outcome', () => {
     const next = sim.terrain.routeTo(sim.ship.pos, goal, 5);
     return limitLength({ x: (next.x - sim.ship.pos.x) / 8, z: (next.z - sim.ship.pos.z) / 8 }, 1);
   };
-  it.each([1, 2, 3, 4, 5])('is winnable by a simple bot (seed %i)', (seed) => {
-    sim = new GameSim(PROTOTYPE_LEVEL, seed);
+  /** What a player may have bought by the first night in the countryside. */
+  const upgraded = shipStats({ speed: 2, capacity: 2, beamStrength: 2, beamSteadiness: 1, hull: 2 });
+  it.each([
+    ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
+    ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),
+  ])('is winnable by a simple bot (%s, seed %i)', (land, seed) => {
+    sim = land === 'desert' ? new GameSim(PROTOTYPE_LEVEL, seed) : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       if (sim.load > 0.8 || sim.ship.hull < 45) returning = true;
-      if (sim.cargo.length === 0 && sim.ship.hull > 95) returning = false;
+      if (sim.cargo.length === 0 && sim.ship.hull > sim.ship.stats.hull - 5) returning = false;
       const people = sim.items.filter((i) => i.kind === 'person' && !i.npc.orders && isReachable(i));
       const goal = returning
         ? sim.level.mothership
@@ -940,7 +946,7 @@ describe('level outcome', () => {
     const count = (type: string): number => log.filter((e) => e.type === type).length;
     const log = sim.drainEvents();
     console.log(
-      `seed ${seed}: ${sim.quotaMet ? 'met' : sim.shotDown ? 'SHOT DOWN' : 'missed'} at ${sim.elapsedSec.toFixed(0)}s, ` +
+      `${land} ${seed}: ${sim.quotaMet ? 'met' : sim.shotDown ? 'SHOT DOWN' : 'missed'} at ${sim.elapsedSec.toFixed(0)}s, ` +
         `${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
     );
     expect(sim.quotaMet).toBe(true);

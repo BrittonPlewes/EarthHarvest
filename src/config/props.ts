@@ -10,6 +10,7 @@ export interface PropDef {
 export const PROPS = {
   crate: { name: 'Crate', massKg: 60, value: 4, half: 0.65 },
   cargoBox: { name: 'Cargo box', massKg: 160, value: 12, half: 1.05 },
+  hayBale: { name: 'Hay bale', massKg: 120, value: 6, half: 0.8 },
 } as const satisfies Record<string, PropDef>;
 
 export type PropId = keyof typeof PROPS;
@@ -32,6 +33,17 @@ export const OBSTACLES = {
   fuelPump: { halfWidth: 0.45, halfHeight: 0.9, halfLength: 0.35 },
   donutSign: { radius: 0.3, halfHeight: 3 },
   lampPost: { radius: 0.25, halfHeight: 4.2 },
+  oak: { radius: 0.5, halfHeight: 3 },
+  pine: { radius: 0.4, halfHeight: 3.4 },
+  barn: { halfWidth: 4.6, halfHeight: 3.4, halfLength: 6 },
+  silo: { radius: 1.9, halfHeight: 4.2 },
+  farmhouse: { halfWidth: 4.2, halfHeight: 2.6, halfLength: 3.3 },
+  fence: { halfWidth: 1.5, halfHeight: 0.55, halfLength: 0.1 },
+  townhouse: { halfWidth: 3.6, halfHeight: 2.9, halfLength: 3.2 },
+  store: { halfWidth: 4.8, halfHeight: 2.4, halfLength: 3.2 },
+  church: { halfWidth: 3.1, halfHeight: 3, halfLength: 5.6 },
+  waterTower: { radius: 2, halfHeight: 4.6 },
+  streetLamp: { radius: 0.2, halfHeight: 3.1 },
 } as const satisfies Record<string, ObstacleShape>;
 
 export type SceneryKind = keyof typeof OBSTACLES;
@@ -57,5 +69,10 @@ export const SHELTERS: Partial<Record<SceneryKind, ShelterDef>> = {
   flowerVan: { name: 'flower van', capacity: 4, enterRadius: 3.2 },
   tepee: { name: 'tepee', capacity: 2, enterRadius: 2.7 },
   truck: { name: 'truck', capacity: 2, enterRadius: 2.8, door: 5 },
+  barn: { name: 'barn', capacity: 6, enterRadius: 2.4, door: 6 },
+  farmhouse: { name: 'farmhouse', capacity: 4, enterRadius: 2.2, door: 3.3 },
+  townhouse: { name: 'house', capacity: 3, enterRadius: 2.2, door: 3.2 },
+  store: { name: 'store', capacity: 5, enterRadius: 2.2, door: 3.2 },
+  church: { name: 'church', capacity: 8, enterRadius: 2.2, door: 5.6 },
   diner: { name: 'diner', capacity: 6, enterRadius: 2.2, door: 2.8, rally: { archetype: 'trucker', minimum: 2, range: 18, readySec: 5 } },
 };

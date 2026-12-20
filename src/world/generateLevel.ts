@@ -4,6 +4,7 @@ import type { RoadConfig } from '../config/road';
 import { dist2d, type Vec2 } from '../core/math';
 import { createRng, type Rng } from '../core/rng';
 import { BROADSIDE, FORMATIONS, TERRAIN } from '../config/terrain';
+import { placeCountryside, placeGroves, type Field, type Site } from './countryside';
 import { createRoad, roadGap, type Road } from './road';
 import type { FormationSpot, MesaSpot } from './terrain';
 
@@ -23,6 +24,9 @@ export interface LevelLayout {
   mesas: FormationSpot[];
   rim: MesaSpot[];
   road: Road | null;
+  /** Dirt tracks. */
+  lanes: Vec2[][];
+  fields: Field[];
   /** Places that need level ground. */
   flats: (Vec2 & { radius: number })[];
 }
@@ -44,6 +48,7 @@ function pickWeighted(rng: Rng, roster: Roster): string {
 /** A wall of cliffs just outside the playable area, close enough together to leave no gaps, except where the road leaves. */
 function createRim(config: LevelConfig, road: Road | null, rng: Rng): MesaSpot[] {
   const rim: MesaSpot[] = [];
+  if (!config.rim) return rim;
   const reach = config.halfSize + config.rim.radius[1];
   const steps = Math.ceil((reach * 2) / (config.rim.radius[0] * 1.5));
   for (let side = 0; side < 4; side++) {
@@ -106,7 +111,7 @@ const LAY_BY_RADIUS = 8;
 const STOP_GAP = 15;
 
 /** Picks places along the road for a truck stop and some parked trucks. */
-function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng): Stop[] {
+function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng, taken: readonly (Vec2 & { r: number })[]): Stop[] {
   const stops: Stop[] = [];
   type Extras = Pick<Stop, 'cargoBoxes' | 'indoors' | 'pickup'>;
   const add = (radius: number, layout: readonly StopItem[], people: [number, number], extras: Extras): void => {
@@ -122,15 +127,17 @@ function planStops(level: LevelConfig, config: RoadConfig, road: Road, rng: Rng)
       const at = { x: on.x - toRoad.x * back, z: on.z - toRoad.z * back };
       const limit = level.halfSize - EDGE - radius;
       if (Math.abs(at.x) > limit || Math.abs(at.z) > limit) continue;
-      if (dist2d(at, level.mothership) < level.clearRadius + radius) continue;
+      if (taken.some((t) => dist2d(t, at) < t.r + radius)) continue;
       if (stops.some((s) => dist2d(s, at) < s.radius + radius + STOP_GAP)) continue;
       const yaw = Math.atan2(toRoad.x, toRoad.z);
       stops.push({ ...at, yaw, radius, layout, people: rng.int(...people), ...extras, roster: config.roster });
       return;
     }
   };
-  const { radius, people, indoors, pickupChance, cargoBoxes } = config.truckStop;
-  add(radius, TRUCK_STOP, people, { cargoBoxes, indoors: rng.int(...indoors), pickup: rng.next() < pickupChance });
+  if (config.truckStop) {
+    const { radius, people, indoors, pickupChance, cargoBoxes } = config.truckStop;
+    add(radius, TRUCK_STOP, people, { cargoBoxes, indoors: rng.int(...indoors), pickup: rng.next() < pickupChance });
+  }
   for (let i = 0; i < config.layBys.count; i++) add(LAY_BY_RADIUS, LAY_BY, config.layBys.people, { cargoBoxes: 0, indoors: 0, pickup: false });
   return stops;
 }
@@ -148,6 +155,8 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
     mesas: [],
     rim: createRim(config, road, rng),
     road,
+    lanes: [],
+    fields: [],
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
   };
   const taken: (Vec2 & { r: number })[] = [{ x: config.mothership.x, z: config.mothership.z, r: config.clearRadius }];
@@ -166,13 +175,21 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
     return null;
   };
   const claim = (p: Vec2, r: number): void => void taken.push({ x: p.x, z: p.z, r });
+  const unclaim = (p: Vec2, r: number): void => {
+    const i = taken.findIndex((t) => t.x === p.x && t.z === p.z && t.r === r);
+    if (i >= 0) taken.splice(i, 1);
+  };
   const addPerson = (p: Vec2, roster: Roster): void => {
     layout.people.push({ ...p, archetype: pickWeighted(rng, roster) });
     claim(p, 0.8);
   };
 
+  const site: Site | null = road && { layout, rng, road, limit, mothership: config.mothership, taken, claim, unclaim, findSpot, addPerson };
+  const fillCountryside = site && config.countryside ? placeCountryside(site, config.countryside) : null;
+  /** Everything up to here keeps its place. */
+  const settled = taken.length;
   // Place whole camps first, so they keep their distance from each other...
-  const stops = road && config.road ? planStops(config, config.road, road, rng) : [];
+  const stops = road && config.road ? planStops(config, config.road, road, rng, taken) : [];
   for (const s of stops) claim(s, s.radius);
   const camps: (Vec2 & { kind: CampKind })[] = [];
   for (const kind of config.camps) {
@@ -184,7 +201,7 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
     }
   }
   // ...then the rock formations, around the camps...
-  const campClaims = taken.splice(1);
+  const campClaims = taken.splice(settled);
   const occupied = [...taken];
   taken.push(...campClaims);
   for (const kind of config.mesas) {
@@ -206,6 +223,7 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
   // ...then free up the camps again and fill them in.
   taken.length = 0;
   taken.push(...occupied);
+  fillCountryside?.();
   for (const s of stops) {
     layout.flats.push({ x: s.x, z: s.z, radius: s.radius });
     const place = (right: number, forward: number): Vec2 => ({
@@ -257,6 +275,7 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
       if (p) addPerson(p, kind.roster);
     }
   }
+  if (site && config.countryside) placeGroves(site, config.countryside);
   for (let i = 0; i < config.strays; i++) {
     const p = findSpot(2);
     if (p) addPerson(p, config.roster);
@@ -269,8 +288,8 @@ export function generateLevel(config: LevelConfig, seed: number): LevelLayout {
       claim(p, 2.5);
     }
   }
-  for (const kind of ['rock', 'cactus'] as const) {
-    for (let i = 0; i < config.scenery[kind]; i++) {
+  for (const [kind, count] of Object.entries(config.scenery) as [SceneryKind, number][]) {
+    for (let i = 0; i < count; i++) {
       const p = findSpot(1.5);
       if (!p) continue;
       layout.scenery.push({ ...p, kind, yaw: rng.range(0, Math.PI * 2), scale: rng.range(0.7, 1.4) });

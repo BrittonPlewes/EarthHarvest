@@ -18,6 +18,7 @@ export interface LightDef {
 
 export const LIGHTS = {
   lampPost: { reach: 28, exposes: 0.6, lamp: { color: 0xffc46b, height: 8, power: 420 } },
+  streetLamp: { reach: 22, exposes: 0.5, lamp: { color: 0xffc46b, height: 6, power: 240 } },
   // As wide as the glow on the ground.
   campfire: { reach: 8, exposes: 0.35 },
 } as const satisfies Partial<Record<SceneryKind, LightDef>>;

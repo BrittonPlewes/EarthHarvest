@@ -5,7 +5,7 @@ import { loadGame, parseSave, SAVE_VERSION, saveGame, type Store } from '../src/
 import { GameSim } from '../src/core/sim';
 import { initPhysics } from '../src/physics/physics';
 import { liftSpeed, nextStability } from '../src/systems/beamMath';
-import { afterNight, buy, earnings, newProgress, nextPrice, nightLevel, nightSeed, shipStats } from '../src/systems/progression';
+import { afterNight, buy, earnings, newProgress, nextPrice, nightLevel, nightSeed, shipStats, landFor } from '../src/systems/progression';
 
 describe('credits', () => {
   it('pay for what was delivered, with a bonus above the quota', () => {
@@ -61,6 +61,14 @@ describe('upgrades', () => {
     sim.cargo.push({ name: 'x', kind: 'prop', massKg: 400, value: 0 });
     expect(sim.load).toBeCloseTo(0.5);
     sim.dispose();
+  });
+});
+
+describe('lands', () => {
+  it('start in the desert, then move on to the countryside for good', () => {
+    expect([1, 5].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert']);
+    expect([6, 7, 40].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
+    expect([1, 5, 6, 7].map((n) => landFor(n).isNew)).toEqual([false, false, true, false]);
   });
 });
 

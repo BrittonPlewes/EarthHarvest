@@ -83,6 +83,20 @@ const mud: Surface = (u, v) => {
   };
 };
 
+/** Short grass in clumps, with the odd bare spot and clover. */
+const grass: Surface = (u, v) => {
+  const clump = cells(u * 15, v * 15, 300, 15);
+  const small = cells(u * 44, v * 44, 310, 44);
+  const blades = noise(u * 150, v * 60, 320, 30) * 0.5 + noise(u * 60, v * 150, 330, 30) * 0.5;
+  const blotch = fractal(u * 5, v * 5, 4, 340, 5);
+  const tuft = clamp01(1 - clump.first / 0.75);
+  const fine = clamp01(1 - small.first / 0.8);
+  return {
+    height: tuft * 0.07 + fine * 0.025 + blades * 0.05 + blotch * 0.2,
+    light: 0.5 + (blotch - 0.5) * 0.5 + (tuft - 0.45) * 0.09 + (fine - 0.45) * 0.08 + (blades - 0.5) * 0.5 + (clump.id - 0.5) * 0.1,
+  };
+};
+
 /** Cliff face: thin level beds, broken up by a few upright cracks. `v` goes up. */
 const rock: Surface = (u, v) => {
   const bend = fractal(u * 4, v * 4, 3, 200, 4) - 0.5;
@@ -156,3 +170,7 @@ const bakeAll = () => ({
 });
 let baked: ReturnType<typeof bakeAll> | null = null;
 export const getTextures = (): ReturnType<typeof bakeAll> => (baked ??= bakeAll());
+
+let grassMap: THREE.DataTexture | null = null;
+/** Only made once a level with meadows needs it. */
+export const getGrassTexture = (): THREE.DataTexture => (grassMap ??= bake(7, grass));

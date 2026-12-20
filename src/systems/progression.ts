@@ -1,4 +1,4 @@
-import type { LevelConfig } from '../config/level';
+import { LANDS, type LevelConfig } from '../config/level';
 import { BASE_STATS, CREDITS, NIGHTS, UPGRADE_IDS, UPGRADES, type ShipStats, type UpgradeId } from '../config/progression';
 
 /** Everything that carries over from one night to the next. */
@@ -62,6 +62,12 @@ export const afterNight = (p: Progress, earned: Earnings, won: boolean): Progres
   credits: p.credits + earned.total,
   night: won ? p.night + 1 : p.night,
 });
+
+/** The land a night is played in, and whether it is the first night there. */
+export function landFor(night: number): { level: LevelConfig; isNew: boolean } {
+  const { level, fromNight } = [...LANDS].reverse().find((l) => night >= l.fromNight) ?? LANDS[0]!;
+  return { level, isNew: night > 1 && night === fromNight };
+}
 
 /** The level for a given night: a higher quota, and police that respond sooner and in greater numbers. */
 export function nightLevel(base: LevelConfig, night: number): LevelConfig {

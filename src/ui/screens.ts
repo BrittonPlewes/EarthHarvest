@@ -110,7 +110,7 @@ export function createScreens(root: HTMLElement) {
       });
     },
     /** `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, quota: number, saved: boolean, purchase: (id: UpgradeId) => Progress | null, go: () => void): void {
+    shop(start: Progress, next: { quota: number; place: string; isNew: boolean }, saved: boolean, purchase: (id: UpgradeId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -132,7 +132,8 @@ export function createScreens(root: HTMLElement) {
       show({
         title: 'Mothership workshop',
         bodyHtml: `<div data-list>${list()}</div>
-          <p class="hint">Night ${progress.night}: deliver ${quota} points before dawn.${saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
+          ${next.isNew ? `<p class="new-land">New hunting ground: <b>${next.place}</b></p>` : ''}
+          <p class="hint">Night ${progress.night}, ${next.place}: deliver ${next.quota} points before dawn.${saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
         button: `Start night ${progress.night}`,
         action: go,
         wide: true,

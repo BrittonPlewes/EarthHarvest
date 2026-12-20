@@ -22,6 +22,15 @@ export const STRUCTURES: Partial<Record<SceneryKind, StructureDef>> = {
   donutSign: { name: 'Donut sign', health: 30, rubble: 0 },
   // Nearly as tall as the ship flies, so things don't fall far before they hit it.
   lampPost: { name: 'Lamp', health: 10, rubble: 0 },
+  streetLamp: { name: 'Lamp', health: 10, rubble: 0 },
+  fence: { name: 'Fence', health: 12, rubble: 0 },
+  barn: { name: 'Barn', health: 380, rubble: 0.4 },
+  silo: { name: 'Silo', health: 200, rubble: 0.5 },
+  farmhouse: { name: 'Farmhouse', health: 340, rubble: 0.5 },
+  townhouse: { name: 'House', health: 300, rubble: 0.5 },
+  store: { name: 'Store', health: 340, rubble: 0.5 },
+  church: { name: 'Church', health: 420, rubble: 0.5 },
+  waterTower: { name: 'Water tower', health: 90, rubble: 0.3 },
 };
 
 export const WRECKING = {

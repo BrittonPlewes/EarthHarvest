@@ -3,6 +3,7 @@ import { PROPS, type PropId } from '../config/props';
 import type { Liftable } from '../entities/liftable';
 import { at, instanced, merged, painted } from './geometry';
 import { modelMaterial } from './modelMaterial';
+import { hayBale } from './models/farm';
 import { interpolate } from './interpolate';
 
 /** A box of half-size 1 with chunky edges. Instances scale it to their real size. */
@@ -18,16 +19,18 @@ function boxGeometry(panel: number, trim: number): THREE.BufferGeometry {
   return merged(parts);
 }
 
-const LOOKS: Record<PropId, { panel: number; trim: number }> = {
-  crate: { panel: 0xc98d4b, trim: 0x8a5a2c },
-  cargoBox: { panel: 0x3f8f8a, trim: 0xe8c14a },
+/** Each fits in a box of half-size 1. */
+const MODELS: Record<PropId, () => THREE.BufferGeometry> = {
+  crate: () => boxGeometry(0xc98d4b, 0x8a5a2c),
+  cargoBox: () => boxGeometry(0x3f8f8a, 0xe8c14a),
+  hayBale,
 };
 
 export function createPropsView(scene: THREE.Object3D, capacity: number) {
   const material = modelMaterial();
   const ids = Object.keys(PROPS) as PropId[];
   const meshes = ids.map((id) => {
-    const mesh = instanced(boxGeometry(LOOKS[id].panel, LOOKS[id].trim), material, capacity);
+    const mesh = instanced(MODELS[id](), material, capacity);
     scene.add(mesh);
     return { id, mesh };
   });

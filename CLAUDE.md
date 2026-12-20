@@ -19,7 +19,9 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Touch devices get a wider view with thinner haze (`VIEW.touch`, `src/render/device.ts`). Sirens, headlights and the truck stop glow in from the edge when they are just out of view (`src/render/glowsView.ts`, `GLOWS`).
 - The truck stop is lit by tall lamps (`lampPost`) that use real lights (`src/render/lampsView.ts`), and a wrecked lamp goes dark. Reach and brightness are data in `src/config/lights.ts`.
 - Light is a stealth element: `GameSim.exposure` (`src/systems/exposure.ts`) combines the sky with lamps and campfires near the ship, and decides how far and how fast people and pursuers spot it. The HUD shows it as "Visibility". New light sources only need an entry in `LIGHTS`.
-- Next: Phase 6 (rural biome).
+- Phase 6, step 1 (the rural land) is built: 'Harvest Valley' takes over from night 6 (`LANDS` in `src/config/level.ts`, `landFor`). It has a small town on a winding road, farms with dirt tracks and crop fields, groves, and woods around the edge. Where things go is `src/world/countryside.ts` with data in `src/config/countryside.ts`; looks are `src/render/countrysideView.ts` and the models `farm.ts`, `town.ts` and `plants.ts`. Tracks and furrows are painted on the ground from a map texture (`src/render/landMap.ts`). Open the game with `?land=rural` to play there right away.
+- Farmers and villagers are still plain civilians. Next in Phase 6: 2. the locals (tense farmers, some who shoot back, livestock), 3. tougher pursuers (regular militia, FBI), 4. special objects for upgrades.
+- Only the 6 lamps nearest the ship use real lights (`MAX_LIGHTS` in `src/render/lampsView.ts`), so levels can have as many lamps as they like.
 - Working locally in `E:\Projects\UFOHarvest`. It is a local git repository with no remote yet (GitHub later). Don't run git push or set up remotes until asked.
 
 ## Core loop

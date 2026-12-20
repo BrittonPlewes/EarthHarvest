@@ -126,6 +126,33 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     behaviors: CIVILIAN,
     look: { shirts: [0xb8433a, 0x5b7f4a, 0x8a6a4a], pants: [0x33466e, 0x4a4a55], scale: 1.15, build: 1.28, hair: [['short', 'beard'], ['short']], headwear: 'truckerCap' },
   },
+  // Always on guard: they know their land, and something has been at the cattle.
+  farmer: {
+    name: 'Farmer',
+    massKg: 85,
+    value: 14,
+    walkSpeed: 1.6,
+    runSpeed: 4.2,
+    senses: { ship: 1.5, beam: 1.4, witness: 1.2, crash: 1.2, crowd: 1 },
+    shelterRange: 45,
+    wanderRadius: 9,
+    pauseSec: [2, 6],
+    behaviors: CIVILIAN,
+    look: { shirts: [0xc8443a, 0x3f6fb5, 0x5f8f4a, 0xd9a23c], pants: [0x35507f, 0x4a5f8f], scale: 1.08, build: 1.12, hair: [['short'], ['short', 'beard'], ['ponytail']], headwear: 'sunHat' },
+  },
+  townsperson: {
+    name: 'Villager',
+    massKg: 70,
+    value: 10,
+    walkSpeed: 1.7,
+    runSpeed: 4.3,
+    senses: { ship: 1, beam: 1, witness: 1.1, crash: 1, crowd: 1.3 },
+    shelterRange: 35,
+    wanderRadius: 12,
+    pauseSec: [1, 5],
+    behaviors: CIVILIAN,
+    look: { shirts: [0x6f9fd8, 0xe88fa0, 0xf2d06b, 0x8fc4a0, 0xb48fd8, 0xf4efe6], pants: [0x3d4a6a, 0x7a5f4a, 0x5a5a66, 0x8a4a5a], scale: 1, build: 1, hair: [['short'], ['ponytail'], ['long'], ['short', 'beard']] },
+  },
   // Truckers who picked up their guns. Same build, so one can turn into the other.
   militia: {
     name: 'Militia trucker',

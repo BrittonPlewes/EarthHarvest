@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import type { Biome } from '../config/level';
 import { TERRAIN } from '../config/terrain';
-import { clamp01, dist2d, lerp } from '../core/math';
+import { clamp01, dist2d, lerp, type Vec2 } from '../core/math';
 import type { LevelLayout } from '../world/generateLevel';
 import { nearestOnRoad, type Road } from '../world/road';
 import type { Terrain } from '../world/terrain';
+import { createLandMap } from './landMap';
 import { fractal } from './noise';
-import { groundMaterial, LAND, roadMaterial } from './surfaces';
+import { groundMaterial, LAND, meadowMaterial, roadMaterial } from './surfaces';
 
 /** Direction the ground faces, averaged over a tile, so light rolls smoothly over the hills. */
 function groundNormal(terrain: Terrain, x: number, z: number): [number, number, number] {
@@ -16,8 +18,51 @@ function groundNormal(terrain: Terrain, x: number, z: number): [number, number, 
   return [nx / length, 1 / length, nz / length];
 }
 
+/** What a spot of ground looks like. The color goes into `color`. */
+type Painter = (p: Vec2, height: number, color: THREE.Color) => { gravel: number; mud: number };
+
+/** How close a spot is to the side of the road, and to the middle of a camp or yard. */
+function trodden(layout: LevelLayout, p: Vec2, yard: number): number {
+  let stones = 0;
+  for (const f of layout.flats) stones = Math.max(stones, yard * clamp01(1.3 - dist2d(f, p) / f.radius));
+  if (layout.road) {
+    const gap = nearestOnRoad(layout.road, p).distance - layout.road.halfWidth;
+    stones = Math.max(stones, 0.75 * clamp01(1 - gap / 5));
+  }
+  return stones;
+}
+
+/** Sand, red around the rock it came from, with gravel and dried mud. */
+function desertPainter(terrain: Terrain, layout: LevelLayout, salt: number): Painter {
+  const sand = new THREE.Color(LAND.sand);
+  const red = new THREE.Color(LAND.redSand);
+  const pale = new THREE.Color(LAND.paleSand);
+  const rocks = [...terrain.mesas, ...terrain.rim, ...terrain.arches.flatMap((a) => a.feet)];
+  return (p, height, c) => {
+    const tint = fractal(p.x / 46, p.z / 46, 3, salt);
+    const patch = fractal(p.x / 30, p.z / 30, 3, salt + 50);
+    let nearRock = 0;
+    for (const m of rocks) nearRock = Math.max(nearRock, 1 - (dist2d(m, p) - m.radius) / 9);
+    c.copy(sand).lerp(red, clamp01((tint - 0.5) * 3)).lerp(pale, clamp01((height - 0.45) * 1.3 + (0.42 - tint) * 2));
+    c.lerp(red, clamp01(nearRock) * 0.45);
+    const stones = Math.max(clamp01((patch - 0.56) * 5) + clamp01(nearRock) * 0.45, trodden(layout, p, 0.62));
+    // Water gathers, and dries up, in low and level places.
+    return { gravel: Math.min(1, stones), mud: clamp01((0.36 - height) * 4) * clamp01((0.56 - patch) * 6) * (1 - clamp01(nearRock)) };
+  };
+}
+
+/** Grass: lush in the hollows and dry on the hilltops. Yards and roadsides are worn down to the dirt. */
+function meadowPainter(layout: LevelLayout, salt: number): Painter {
+  const [grass, lush, dry] = [LAND.grass, LAND.lushGrass, LAND.dryGrass].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color];
+  return (p, height, c) => {
+    const tint = fractal(p.x / 52, p.z / 52, 3, salt);
+    c.copy(grass).lerp(lush, clamp01((tint - 0.46) * 3.5 + (0.4 - height))).lerp(dry, clamp01((height - 0.5) * 1.2 + (0.45 - tint) * 2.2));
+    return { gravel: trodden(layout, p, 0.5), mud: 0 };
+  };
+}
+
 /** The hills, drawn from the same grid of heights that physics uses. */
-export function createGround(terrain: Terrain, layout: LevelLayout, seed: number): THREE.Mesh {
+export function createGround(terrain: Terrain, layout: LevelLayout, seed: number, biome: Biome): THREE.Mesh {
   const { tiles, extent, heights } = terrain.grid;
   const size = (extent * 2) / tiles;
   const n = tiles + 1;
@@ -26,37 +71,19 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
   const colors = new Float32Array(n * n * 3);
   const gravel = new Float32Array(n * n);
   const mud = new Float32Array(n * n);
-  const sand = new THREE.Color(LAND.sand);
-  const red = new THREE.Color(LAND.redSand);
-  const pale = new THREE.Color(LAND.paleSand);
   const c = new THREE.Color();
-  const rocks = [...terrain.mesas, ...terrain.rim, ...terrain.arches.flatMap((a) => a.feet)];
   const salt = seed % 1000;
+  const paint = biome === 'desert' ? desertPainter(terrain, layout, salt) : meadowPainter(layout, salt);
+  const { hills, bumps } = terrain.land;
   for (let i = 0; i < n * n; i++) {
     const p = { x: (i % n) * size - extent, z: Math.floor(i / n) * size - extent };
     const y = heights[i]!;
     positions.set([p.x, y, p.z], i * 3);
     normals.set(groundNormal(terrain, p.x, p.z), i * 3);
-
-    const height = y / (TERRAIN.hills.height + TERRAIN.bumps.height);
-    const tint = fractal(p.x / 46, p.z / 46, 3, salt);
-    const patch = fractal(p.x / 30, p.z / 30, 3, salt + 50);
-    // Red dust collects around the rock it came from.
-    let nearRock = 0;
-    for (const m of rocks) nearRock = Math.max(nearRock, 1 - (dist2d(m, p) - m.radius) / 9);
-    c.copy(sand).lerp(red, clamp01((tint - 0.5) * 3)).lerp(pale, clamp01((height - 0.45) * 1.3 + (0.42 - tint) * 2));
-    c.lerp(red, clamp01(nearRock) * 0.45);
+    const look = paint(p, y / (hills.height + bumps.height), c);
     c.toArray(colors, i * 3);
-
-    let stones = clamp01((patch - 0.56) * 5) + clamp01(nearRock) * 0.45;
-    for (const f of layout.flats) stones = Math.max(stones, 0.62 * clamp01(1.3 - dist2d(f, p) / f.radius));
-    if (layout.road) {
-      const gap = nearestOnRoad(layout.road, p).distance - layout.road.halfWidth;
-      stones = Math.max(stones, 0.75 * clamp01(1 - gap / 5));
-    }
-    gravel[i] = Math.min(1, stones);
-    // Water gathers, and dries up, in low and level places.
-    mud[i] = clamp01((0.36 - height) * 4) * clamp01((0.56 - patch) * 6) * (1 - clamp01(nearRock));
+    gravel[i] = look.gravel;
+    mud[i] = look.mud;
   }
   const indices: number[] = [];
   for (let row = 0; row < tiles; row++) {
@@ -72,7 +99,7 @@ export function createGround(terrain: Terrain, layout: LevelLayout, seed: number
   geo.setAttribute('aGravel', new THREE.BufferAttribute(gravel, 1));
   geo.setAttribute('aMud', new THREE.BufferAttribute(mud, 1));
   geo.setIndex(indices);
-  const mesh = new THREE.Mesh(geo, groundMaterial());
+  const mesh = new THREE.Mesh(geo, biome === 'desert' ? groundMaterial() : meadowMaterial(createLandMap(layout, extent), extent));
   mesh.receiveShadow = true;
   return mesh;
 }

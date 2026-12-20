@@ -1,5 +1,5 @@
 import './ui/style.css';
-import { PROTOTYPE_LEVEL } from './config/level';
+import { LANDS } from './config/level';
 import { VIEW } from './config/view';
 import { createFixedStepper } from './core/loop';
 import { browserStore, loadGame, saveGame } from './core/save';
@@ -13,6 +13,7 @@ import {
   afterNight,
   buy,
   earnings,
+  landFor,
   newProgress,
   nightLevel,
   nightSeed,
@@ -36,6 +37,9 @@ async function start(): Promise<void> {
   const params = new URLSearchParams(location.search);
   // `?seed=` forces one map for testing, whatever the night.
   const forced = Number(params.get('seed') ?? NaN);
+  // `?land=rural` does the same for the kind of land.
+  const land = LANDS.find((l) => l.level.biome === params.get('land'));
+  const landOf = (night: number): ReturnType<typeof landFor> => (land ? { level: land.level, isNew: false } : landFor(night));
   const store = browserStore();
   const saved = loadGame(store);
   let progress = saved ?? newProgress(Date.now() % 1_000_000);
@@ -46,7 +50,7 @@ async function start(): Promise<void> {
   };
   const createNight = (): GameSim =>
     new GameSim(
-      nightLevel(PROTOTYPE_LEVEL, progress.night),
+      nightLevel(landOf(progress.night).level, progress.night),
       Number.isFinite(forced) ? Math.trunc(forced) : nightSeed(progress),
       shipStats(progress.upgrades),
     );
@@ -78,12 +82,15 @@ async function start(): Promise<void> {
     keep(afterNight(progress, earned, won));
     screens.result(sim, earned, openShop);
   };
-  const openShop = (): void =>
-    screens.shop(progress, nightLevel(PROTOTYPE_LEVEL, progress.night).quota, canSave, (id) => {
+  const openShop = (): void => {
+    const { level, isNew } = landOf(progress.night);
+    const next = { quota: nightLevel(level, progress.night).quota, place: level.name, isNew };
+    screens.shop(progress, next, canSave, (id) => {
       const after = buy(progress, id);
       if (after) keep(after);
       return after;
     }, playNight);
+  };
   const startOver = (): void => {
     keep(newProgress(Date.now() % 1_000_000));
     playNight();

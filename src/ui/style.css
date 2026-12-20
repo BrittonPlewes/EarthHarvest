@@ -297,6 +297,10 @@ button {
   }
 }
 
+.new-land {
+  color: var(--yellow);
+}
+
 /* Title and result screens */
 #screen {
   position: fixed;

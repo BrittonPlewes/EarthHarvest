@@ -4,7 +4,7 @@ import { AWARENESS } from '../src/config/awareness';
 import { BEAM } from '../src/config/beam';
 import { HEAT } from '../src/config/heat';
 import { LOOP } from '../src/config/loop';
-import { PROTOTYPE_LEVEL } from '../src/config/level';
+import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
 import { SHIP } from '../src/config/ship';
 import { createFixedStepper } from '../src/core/loop';
 import { createShip, stepShip } from '../src/entities/ship';
@@ -172,6 +172,35 @@ describe('level generation', () => {
   it('repeats for the same seed and differs for another', () => {
     expect(generateLevel(PROTOTYPE_LEVEL, 7)).toEqual(generateLevel(PROTOTYPE_LEVEL, 7));
     expect(generateLevel(PROTOTYPE_LEVEL, 7)).not.toEqual(generateLevel(PROTOTYPE_LEVEL, 8));
+  });
+
+  it('fills the countryside with a town, farms that a track leads to, and fields that keep clear', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { road, scenery, people, lanes, fields, rim, mesas } = generateLevel(COUNTRYSIDE_LEVEL, seed);
+      const all = (kind: string) => scenery.filter((s) => s.kind === kind);
+      expect(all('church').length).toBe(1);
+      expect(all('townhouse').length).toBe(6);
+      const barns = all('barn');
+      expect(barns.length).toBe(5);
+      expect(all('silo').length).toBe(barns.length);
+      expect(lanes.length).toBe(barns.length);
+      for (const lane of lanes) {
+        expect(roadGap(road, lane.at(-1)!)).toBeLessThan(0);
+        expect(barns.some((b) => Math.hypot(b.x - lane[0]!.x, b.z - lane[0]!.z) < 12)).toBe(true);
+      }
+      expect(fields.length).toBeGreaterThanOrEqual(2);
+      for (const f of fields) {
+        for (const s of scenery) {
+          const [dx, dz] = [s.x - f.x, s.z - f.z];
+          const inside = Math.abs(dx * Math.cos(f.yaw) - dz * Math.sin(f.yaw)) < f.width / 2 && Math.abs(dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw)) < f.length / 2;
+          expect(inside).toBe(false);
+        }
+      }
+      for (const s of scenery) expect(roadGap(road, s)).toBeGreaterThan(1);
+      expect(people.filter((p) => p.archetype === 'farmer').length).toBeGreaterThanOrEqual(9);
+      expect(people.filter((p) => p.archetype === 'townsperson').length).toBeGreaterThanOrEqual(6);
+      expect(rim.length + mesas.length).toBe(0);
+    }
   });
 
   it('always has a clear road, a truck stop, hippies and truckers', () => {

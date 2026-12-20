@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { getTextures } from './textures';
+import { ROW_SPACING } from '../config/countryside';
+import { getGrassTexture, getTextures } from './textures';
 
 /** Colors of the land, shared so that rock, rubble and sand blend into each other. */
-export const LAND = { sand: 0xd6a064, redSand: 0xc07a48, paleSand: 0xe5bd86, dirt: 0xb98a5e, mud: 0xc99a6c, rubble: 0xb06a45 } as const;
+export const LAND = { sand: 0xd6a064, redSand: 0xc07a48, paleSand: 0xe5bd86, dirt: 0xb98a5e, mud: 0xc99a6c, rubble: 0xb06a45, grass: 0x7d9f48, lushGrass: 0x588639, dryGrass: 0xb3a65a, earth: 0x977a58, soil: 0x6d4c36 } as const;
 
 const VERTEX = /* glsl */ `
   vec4 landPosition = vec4(transformed, 1.0);
@@ -34,9 +35,11 @@ interface SurfaceShader {
   declare?: string;
   /** Runs once the normal is known. Changes `diffuseColor` and `normal`. */
   body: string;
+  /** More values for the shader. Worked out when it is first used. */
+  uniforms?: () => Record<string, THREE.IUniform>;
 }
 
-function surfaceMaterial(key: string, { attributes, declare = '', body }: SurfaceShader): THREE.MeshLambertMaterial {
+function surfaceMaterial(key: string, { attributes, declare = '', body, uniforms }: SurfaceShader): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     const t = getTextures();
@@ -50,6 +53,7 @@ function surfaceMaterial(key: string, { attributes, declare = '', body }: Surfac
       uSandColor: { value: new THREE.Color(LAND.sand) },
       uMud: { value: new THREE.Color(LAND.mud) },
       uDirt: { value: new THREE.Color(LAND.dirt) },
+      ...uniforms?.(),
     });
     const name = (a: string): string => `v${a.slice(1)}`;
     const ins = attributes.map((a) => `attribute float ${a}; varying float ${name(a)};`).join('\n');
@@ -87,6 +91,48 @@ export const groundMaterial = (): THREE.MeshLambertMaterial =>
       diffuseColor.rgb = tone * mixed.z * mix(1.0, broad.z, 0.7);
       normal = tilt(normal, vec3(mixed.x, 0.0, mixed.y) * 0.75);`,
   });
+
+/** Grass, with the tracks and plowed fields of a land map, and packed dirt where `aGravel` says. Owns the map. */
+export function meadowMaterial(map: THREE.Texture, extent: number): THREE.MeshLambertMaterial {
+  const material = surfaceMaterial('meadow', {
+    attributes: ['aGravel'],
+    uniforms: () => ({
+      uGrass: { value: getGrassTexture() },
+      uMap: { value: map },
+      uExtent: { value: extent },
+      uRow: { value: (Math.PI * 2) / ROW_SPACING },
+      uEarth: { value: new THREE.Color(LAND.earth) },
+      uSoil: { value: new THREE.Color(LAND.soil) },
+    }),
+    declare: 'uniform sampler2D uGrass, uMap;\nuniform float uExtent, uRow;\nuniform vec3 uEarth, uSoil;',
+    body: /* glsl */ `
+      vec2 p = vLand.xz;
+      // The same texture again, larger and turned, hides that it repeats.
+      vec3 broad = surface(uGrass, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 47.0);
+      vec3 near = surface(uGrass, p / 7.0);
+      vec3 stones = surface(uGravel, p / 8.0);
+      vec3 grain = surface(uMudMap, p / 5.0);
+      vec4 land = texture2D(uMap, p / (2.0 * uExtent) + 0.5);
+      // Uneven edges, where grass creeps in.
+      float ragged = (near.z - 1.0) * 0.5 + (broad.z - 1.0) * 0.5;
+      float dirt = smoothstep(0.3, 0.7, max(land.r, vGravel) - ragged);
+      float soil = smoothstep(0.35, 0.65, land.g - ragged * 0.5);
+      // Furrows between the rows of crops.
+      float angle = land.a * 3.14159265;
+      vec2 across = vec2(cos(angle), -sin(angle));
+      float row = dot(p, across) * uRow;
+      vec3 tone = diffuseColor.rgb * near.z * mix(1.0, broad.z, 0.8);
+      vec2 slope = near.xy * 0.8;
+      tone = mix(tone, uEarth * stones.z * mix(1.0, broad.z, 0.5), dirt);
+      slope = mix(slope, stones.xy * 0.7, dirt);
+      tone = mix(tone, uSoil * mix(1.0, grain.z, 0.5) * (1.0 + 0.22 * cos(row)), soil);
+      slope = mix(slope, across * sin(row) * 0.5 + grain.xy * 0.4, soil);
+      diffuseColor.rgb = tone;
+      normal = tilt(normal, vec3(slope.x, 0.0, slope.y));`,
+  });
+  material.addEventListener('dispose', () => map.dispose());
+  return material;
+}
 
 /** Layered cliffs. `aScree` goes from 0 on bare rock to 1 at the foot of a slope of rubble. */
 export const rockMaterial = (): THREE.MeshLambertMaterial =>

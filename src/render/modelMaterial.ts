@@ -18,10 +18,30 @@ export const CHROME: Finish = { gloss: 1.2, glow: 0 };
 export const LIT: Finish = { gloss: 0, glow: 0.75 };
 export const NEON: Finish = { gloss: 0, glow: 1.2 };
 
+/** The spot on the ground below the ship. Trees between it and the camera turn see-through there. */
+export const beamSpot = { value: new THREE.Vector3() };
+
+const SEE_THROUGH = /* glsl */ `
+  vec3 fromSpot = vPlace - uSpot;
+  vec3 sight = normalize(cameraPosition - uSpot);
+  float ahead = dot(fromSpot, sight);
+  float open = (1.0 - smoothstep(3.2, 5.0, length(fromSpot - sight * ahead))) * smoothstep(0.5, 1.5, ahead);
+  // A fine pattern of holes, because really blending would need the trees sorted.
+  if (open * 0.8 > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;`;
+
 /** For everything that people made, and the people themselves. Needs the `aLook` that `painted` adds. */
-export function modelMaterial(): THREE.MeshLambertMaterial {
+export function modelMaterial({ seeThrough = false } = {}): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
+    if (seeThrough) {
+      shader.uniforms['uSpot'] = beamSpot;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;\nuniform vec3 uSpot;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{${SEE_THROUGH}}`);
+    }
     Object.assign(shader.uniforms, { uGrain: { value: getTextures().sand }, uDust: { value: new THREE.Color(LAND.dirt) } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aLook;\nvarying vec3 vLook;\nvarying vec3 vOwn;')
@@ -61,6 +81,6 @@ export function modelMaterial(): THREE.MeshLambertMaterial {
         #include <opaque_fragment>`,
       );
   };
-  material.customProgramCacheKey = () => 'model';
+  material.customProgramCacheKey = () => (seeThrough ? 'model-see-through' : 'model');
   return material;
 }

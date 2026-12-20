@@ -10,7 +10,11 @@ import type { Terrain } from '../world/terrain';
 import { at, instanced, merged } from './geometry';
 import { createGround, createRoadMesh } from './groundView';
 import { boulder } from './mesasView';
-import { modelMaterial } from './modelMaterial';
+import { beamSpot, modelMaterial } from './modelMaterial';
+import type { Biome } from '../config/level';
+import { barn, farmhouse, fence, silo } from './models/farm';
+import { oak, pine } from './models/plants';
+import { church, store, streetLamp, townhouse, waterTower } from './models/town';
 import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRemains, lampPost, tent, tepee } from './models/buildings';
 import { loft } from './models/shapes';
 import { camperVan, flowerVan, truck } from './models/vehicles';
@@ -21,11 +25,14 @@ const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 
 
 const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire,
+  oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
 };
 /** Kinds that come in several colors. */
 const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
   tent: [0xf0643c, 0x3fa7a0, 0xf2b63c, 0x6fa04e, 0x5f7fd0],
   camperVan: [0xffffff, 0xffd9c8, 0xd8e0ff],
+  townhouse: [0xffffff, 0xffe0b0, 0xbfe0e8, 0xf6c3b4, 0xd2e6b8],
+  oak: [0xffffff, 0xe6f0c8, 0xfff0c0, 0xd8ead0],
 };
 
 /** How far the ship flies before working out again what is near it. */
@@ -41,8 +48,8 @@ interface Placed {
 
 /** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
 function wreckPose(kind: SceneryKind): THREE.Matrix4 {
-  if (kind === 'tent' || kind === 'tepee') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
-  if (kind === 'donutSign' || kind === 'lampPost') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
+  if (kind === 'tent' || kind === 'tepee' || kind === 'fence') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
+  if (kind === 'donutSign' || kind === 'lampPost' || kind === 'streetLamp') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
   return at(0, -0.1, 0, 0, 0, 0.06, 1.06, 0.62, 0.98); // squashed
 }
 
@@ -75,11 +82,12 @@ const firelight = (): THREE.ShaderMaterial =>
   });
 
 /** Everything that never moves, unless it gets wrecked. */
-export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[]) {
-  scene.add(createGround(terrain, layout, seed));
+export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[], biome: Biome) {
+  scene.add(createGround(terrain, layout, seed, biome));
   if (layout.road) scene.add(createRoadMesh(layout.road, terrain));
   const material = modelMaterial();
   const stone = rockMaterial();
+  const leafy = modelMaterial({ seeThrough: true });
   const place = (s: SceneryItem): THREE.Matrix4 => at(s.x, terrain.heightAt(s.x, s.z), s.z, 0, s.yaw, 0, s.scale);
   const models = new Set<THREE.InstancedMesh>();
   const addModel = (geometry: THREE.BufferGeometry, surface: THREE.Material, count: number): THREE.InstancedMesh => {
@@ -98,7 +106,8 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
   };
   for (const kind of Object.keys(GEOMETRY) as SceneryKind[]) {
     const items = layout.scenery.filter((s) => s.kind === kind);
-    const model = addModel(GEOMETRY[kind](), kind === 'rock' ? stone : material, items.length);
+    if (items.length === 0) continue;
+    const model = addModel(GEOMETRY[kind](), kind === 'rock' ? stone : kind === 'oak' || kind === 'pine' ? leafy : material, items.length);
     for (const item of items) standing.set(item, { item, model, matrix: place(item), tint: tint(new THREE.Color(), item, 1) });
     const left = structures.some((s) => s.item.kind === kind) && REMAINS[kind]?.();
     if (left) remains[kind] = addModel(left, material, items.length);
@@ -150,6 +159,7 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
 
   return {
     update(time: number, focus: Vec2): void {
+      beamSpot.value.set(focus.x, terrain.heightAt(focus.x, focus.z), focus.z);
       let changed = dist2d(drawnAround, focus) > REDRAW_AFTER;
       for (const s of structures) {
         const look = s.wrecked ? -1 : s.health;
