@@ -445,7 +445,7 @@ export function createRaceView(race: RaceSim, seed: number, lands: { from: Biome
       spot.position.set(pos.x, floor, pos.z);
       // As steep as the road, or half of them would sink into it.
       spot.rotation.x = shade.rotation.x = Math.atan((road.height(s + 1) - road.height(s - 1)) / 2);
-      spot.material.opacity = beam.on ? 1 : beam.empty ? 0.12 : 0.45;
+      spot.material.opacity = beam.on ? 1 : 0.45;
       shade.position.set(pos.x, ground + 0.28, pos.z);
     },
     dispose(): void {

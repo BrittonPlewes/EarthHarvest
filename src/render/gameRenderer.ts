@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ARRIVAL } from '../config/journey';
 import { VIEW } from '../config/view';
 import { lerp, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
@@ -8,6 +9,7 @@ import type { RoadSign } from '../systems/roadSigns';
 import { beamRadius } from '../systems/beam';
 import { brightness } from '../systems/dayClock';
 import { bearingTo, type Bearing } from './bearing';
+import { createArrival } from './arrival';
 import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
 import { isTouchDevice } from './device';
@@ -45,6 +47,7 @@ export class GameRenderer {
   private readonly debug = createPhysicsDebugView(this.scene);
   private level: ReturnType<GameRenderer['buildLevel']> | null = null;
   private race: ReturnType<typeof createRaceView> | null = null;
+  private arrival: ReturnType<typeof createArrival> = null;
   private readonly shipPos = new THREE.Vector3();
   private time = 0;
   private snap = true;
@@ -68,7 +71,21 @@ export class GameRenderer {
       disposeTree(this.level.root);
     }
     this.level = this.buildLevel(sim);
+    this.arrival = null;
     this.view.version++;
+    this.snap = true;
+  }
+
+  /** Lets the ship come up the road before the night starts. Until then, the simulation should stand still. */
+  arrive(sim: GameSim): void {
+    this.arrival = createArrival(sim);
+  }
+  get arriving(): boolean {
+    return this.arrival !== null;
+  }
+  /** Cuts it short. */
+  endArrival(): void {
+    this.arrival = null;
     this.snap = true;
   }
 
@@ -90,10 +107,15 @@ export class GameRenderer {
     this.time += dt;
     const { pos, prevPos, vel } = sim.ship;
     this.shipPos.set(lerp(prevPos.x, pos.x, alpha), lerp(prevPos.y, pos.y, alpha), lerp(prevPos.z, pos.z, alpha));
-    this.follow.update(this.shipPos, vel, dt, this.snap);
+    const { arrival } = this;
+    if (arrival) {
+      if (!arrival.update(dt)) this.arrival = null;
+      this.shipPos.copy(arrival.pos);
+    }
+    this.follow.update(this.shipPos, vel, dt, this.snap, arrival?.swoop);
     this.snap = false;
     this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance());
-    this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight());
+    this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight(), arrival ? lerp(0, ARRIVAL.drawDistance, Math.min(1, arrival.swoop.share * 3)) : 0);
     if (this.level) {
       this.level.scenery.update(this.time, this.view);
       this.level.countryside?.update(this.view);
@@ -105,10 +127,10 @@ export class GameRenderer {
       this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
       this.level.animals.update(sim.items, alpha, this.time, this.view);
       this.level.lamps.update(brightness(sim.progress), this.shipPos, sim.town.puddles, this.time);
-      this.level.glows.update(sim, this.follow.camera, this.time);
+      this.level.glows.update(sim, this.follow.camera, this.time, 1 - (arrival?.swoop.share ?? 0));
       this.level.wrecking.update(sim, this.time);
       this.level.spills.update(sim, this.time);
-      this.level.mothership.update(sim, this.time);
+      this.level.mothership.update(sim, this.time, (arrival?.swoop.share ?? 0) > 0.15);
       this.level.exit.update(sim, this.time, dt);
     }
     this.debug.update(sim.world);

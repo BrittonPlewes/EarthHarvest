@@ -17,7 +17,7 @@ export interface ViewArea {
    * Say `lasting` if the answer will be used until the next `version`.
    */
   sees(p: Vec3, size: number, height: number, lasting?: boolean): boolean;
-  update(camera: THREE.PerspectiveCamera, ship: Vec3, toLight: THREE.Vector3 | null): void;
+  update(camera: THREE.PerspectiveCamera, ship: Vec3, toLight: THREE.Vector3 | null, distance?: number): void;
 }
 
 export function createViewArea(): ViewArea {
@@ -51,10 +51,10 @@ export function createViewArea(): ViewArea {
       }
       return false;
     },
-    update(camera, ship, toLight) {
+    update(camera, ship, toLight, distance = 0) {
       area.ship.set(ship.x, ship.y, ship.z);
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      reach = isTouchDevice && camera.aspect > 1 ? VIEW.touch.sidewaysDrawDistance : VIEW.drawDistance;
+      reach = Math.max(distance, isTouchDevice && camera.aspect > 1 ? VIEW.touch.sidewaysDrawDistance : VIEW.drawDistance);
       if (toLight) shadow.set(-toLight.x, 0, -toLight.z).divideScalar(Math.max(0.05, toLight.y));
       else shadow.set(0, 0, 0);
       const moved = camera.position.distanceTo(marked.at) > VIEW.redrawAfter;

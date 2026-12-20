@@ -24,7 +24,7 @@ export class RaceSim {
   readonly road: RaceRoad;
   readonly ship = { s: 0, x: RACE.start.x as number, y: RACE.start.y as number, speed: RACE.speed.start as number, vx: 0, vy: 0 };
   readonly prev = { s: 0, x: RACE.start.x as number, y: RACE.start.y as number };
-  readonly beam = { on: false, charge: 1, empty: false };
+  readonly beam = { on: false };
   readonly targets: Target[];
   /** What was hit. These are broken from then on. */
   readonly broken = new Set<RaceObstacle>();
@@ -69,7 +69,8 @@ export class RaceSim {
     ship.x = clamp(ship.x + (ship.vx - this.road.bend(ship.s) * ship.speed ** 2 * RACE.drift) * dt, -x, x);
     ship.y = clamp(ship.y + ship.vy * dt, low, high);
 
-    this.stepBeam(beam, dt);
+    // As long as it is held, like everywhere else. Getting over things is hard enough.
+    this.beam.on = beam;
     this.stepTargets(dt);
     this.safeSec = Math.max(0, this.safeSec - dt);
     this.crashIfHit();
@@ -83,15 +84,6 @@ export class RaceSim {
     const { events } = this;
     this.events = [];
     return events;
-  }
-
-  private stepBeam(wanted: boolean, dt: number): void {
-    const { beam } = this;
-    const { lastsSec, chargeSec, restart } = RACE.beam;
-    if (beam.charge >= restart) beam.empty = false;
-    beam.on = wanted && !beam.empty;
-    beam.charge = clamp(beam.charge + (beam.on ? -dt / lastsSec : dt / chargeSec), 0, 1);
-    if (beam.charge === 0) beam.empty = true;
   }
 
   private stepTargets(dt: number): void {

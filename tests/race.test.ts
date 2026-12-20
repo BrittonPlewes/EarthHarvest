@@ -143,15 +143,22 @@ describe('racing', () => {
     expect(race.drainEvents()).toEqual([{ type: 'snatched', name: 'Pickup', credits: CATCHES.pickup.credits }]);
   });
 
-  it('runs out of beam when it is held, and needs a moment to charge', () => {
-    const race = new RaceSim(1, 1);
-    let on = 0;
-    for (let t = 0; t < 1.5; t += LOOP.stepSec) {
-      race.step({ ...STILL, beam: true });
-      if (race.beam.on) on += LOOP.stepSec;
+  it('snatches one thing after another while the beam is held', () => {
+    for (const seed of SEEDS.slice(0, 20)) {
+      const race = new RaceSim(seed, 2);
+      let reachable = 0;
+      while (!race.done) {
+        race.safeSec = 1;
+        const next = race.targets.find((t) => t.lift === null && t.s > race.ship.s);
+        if (next && next.s - race.ship.s < 1) {
+          race.ship.x = next.x; // right over everything
+          reachable = race.targets.indexOf(next) + 1;
+        }
+        race.step({ ...STILL, beam: true });
+      }
+      expect(race.snatched, `seed ${seed}`).toBeGreaterThanOrEqual(reachable * 0.75); // some stand side by side
+      expect(race.snatched).toBeGreaterThan(8);
     }
-    expect(on).toBeCloseTo(RACE.beam.lastsSec, 1);
-    expect(race.beam.on).toBe(false);
   });
 
   it('crashes cost some of the bonus and some speed, but never more than there is', () => {

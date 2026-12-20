@@ -81,19 +81,35 @@ async function start(): Promise<void> {
 
   let sim = createNight();
   let playing = false;
+  /** While the ship comes up the road, before the night starts. The beam button cuts it short, once it has been let go. */
+  let arriving = false;
+  let canHurry = false;
   let race: RaceSim | null = null;
   /** Seconds since the finish line, while the ship flies on into the distance. */
   let sinceFinish = 0;
   renderer.setLevel(sim);
   hud.setVisible(false);
 
+  const startNight = (): void => {
+    arriving = false;
+    playing = true;
+    hud.setVisible(true);
+  };
   const playNight = (): void => {
     sim.dispose();
     sim = createNight();
     renderer.setLevel(sim);
-    playing = true;
     hud.clearToast();
-    hud.setVisible(true);
+    startNight();
+  };
+  /** The same, but first the ship comes up the road. Not for another try at the same night. */
+  const enterNight = (): void => {
+    playNight();
+    renderer.arrive(sim);
+    if (!renderer.arriving) return;
+    playing = canHurry = false;
+    arriving = true;
+    hud.setVisible(false);
   };
   const finish = (): void => {
     playing = false;
@@ -103,7 +119,7 @@ async function start(): Promise<void> {
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
     const { level, isNew, place } = landOf(progress.night);
-    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, playNight, playRace);
+    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, won ? enterNight : playNight, playRace);
   };
   /** The road to the night that comes next. Whatever happens there, that night is safe already. */
   const playRace = (): void => {
@@ -124,7 +140,7 @@ async function start(): Promise<void> {
     return ended;
   };
   const leaveRace = (): void => {
-    playNight();
+    enterNight();
     renderer.setRace(null);
   };
   const raceHud = createRaceHud(byId('race'), () => {
@@ -149,12 +165,12 @@ async function start(): Promise<void> {
   };
   const startOver = (): void => {
     keep(newProgress(Date.now() % 1_000_000));
-    playNight();
+    enterNight();
   };
   // `?race` goes straight to the race before the night, for trying it out.
   if (params.has('race')) playRace();
-  else if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, playNight, startOver);
-  else screens.title(playNight);
+  else if (saved && (saved.night > 1 || saved.credits > 0)) screens.welcomeBack(saved, enterNight, startOver);
+  else screens.title(enterNight);
 
   const advance = createFixedStepper(() => {
     if (!playing && !race) return;
@@ -183,8 +199,17 @@ async function start(): Promise<void> {
       }
       return;
     }
-    if (showingRoad && !playing) return;
+    if (showingRoad && !playing && !arriving) return;
     showingRoad = false;
+    if (arriving) {
+      const { beam } = combineInputs(inputs);
+      if (beam && canHurry) renderer.endArrival();
+      canHurry ||= !beam;
+      renderer.render(sim, 1, Math.min(dt, 0.1));
+      // The title and all other messages wait until it is there.
+      if (!renderer.arriving) startNight();
+      return;
+    }
     // Before drawing, because changing the resolution empties the picture.
     if (playing) renderer.keepSmooth(dt);
     renderer.render(sim, playing ? alpha : 1, Math.min(dt, 0.1));

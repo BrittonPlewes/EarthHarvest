@@ -688,9 +688,6 @@ button {
 .race-stats {
   width: 150px;
 }
-.race-stats .bar i.low {
-  background: var(--red);
-}
 .race-way {
   position: absolute;
   top: calc(var(--safe-t) + 4px);

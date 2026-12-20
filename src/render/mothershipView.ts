@@ -49,7 +49,9 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
 
   const color = new THREE.Color();
   return {
-    update(sim: GameSim, time: number): void {
+    /** `hidden` while the ship comes up the road: the view over the whole map would give it away. */
+    update(sim: GameSim, time: number, hidden = false): void {
+      hull.visible = ring.visible = column.visible = !hidden;
       hull.position.set(x, ground + 17 + Math.sin(time * 0.7) * 0.4, z);
       for (let i = 0; i < LIGHTS; i++) {
         const a = (i / LIGHTS) * Math.PI * 2;

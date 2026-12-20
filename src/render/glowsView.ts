@@ -104,7 +104,7 @@ export function createGlowsView(scene: THREE.Object3D) {
   };
 
   /** A glow at the edge of the picture, in the direction of something far away, even if that is behind the camera. */
-  const addBeacon = (camera: THREE.PerspectiveCamera, sim: GameSim, time: number): void => {
+  const addBeacon = (camera: THREE.PerspectiveCamera, sim: GameSim, time: number, hint: number): void => {
     const { x, z } = sim.level.mothership;
     const { visible, angle } = bearingTo(camera, sim.ship.pos, { x, y: sim.terrain.heightAt(x, z), z });
     if (visible) return;
@@ -118,16 +118,17 @@ export function createGlowsView(scene: THREE.Object3D) {
     beacon.setMatrixAt(0, matrix);
     beacon.instanceMatrix.needsUpdate = true;
     const strength = lerp(near, far, clamp01(dist2d(sim.ship.pos, sim.level.mothership) / reach)) * (0.8 + 0.2 * Math.sin(time * 2.5));
-    beacon.setColorAt(0, color.copy(MOTHERSHIP).multiplyScalar(strength));
+    beacon.setColorAt(0, color.copy(MOTHERSHIP).multiplyScalar(strength * hint));
     beacon.instanceColor!.needsUpdate = true;
   };
 
   const spot = { x: 0, y: 0, z: 0 };
   return {
-    update(sim: GameSim, camera: THREE.PerspectiveCamera, time: number): void {
+    /** `hint` is how much the mothership's glow shows, from 0 to 1. */
+    update(sim: GameSim, camera: THREE.PerspectiveCamera, time: number, hint = 1): void {
       mesh.count = beacon.count = 0;
       const dim = lerp(1, GLOWS.inDaylight, brightness(sim.progress));
-      if (!sim.briefed) addBeacon(camera, sim, time);
+      if (!sim.briefed && hint > 0) addBeacon(camera, sim, time, hint);
       const sign = sim.layout.journey?.sign;
       if (sign) add(camera, { x: sign.x, y: sim.terrain.heightAt(sign.x, sign.z) + 7, z: sign.z }, LAMP, GLOWS.sign, dim);
       for (const p of sim.pursuit.pursuers) {

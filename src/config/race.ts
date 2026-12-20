@@ -22,14 +22,9 @@ export const RACE = {
   /** Half its size, a bit smaller than it looks. */
   ship: { x: 2.2, y: 0.6, s: 1.8 },
   beam: {
-    radius: 2.5,
-    /** It only reaches the road from this height or lower. */
-    reach: 5.5,
-    /** Seconds it can stay on, and seconds to charge it from empty. */
-    lastsSec: 1.2,
-    chargeSec: 2.2,
-    /** Once it ran dry, it starts again from this share. */
-    restart: 0.3,
+    radius: 3.4,
+    /** It reaches the road from this height or lower: everywhere but up where the ship clears the power lines with room to spare. */
+    reach: 8,
     /** From the road into the hold. */
     liftSec: 0.45,
   },

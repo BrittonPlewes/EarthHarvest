@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { JOURNEY } from '../src/config/journey';
+import { ARRIVAL, JOURNEY } from '../src/config/journey';
 import { COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
 import { LOOP } from '../src/config/loop';
 import { BASE_STATS, CREDITS } from '../src/config/progression';
@@ -11,7 +11,7 @@ import { initPhysics } from '../src/physics/physics';
 import { earnings, landFor, nightLevel, shipStats } from '../src/systems/progression';
 import { updateRequests } from '../src/systems/requests';
 import { generateLevel } from '../src/world/generateLevel';
-import { hideMothership } from '../src/world/journey';
+import { hideMothership, wayIn } from '../src/world/journey';
 import { nearestOnRoad, roadGap } from '../src/world/road';
 
 beforeAll(initPhysics);
@@ -40,6 +40,24 @@ describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel
       places.add(`${Math.sign(level.mothership.x)} ${Math.sign(level.mothership.z)}`);
     }
     expect(places.size).toBe(4);
+  });
+});
+
+describe('coming up the road', () => {
+  it('ends exactly where the night starts, without jumps, and begins on land outside the map', () => {
+    for (const base of [nightLevel(PROTOTYPE_LEVEL, 3), nightLevel(COUNTRYSIDE_LEVEL, 7)]) {
+      for (const seed of SEEDS) {
+        const level = hideMothership(base, seed);
+        const { journey, road } = generateLevel(level, seed);
+        const spotAt = wayIn(road!, journey!.start);
+        expect(dist2d(spotAt(0), journey!.start)).toBeLessThan(0.01);
+        for (let left = ARRIVAL.distance + ARRIVAL.camera.back; left > -ARRIVAL.camera.lookAhead; left -= 0.5) {
+          expect(dist2d(spotAt(left), spotAt(left - 0.5))).toBeLessThan(0.51);
+          expect(dist2d(spotAt(left), spotAt(left - 0.5))).toBeGreaterThan(0.4);
+        }
+        expect(spotAt(ARRIVAL.distance).z).toBeGreaterThan(level.halfSize + 30);
+      }
+    }
   });
 });
 
