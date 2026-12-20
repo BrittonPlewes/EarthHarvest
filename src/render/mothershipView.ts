@@ -6,6 +6,7 @@ import type { LevelConfig } from '../config/level';
 import type { GameSim } from '../core/sim';
 import { at, instanced, merged, painted } from './geometry';
 import { modelMaterial, PAINT } from './modelMaterial';
+import { DEPART } from '../config/view';
 
 const CYAN = 0x6be3ff;
 const LIGHTS = 18;
@@ -48,11 +49,19 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
   scene.add(hull, ring, column);
 
   const color = new THREE.Color();
+  let leftAt = -1;
   return {
     /** `hidden` while the ship comes up the road: the view over the whole map would give it away. */
     update(sim: GameSim, time: number, hidden = false): void {
-      hull.visible = ring.visible = column.visible = !hidden;
-      hull.position.set(x, ground + 17 + Math.sin(time * 0.7) * 0.4, z);
+      if (sim.departed && leftAt < 0) leftAt = time;
+      // Taking off: a moment's hum, then it shoots up and out of sight.
+      const gone = leftAt < 0 ? 0 : Math.min(1, (time - leftAt) / DEPART.sec);
+      hull.visible = !hidden && gone < 1;
+      ring.visible = column.visible = !hidden && gone < 0.3;
+      const climb = gone < 0.25 ? 0 : ((gone - 0.25) / 0.75) ** 2.2 * DEPART.climb;
+      const shake = gone > 0 && gone < 0.25 ? Math.sin(time * 60) * 0.15 : 0;
+      hull.position.set(x + shake, ground + 17 + Math.sin(time * 0.7) * 0.4 + climb, z);
+      hull.rotation.y = leftAt < 0 ? 0 : (time - leftAt) ** 2 * 0.6;
       for (let i = 0; i < LIGHTS; i++) {
         const a = (i / LIGHTS) * Math.PI * 2;
         lights.setMatrixAt(i, at(Math.cos(a) * 13.1, 0, Math.sin(a) * 13.1));
@@ -62,8 +71,9 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
       if (lights.instanceColor) lights.instanceColor.needsUpdate = true;
       const unloading = sim.docked && sim.cargo.length > 0;
       const pulse = 0.5 + Math.sin(time * (unloading ? 14 : 3)) * 0.5;
-      ring.material.opacity = 0.6 + pulse * 0.4;
-      column.material.opacity = (unloading ? 0.14 : 0.05) + pulse * 0.04;
+      const fade = 1 - Math.min(1, gone / 0.3);
+      ring.material.opacity = (0.6 + pulse * 0.4) * fade;
+      column.material.opacity = ((unloading ? 0.14 : 0.05) + pulse * 0.04) * fade;
     },
   };
 }

@@ -71,8 +71,6 @@ function alertFor(e: SimEvent): string | null {
       return 'No machine, no hunters. The hive approves.';
     case 'lost-them':
       return 'They have lost you. Good.';
-    case 'quota-met':
-      return 'The hive is fed. The black ribbon opens.';
     default:
       return null;
   }
@@ -110,7 +108,8 @@ function messageFor(e: SimEvent): string | null {
     case 'unloaded':
       return `${e.name} delivered, +${e.value}`;
     case 'quota-met':
-      return 'Quota met! The road out is open';
+      // The hive says it in big letters when the mothership leaves.
+      return null;
     case 'request-done':
       return `Request done: ${e.label.toLowerCase()}, +${e.credits} credits`;
     case 'exit-closed':
@@ -146,6 +145,7 @@ function messageFor(e: SimEvent): string | null {
     case 'ship-hit':
     case 'lift-started':
     case 'ended':
+    case 'mothership-left':
     case 'orders':
     case 'arrived':
       return null;
@@ -247,8 +247,8 @@ export function createHud(root: HTMLElement) {
   let toastTimer = 0;
   let alertTimer = 0;
   let titleTimer = 0;
-  const showTitle = (place: string): void => {
-    ui.arrival.innerHTML = `<span>${place}</span><b>Come to us. We are calling.</b><span>Follow the pulse to its source</span>`;
+  const showTitle = (place: string, words = 'Come to us. We are calling.', hint = 'Follow the pulse to its source'): void => {
+    ui.arrival.innerHTML = `<span>${place}</span><b>${words}</b><span>${hint}</span>`;
     ui.arrival.classList.add('show');
     window.clearTimeout(titleTimer);
     titleTimer = window.setTimeout(() => ui.arrival.classList.remove('show'), TITLE_MS);
@@ -259,6 +259,7 @@ export function createHud(root: HTMLElement) {
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
         if (e.type === 'arrived') showTitle(e.place);
+        if (e.type === 'mothership-left') showTitle(e.next ? `Onward to ${e.next}` : 'Onward', 'We are fed. Go. We will find you.', 'Follow the pulse beyond the road');
         if (e.type === 'orders') ui.arrival.classList.remove('show');
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
@@ -349,7 +350,7 @@ export function createHud(root: HTMLElement) {
 
       const { x, z } = sim.level.mothership;
       // Until it is found there is only a glow to go by, and once the quota is met it matters less than the way out.
-      const wanted = sim.briefed && (!sim.quotaMet || sim.cargo.length > 0 || !sim.layout.journey);
+      const wanted = sim.briefed && !sim.departed && (!sim.quotaMet || sim.cargo.length > 0 || !sim.layout.journey);
       if (wanted) pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
       else ui.arrow.hidden = true;
       const exit = sim.layout.journey?.exit;

@@ -102,6 +102,20 @@ describe('a night on the road', () => {
     expect(sim.extraCredits).toBe(CREDITS.departure);
   });
 
+  it('sends the mothership away once the quota is met and the hold is unloaded', () => {
+    sim = new GameSim(nightLevel(PROTOTYPE_LEVEL, 2), 4);
+    goTo(sim.level.mothership);
+    run(1);
+    sim.deliveredValue = sim.level.quota - 1;
+    sim.cargo.push({ name: 'Camper', kind: 'person', massKg: 70, value: 5 }, { name: 'Hippie', kind: 'person', massKg: 70, value: 5 });
+    // It waits for the last of the hold before it goes.
+    const events = run(sim.level.mothership.secPerUnload * 1.5);
+    expect(sim.quotaMet).toBe(true);
+    expect(events.some((e) => e.type === 'mothership-left')).toBe(false);
+    expect(run(sim.level.mothership.secPerUnload * 1.5).filter((e) => e.type === 'mothership-left')).toEqual([{ type: 'mothership-left', next: sim.level.journey!.next }]);
+    expect([sim.cargo.length, sim.departed, sim.docked]).toEqual([0, true, false]);
+  });
+
   it('fits upgrades in the middle of a night', () => {
     sim = new GameSim(nightLevel(PROTOTYPE_LEVEL, 2), 4);
     sim.ship.hull = 40;

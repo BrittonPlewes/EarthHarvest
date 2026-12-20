@@ -73,6 +73,8 @@ export class GameSim {
   readonly requests: Request[];
   /** Whether the mothership was found, which is when it tells what it wants. */
   briefed: boolean;
+  /** Once the quota is met and nothing is left to unload, the mothership flies off and the way out is the only way on. */
+  departed = false;
   /** Left at the other end of the road, before dawn. */
   leftByRoad = false;
   private atExit = false;
@@ -161,7 +163,7 @@ export class GameSim {
     return this.ship.hull <= 0;
   }
   get docked(): boolean {
-    return dist2d(this.ship.pos, this.level.mothership) <= this.level.mothership.dockRadius;
+    return !this.departed && dist2d(this.ship.pos, this.level.mothership) <= this.level.mothership.dockRadius;
   }
 
   /** `input.move` must already be a world-space direction. */
@@ -217,6 +219,10 @@ export class GameSim {
       if (this.briefed) this.emit({ type: 'request-done', label: def.label, credits: def.credits });
     }
     this.elapsedSec += dt;
+    if (!this.departed && this.layout.journey && this.quotaMet && !(this.docked && this.cargo.length > 0)) {
+      this.departed = true;
+      this.emit({ type: 'mothership-left', next: this.level.journey?.next ?? '' });
+    }
     this.tryToLeave();
     if (this.status === 'playing' && this.elapsedSec >= this.level.durationSec) this.end();
   }

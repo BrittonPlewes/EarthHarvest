@@ -51,7 +51,9 @@ export const SHARPNESS = {
 
 /** Glows of nearby lights, also from just outside the picture, so you know they are there. */
 /** Until it is found, the mothership sends out rings like sonar, flat just under the ship. Meters and seconds. */
-export const SONAR = { color: 0x58ffb4, speed: 60, periodSec: 4.2, reach: 270, width: 2.2, wake: 7, below: 1.6, strength: 0.65 } as const;
+export const SONAR = { color: 0x58ffb4, speed: 60, periodSec: 4.2, reach: 270, width: 2.2, wake: 7, below: 1.6, strength: 0.65, beyond: 70 } as const;
+/** The mothership leaving once the quota is met: how long it takes to climb out of sight, and how high it goes. */
+export const DEPART = { sec: 4, climb: 140 } as const;
 
 export const GLOWS = {
   /** Meters outside the picture at which a glow has faded away. */

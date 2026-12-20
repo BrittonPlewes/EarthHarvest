@@ -30,6 +30,7 @@ export type SimEvent =
   | { type: 'request-done'; label: string; credits: number }
   | { type: 'exit-closed'; briefed: boolean }
   | { type: 'quota-met' }
+  | { type: 'mothership-left'; next: string }
   | { type: 'called'; name: string }
   | { type: 'filmed'; name: string }
   | { type: 'disguise-on'; name: string }

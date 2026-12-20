@@ -36,6 +36,7 @@ void main() {
 
 /** Until the mothership is found, it sends out pulses like sonar. They pass the ship and show which way it is. */
 export function createSonarView(scene: THREE.Object3D, sim: GameSim) {
+  const exit = sim.layout.journey?.exit;
   const { x, z } = sim.level.mothership;
   const uniforms = {
     uTime: { value: 0 },
@@ -65,15 +66,24 @@ export function createSonarView(scene: THREE.Object3D, sim: GameSim) {
   mesh.frustumCulled = false;
   scene.add(mesh);
   let shown = 0;
+  let moved = false;
+  let started = 0;
   return {
     /** `hint` is how much of it shows, from 0 to 1. The pulses sit just under the ship, so they pass it. */
     update(sim: GameSim, shipY: number, time: number, dt: number, hint: number): void {
-      const target = sim.briefed ? 0 : hint;
+      // Once the mothership has gone, the next one calls from beyond the end of the road.
+      if (sim.departed && exit && !moved) {
+        moved = true;
+        shown = 0;
+        started = time;
+        mesh.position.set(exit.x + exit.dir.x * SONAR.beyond, 0, exit.z + exit.dir.z * SONAR.beyond);
+      }
+      const target = sim.briefed && !moved ? 0 : hint;
       shown += (target - shown) * Math.min(1, dt * 2);
       mesh.visible = shown > 0.01;
       if (!mesh.visible) return;
       mesh.position.y = shipY - SONAR.below;
-      uniforms.uTime.value = time;
+      uniforms.uTime.value = time - started;
       uniforms.uStrength.value = shown * SONAR.strength;
     },
   };
