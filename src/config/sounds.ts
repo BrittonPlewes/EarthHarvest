@@ -28,16 +28,19 @@ export const SOUNDS = {
     follow: 4,
   },
   /** The tractor beam: a shimmering drone while it is held. */
+  /** The tractor beam: a low, bassy wobble while it is held. */
   beam: {
-    pitch: 196,
-    /** How far apart its three voices are tuned, in cents. */
-    spread: 9,
-    volume: 0.11,
-    tone: 1500,
-    shimmerRate: 7,
-    shimmer: 0.35,
-    attack: 0.06,
-    release: 0.3,
+    pitch: 55,
+    /** How far apart its two voices are tuned, in cents: a slow beating between them. */
+    spread: 12,
+    volume: 0.08,
+    /** How bright it gets at the top of each wobble, and at the bottom. */
+    tone: 520,
+    toneLow: 140,
+    /** Wobbles per second. */
+    wobbleRate: 4.5,
+    attack: 0.12,
+    release: 0.35,
   },
   /** Something rising in the beam: a whistle that climbs as it gets closer to the hatch. */
   lift: {
@@ -176,9 +179,11 @@ export const SOUNDS = {
     /** Seconds for one rise and fall. The FBI's is quicker. */
     cycle: 1.6,
     fbiCycle: 0.45,
-    volume: 0.06,
+    volume: 0.08,
     /** Heard from this far away, in meters. */
-    reach: 160,
+    reach: 110,
+    /** How sharply they fade with distance: 1 evenly, higher keeps far sirens very quiet until they come close. */
+    falloff: 4,
     /** How many can be heard at once, nearest first. */
     most: 3,
   },

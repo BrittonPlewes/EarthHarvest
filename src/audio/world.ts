@@ -120,7 +120,7 @@ export function createSiren(ctx: AudioContext, out: AudioNode) {
       last = now;
       const up = fast ? (phase < 0.5 ? 1 : 0) : 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
       glide(o.frequency, t.low + (t.high - t.low) * up, ctx, fast ? 0.03 : 0.08);
-      glide(level.gain, t.volume * near * near, ctx, 0.15);
+      glide(level.gain, t.volume * near ** t.falloff, ctx, 0.15);
       glide(pan.pan, Math.max(-1, Math.min(1, side)) * 0.8, ctx, 0.15);
     },
   };

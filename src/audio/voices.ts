@@ -39,33 +39,32 @@ export function createHum(ctx: AudioContext, out: AudioNode) {
 
 export function createBeamDrone(ctx: AudioContext, out: AudioNode) {
   const t = tuning.beam;
-  const voices = [-1, 0, 1].map((k) => {
+  // Two low saws a little apart, and a sine an octave below, through a filter that opens and closes: wub-wub-wub.
+  const voices = [-1, 1].map((k) => {
     const o = osc(ctx, 'sawtooth', t.pitch);
-    o.detune.value = k * t.spread;
+    o.detune.value = (k * t.spread) / 2;
     return o;
   });
-  const sparkle = osc(ctx, 'sine', t.pitch * 4);
-  const sparkleLevel = gain(ctx, 0.5);
-  const tone = filter(ctx, 'lowpass', t.tone, 2);
-  const shimmer = gain(ctx, 1);
+  const sub = osc(ctx, 'sine', t.pitch / 2);
+  const tone = filter(ctx, 'lowpass', (t.tone + t.toneLow) / 2, 6);
   const level = gain(ctx, 0);
   for (const v of voices) v.connect(tone);
-  sparkle.connect(sparkleLevel).connect(tone);
-  tone.connect(shimmer).connect(level).connect(out);
-  const trem = wobbler(ctx, t.shimmerRate, t.shimmer / 2, shimmer.gain);
+  tone.connect(level);
+  sub.connect(gain(ctx, 0.8)).connect(level);
+  level.connect(out);
+  const wub = wobbler(ctx, t.wobbleRate, (t.tone - t.toneLow) / 2, tone.frequency);
   let wasOn = false;
   return {
     set(on: boolean): void {
       const b = tuning.beam;
       voices.forEach((v, i) => {
         v.frequency.value = b.pitch;
-        v.detune.value = (i - 1) * b.spread;
+        v.detune.value = ((i * 2 - 1) * b.spread) / 2;
       });
-      sparkle.frequency.value = b.pitch * 4;
-      tone.frequency.value = b.tone;
-      shimmer.gain.value = 1 - b.shimmer / 2;
-      trem.lfo.frequency.value = b.shimmerRate;
-      trem.depth.gain.value = b.shimmer / 2;
+      sub.frequency.value = b.pitch / 2;
+      tone.frequency.value = (b.tone + b.toneLow) / 2;
+      wub.lfo.frequency.value = b.wobbleRate;
+      wub.depth.gain.value = (b.tone - b.toneLow) / 2;
       if (on !== wasOn) glide(level.gain, on ? b.volume : 0, ctx, on ? b.attack : b.release);
       else if (on) level.gain.setTargetAtTime(b.volume, ctx.currentTime, 0.05);
       wasOn = on;
