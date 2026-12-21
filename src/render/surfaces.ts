@@ -3,7 +3,7 @@ import { ROW_SPACING } from '../config/countryside';
 import { getGrassTexture, getTextures } from './textures';
 
 /** Colors of the land, shared so that rock, rubble and sand blend into each other. */
-export const LAND = { sand: 0xd6a064, redSand: 0xc07a48, paleSand: 0xe5bd86, dirt: 0xb98a5e, mud: 0xc99a6c, rubble: 0xb06a45, grass: 0x7d9f48, lushGrass: 0x588639, dryGrass: 0xb3a65a, earth: 0x977a58, soil: 0x6d4c36 } as const;
+export const LAND = { sand: 0xd6a064, redSand: 0xc07a48, paleSand: 0xe5bd86, playa: 0xe8d8bf, dirt: 0xb98a5e, mud: 0xc99a6c, rubble: 0xb06a45, grass: 0x7d9f48, lushGrass: 0x588639, dryGrass: 0xb3a65a, earth: 0x977a58, soil: 0x6d4c36 } as const;
 
 const VERTEX = /* glsl */ `
   vec4 landPosition = vec4(transformed, 1.0);
@@ -87,7 +87,7 @@ export const groundMaterial = (): THREE.MeshLambertMaterial =>
       float gravel = smoothstep(0.35, 0.65, vGravel + (broad.z - 1.0) * 0.7 + (stones.z - 1.0) * 0.5);
       float mud = smoothstep(0.4, 0.6, vMud + (broad.z - 1.0) * 0.6) * (1.0 - gravel);
       vec3 mixed = mix(mix(near, stones, gravel), cracks, mud);
-      vec3 tone = mix(mix(diffuseColor.rgb, diffuseColor.rgb * uDirt / uSandColor, gravel), uMud, mud * 0.7);
+      vec3 tone = mix(mix(diffuseColor.rgb, diffuseColor.rgb * uDirt / uSandColor, gravel), diffuseColor.rgb * uMud / uSandColor, mud * 0.7);
       diffuseColor.rgb = tone * mixed.z * mix(1.0, broad.z, 0.7);
       normal = tilt(normal, vec3(mixed.x, 0.0, mixed.y) * 0.75);`,
   });

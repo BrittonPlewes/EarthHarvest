@@ -89,6 +89,15 @@ const MELLOW: NpcArchetype['behaviors'] = {
   aware: ['hideInShelter', 'fleeShip'],
 };
 
+/** Out of it: a ship overhead is just part of the show. They wave and keep dancing, and only a real scare sends them running. */
+const PARTY: NpcArchetype['behaviors'] = {
+  relaxed: ['dance', 'wander'],
+  curious: ['greet', 'dance', 'wander'],
+  suspicious: ['greet', 'dance'],
+  alarmed: ['stare'],
+  aware: ['hideInShelter', 'fleeShip'],
+};
+
 /** On the lookout: they walk their rounds, and take cover only when it gets serious. */
 const WATCHFUL: NpcArchetype['behaviors'] = {
   relaxed: ['patrol', 'wander'],
@@ -164,6 +173,27 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [4, 10],
     behaviors: MELLOW,
     look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], pants: [0x4a6fb0, 0xc77f4a, 0x7a5aa0], scale: 1.02, build: 0.9, hair: [['long'], ['long', 'beard']], headwear: 'headband' },
+  },
+  // At the festival, and well past caring.
+  reveler: {
+    name: 'Reveler',
+    massKg: 62,
+    value: 7,
+    walkSpeed: 1.2,
+    runSpeed: 3.4,
+    senses: { ship: 0.1, beam: 0.1, witness: 0.25, crash: 0.45, crowd: 0.15 },
+    shelterRange: 25,
+    wanderRadius: 5,
+    pauseSec: [8, 18],
+    behaviors: PARTY,
+    look: {
+      shirts: [0xff4fd8, 0x4fd8ff, 0xfff04f, 0x6bff9b, 0xff8a3c, 0xf6f0ff],
+      pants: [0x2a2340, 0xc77f4a, 0xd8d0e8, 0x7a5aa0],
+      scale: 1,
+      build: 0.88,
+      hair: [['long'], ['ponytail'], ['short'], ['long', 'beard']],
+      headwear: 'shades',
+    },
   },
   trucker: {
     name: 'Trucker',

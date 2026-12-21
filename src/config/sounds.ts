@@ -98,6 +98,23 @@ export const SOUNDS = {
     /** Seconds between croaks, give or take half. */
     gap: 2.4,
   },
+  /** The festival's stage: a house beat, muffled from afar, and its crowd. */
+  stage: {
+    tempo: 124,
+    volume: 1.4,
+    /** Heard up to this far away, in meters. */
+    reach: 110,
+    /** How bright it sounds from afar, and right at the stage (Hz). */
+    muffled: 260,
+    clear: 6000,
+    /** The night's own music steps back by this much right at the stage. */
+    dip: 0.85,
+    /** How loud the crowd cheers, and seconds between cheers, give or take half. */
+    cheer: 0.25,
+    cheerGap: 16,
+    /** The crowd cheers when someone is taken up within this far of the stage. */
+    cheerRange: 30,
+  },
   /** An owl in the woods: hoo, hoo-hoo. */
   owl: {
     pitch: 390,

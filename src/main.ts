@@ -72,7 +72,7 @@ async function start(): Promise<void> {
   // `?seed=` forces one map for testing, whatever the night.
   const forced = Number(params.get('seed') ?? NaN);
   // `?land=rural` does the same for the kind of land.
-  const land = LANDS.find((l) => l.level.biome === params.get('land'));
+  const land = LANDS.find((l) => (l.id ?? l.level.biome) === params.get('land'));
   const landOf = (night: number): ReturnType<typeof landFor> => (land ? { level: land.level, isNew: false, place: land.places[0]! } : landFor(night));
   const store = browserStore();
   const saved = loadGame(store);

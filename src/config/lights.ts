@@ -13,6 +13,8 @@ export interface LightDef {
     height: number;
     /** Brightness in the light's own units: what arrives gets weaker with the square of the distance. */
     power: number;
+    /** Lamps on posts shine down in a visible cone. Fires and stages don't. */
+    cone?: false;
   };
 }
 
@@ -21,6 +23,8 @@ export const LIGHTS = {
   streetLamp: { reach: 22, exposes: 0.5, lamp: { color: 0xffc46b, height: 6, power: 240 } },
   // As wide as the glow on the ground.
   campfire: { reach: 8, exposes: 0.35 },
+  stage: { reach: 24, exposes: 0.45, lamp: { color: 0xd27bff, height: 6, power: 300, cone: false } },
+  effigy: { reach: 40, exposes: 0.55, lamp: { color: 0xff8a3c, height: 6, power: 900, cone: false } },
 } as const satisfies Partial<Record<SceneryKind, LightDef>>;
 
 /** A flashlight held on the ship takes away this much of the darkness, however many there are. */

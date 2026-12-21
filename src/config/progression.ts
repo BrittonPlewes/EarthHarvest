@@ -142,9 +142,9 @@ export const NIGHTS = {
   /** Meteorites fall from this night on, until one was found. */
   meteorites: { fromNight: 2, chance: 0.5 },
   /** The mothership has one more special request from each of these nights on. */
-  requests: [2, 4, 7],
+  requests: [2, 5, 8],
   /** One more pair of UFO hunters is around from each of these nights on. */
-  seekers: [3, 5, 7],
+  seekers: [3, 6, 8],
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */
   heatFactor: 0.9,
   minHeatFactor: 0.5,

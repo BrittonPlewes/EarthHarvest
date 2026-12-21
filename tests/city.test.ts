@@ -17,7 +17,7 @@ const STILL = { x: 0, z: 0 };
 describe('the city', () => {
   it('has buildings, low and tall, and nothing stands inside one', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const level = hideMothership(nightLevel(CITY_LEVEL, 7), seed);
+      const level = hideMothership(nightLevel(CITY_LEVEL, 8), seed);
       const { scenery, backdrop, people, props, vehicles, journey, streets } = generateLevel(level, seed);
       const buildings = scenery.filter((s) => SOLID.includes(s.kind));
       const height = (kind: (typeof SOLID)[number]): number => OBSTACLES[kind].halfHeight * 2;

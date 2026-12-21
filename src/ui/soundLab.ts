@@ -5,6 +5,7 @@ import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
 import { CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
+import { createStage } from '../audio/festival';
 import { createMusic, type Intensity } from '../audio/music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from '../audio/stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
@@ -74,6 +75,8 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         ${['hum', 'beam', 'lift', 'wind', 'crickets', 'breeze', 'country', 'city'].map((k) => `<label><input type="checkbox" data-loop="${k}" ${k === 'hum' || k === 'wind' || k === 'crickets' ? 'checked' : ''}> ${k}</label>`).join('')}
         <label><input type="checkbox" data-loop="siren"> police siren</label>
         <label><input type="checkbox" data-loop="fbi"> FBI siren</label>
+        <label><input type="checkbox" data-loop="stage"> festival stage (flies past)</label>
+        <button type="button" data-cheer>Crowd cheers</button>
       </div>
       <div class="toggles">
         ${Object.keys(SHOTS).map((k) => `<button type="button" data-fire="${k}">${k}</button>`).join('')}
@@ -159,6 +162,8 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
     const breeze = createWind(ctx, engine.ambience!, 'breeze');
     const country = createCountryNight(ctx, engine.ambience!);
     const city = createCityNight(ctx, engine.ambience!);
+    const stage = createStage(ctx, engine.music!);
+    q('[data-cheer]').addEventListener('click', () => stage.cheer());
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
       requestAnimationFrame(tick);
@@ -180,6 +185,9 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       // The siren drives past, from left to right and back, coming close in the middle.
       const pass = Math.sin(now / 4000);
       loops.siren.set(on('siren') || on('fbi') ? 1 - Math.abs(pass) * 0.7 : 0, pass, on('fbi'));
+      // The ship flies over the stage and away again.
+      const by = Math.sin(now / 6000);
+      stage.set(on('stage'), 1 - Math.abs(by), by);
     };
     requestAnimationFrame(tick);
   });

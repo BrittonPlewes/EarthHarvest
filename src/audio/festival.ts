@@ -1,0 +1,127 @@
+import { tuning } from './engine';
+import { around, envelope, filter, gain, glide, noiseBuffer, tone } from './nodes';
+
+/** Steps of a bar, in sixteenths. */
+const STEPS = 16;
+const LOOKAHEAD = 0.25;
+/** A minor, F, C, G: the bass root of each bar, in semitones above A. */
+const ROOTS = [0, -4, 3, -2];
+/** Chords on top, as semitones above A. */
+const CHORDS = [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]];
+/** Where the bass plays in a bar: on the offbeats, house style. */
+const BASS = 'x.x.x.x.x.x.x.x.'.split('').map((c, i) => (c === 'x' && i % 4 !== 0 ? 1 : 0));
+
+/**
+ * The festival's stage: a house beat that carries across the playa, muffled from afar and clear up close,
+ * and a crowd that cheers now and then. Set every frame.
+ */
+export function createStage(ctx: AudioContext, out: AudioNode) {
+  const t = () => tuning.stage;
+  const level = gain(ctx, 0);
+  const muffle = filter(ctx, 'lowpass', t().muffled, 0.8);
+  const pan = ctx.createStereoPanner();
+  level.connect(muffle).connect(pan).connect(out);
+  const noise = noiseBuffer(ctx);
+  const hiss = (at: number, sec: number): AudioBufferSourceNode => {
+    const n = ctx.createBufferSource();
+    n.buffer = noise;
+    n.loop = true;
+    n.start(at, Math.random() * 1.5);
+    n.stop(at + sec + 0.05);
+    return n;
+  };
+  const a = (semitones: number, octave = 0): number => 110 * 2 ** (semitones / 12 + octave);
+
+  const kick = (at: number): void => {
+    const o = tone(ctx, 'sine', 150, at, 0.3);
+    o.frequency.exponentialRampToValueAtTime(42, at + 0.12);
+    o.connect(envelope(ctx, at, 0.8, 0.003, 0.28)).connect(level);
+  };
+  const hat = (at: number, open: boolean): void => {
+    hiss(at, open ? 0.15 : 0.05).connect(filter(ctx, 'highpass', 7000)).connect(envelope(ctx, at, open ? 0.35 : 0.2, 0.002, open ? 0.14 : 0.04)).connect(level);
+  };
+  const clap = (at: number): void => {
+    for (const d of [0, 0.011, 0.023]) hiss(at + d, 0.12).connect(filter(ctx, 'bandpass', 1400, 1.2)).connect(envelope(ctx, at + d, 0.6, 0.002, 0.1)).connect(level);
+  };
+  const bass = (at: number, hz: number, sec: number): void => {
+    const o = tone(ctx, 'sawtooth', hz, at, sec);
+    const f = filter(ctx, 'lowpass', 900, 4);
+    f.frequency.setValueAtTime(900, at);
+    f.frequency.exponentialRampToValueAtTime(180, at + sec);
+    o.connect(f).connect(envelope(ctx, at, 0.45, 0.005, sec)).connect(level);
+  };
+  const stab = (at: number, notes: readonly number[], sec: number): void => {
+    for (const n of notes) {
+      for (const detune of [-6, 6]) {
+        const o = tone(ctx, 'sawtooth', a(n, 1), at, sec);
+        o.detune.value = detune;
+        o.connect(filter(ctx, 'lowpass', 2200, 1)).connect(envelope(ctx, at, 0.07, 0.01, sec)).connect(level);
+      }
+    }
+  };
+  /** The crowd: a roar that swells and fades, and a few voices whooping on top. */
+  const cheer = (at: number, size: number): void => {
+    const c = t();
+    hiss(at, 3).connect(filter(ctx, 'bandpass', 1100, 0.6)).connect(envelope(ctx, at, c.cheer * size, 0.5, 2.4)).connect(level);
+    const voices = Math.round(3 + size * 4);
+    for (let i = 0; i < voices; i++) {
+      const when = at + around(0, 1.2);
+      const pitch = around(420, 900);
+      const o = tone(ctx, 'triangle', pitch, when, 0.8);
+      o.frequency.linearRampToValueAtTime(pitch * around(1.3, 1.7), when + 0.25);
+      o.frequency.exponentialRampToValueAtTime(pitch * 0.8, when + 0.75);
+      const side = ctx.createStereoPanner();
+      side.pan.value = around(-0.6, 0.6);
+      o.connect(filter(ctx, 'bandpass', pitch * 2, 2)).connect(envelope(ctx, when, c.cheer * 0.5, 0.05, 0.7)).connect(side).connect(level);
+    }
+  };
+
+  let playing = false;
+  let step = 0;
+  let next = 0;
+  let cheerAt = 0;
+  const schedule = (at: number, s: number): void => {
+    const bar = Math.floor(s / STEPS) % ROOTS.length;
+    const i = s % STEPS;
+    const stepSec = 60 / t().tempo / 4;
+    if (i % 4 === 0) kick(at);
+    if (i % 4 === 2) hat(at, true);
+    else if (i % 2 === 1) hat(at, false);
+    if (i === 4 || i === 12) clap(at);
+    if (BASS[i]) bass(at, a(ROOTS[bar]!, -1), stepSec * 1.6);
+    if (i === 0 || i === 10) stab(at, CHORDS[bar]!, stepSec * (i === 0 ? 3 : 2));
+  };
+
+  return {
+    /** `near` runs from 0 (out of earshot) to 1 (right at the stage); `side` from -1 (left) to 1 (right). */
+    set(on: boolean, near: number, side: number): void {
+      const c = t();
+      const now = ctx.currentTime;
+      if (on && !playing) {
+        playing = true;
+        step = 0;
+        next = now + 0.1;
+        cheerAt = now + around(c.cheerGap * 0.5, c.cheerGap * 1.5);
+      }
+      if (!on) playing = false;
+      glide(level.gain, on ? c.volume * Math.max(0, near) ** 1.5 : 0, ctx, 0.4);
+      glide(muffle.frequency, c.muffled + (c.clear - c.muffled) * Math.max(0, near) ** 2, ctx, 0.4);
+      glide(pan.pan, Math.max(-1, Math.min(1, side)) * 0.7, ctx, 0.3);
+      if (!playing) return;
+      if (next < now - 0.1) next = now + 0.05;
+      const stepSec = 60 / c.tempo / 4;
+      while (next < now + LOOKAHEAD) {
+        schedule(next, step++);
+        next += stepSec;
+      }
+      if (now >= cheerAt) {
+        cheer(now + 0.05, around(0.4, 0.8));
+        cheerAt = now + around(c.cheerGap * 0.5, c.cheerGap * 1.5);
+      }
+    },
+    /** Something exciting happened by the stage. */
+    cheer(): void {
+      if (playing) cheer(ctx.currentTime + 0.05, 1);
+    },
+  };
+}

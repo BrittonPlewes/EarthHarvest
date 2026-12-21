@@ -1,5 +1,6 @@
 import type { CountrysideConfig } from './countryside';
 import type { CityConfig } from './city';
+import type { FestivalConfig } from './festival';
 import type { ResponseTier } from './heat';
 import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
@@ -39,6 +40,8 @@ export interface LevelConfig {
   countryside?: CountrysideConfig;
   /** A grid of streets, which comes with its own road. */
   city?: CityConfig;
+  /** A festival on a dry lakebed. */
+  festival?: FestivalConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
   specials: {
@@ -138,6 +141,80 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
 };
 
 /** Farms and fields around a small town. */
+/** The last desert night: a festival out on a dry lakebed. Nearly everyone is too far gone to mind the ship. */
+export const FESTIVAL_LEVEL: LevelConfig = {
+  name: 'The festival on the playa',
+  biome: 'desert',
+  land: DESERT_LAND,
+  durationSec: 180,
+  quota: 100,
+  halfSize: 130,
+  mothership: { x: -25, z: -25, dockRadius: 7, secPerUnload: 0.3 },
+  camps: [{ count: 2, people: [3, 4], radius: 10, van: 'flowerVan', tent: 'tepee', roster: [{ archetype: 'hippie', weight: 1 }] }],
+  road: {
+    halfWidth: 4,
+    offset: [15, 60],
+    swing: [5, 12],
+    wavelength: [140, 220],
+    roster: [{ archetype: 'hippie', weight: 1 }],
+    truckStop: null,
+    layBys: { count: 0, people: [0, 0] },
+  },
+  festival: {
+    playa: 50,
+    ring: 25,
+    camps: 22,
+    dwellings: [
+      { kind: 'tent', weight: 4 },
+      { kind: 'tepee', weight: 2 },
+      { kind: 'trailer', weight: 2 },
+      { kind: 'flowerVan', weight: 1 },
+      { kind: 'camperVan', weight: 1 },
+    ],
+    gate: 0.9,
+    fires: 5,
+    dancers: [18, 22],
+    danceFloor: 9,
+    campers: [12, 15],
+    roster: [
+      { archetype: 'reveler', weight: 4 },
+      { archetype: 'hippie', weight: 1 },
+    ],
+    effigy: 14,
+  },
+  strays: 6,
+  crates: { crate: 14, cargoBox: 6 },
+  specials: {
+    // The festival brings its own: see `FESTIVAL.tanks`.
+    tanks: [],
+    meteoriteChance: 0,
+    onlookers: ['reveler', 'reveler'],
+    artifactChance: 0,
+    seekers: { archetype: 'ufoHunter', together: 2, groups: 0 },
+  },
+  scenery: { rock: 45, cactus: 70 },
+  mesas: [
+    { formation: 'arch', count: 2, radius: [15, 17.5], height: [20, 20], gap: 7 },
+    { formation: 'mitten', count: 2, radius: [12, 16], height: [20, 25], gap: 8 },
+    { formation: 'butte', count: 3, radius: [10, 17], height: [17.5, 24], gap: 8 },
+    { formation: 'spire', count: 3, radius: [4.2, 6], height: [18, 26], gap: 8 },
+    { formation: 'low', count: 8, radius: [5, 14], height: [3, 6.5], gap: 3 },
+  ],
+  rim: { radius: [12, 17], height: [18, 28] },
+  clearRadius: 22,
+  roster: [
+    { archetype: 'reveler', weight: 3 },
+    { archetype: 'hippie', weight: 1 },
+  ],
+  // Someone has to sober up enough to make a call, and the nearest police are far away.
+  response: [
+    { heat: 0.25, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.6, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.85, pursuer: 'patrolCar', count: 1 },
+  ],
+  reinforcements: { pursuer: 'patrolCar', nights: [] },
+};
+
 export const COUNTRYSIDE_LEVEL: LevelConfig = {
   name: 'Harvest Valley',
   biome: 'rural',
@@ -216,7 +293,7 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     { heat: 0.6, pursuer: 'farmTruck', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 2 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [5, 6] },
+  reinforcements: { pursuer: 'fbiCar', nights: [6, 7] },
 };
 
 /** Streets full of people, with towers to hide behind. */
@@ -260,19 +337,22 @@ export const CITY_LEVEL: LevelConfig = {
     { heat: 0.7, pursuer: 'patrolCar', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 1 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
+  reinforcements: { pursuer: 'fbiCar', nights: [9, 11, 13] },
 };
 
 /** Which land each night is played in. The last one goes on forever. */
 export const LANDS: readonly {
+  /** For `?land=`, when it isn't the biome. */
+  id?: string;
   fromNight: number;
   level: LevelConfig;
   /** The stops along the road, one for each night. They start over if there are more nights. */
   places: readonly string[];
 }[] = [
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
-  { fromNight: 4, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
-  { fromNight: 7, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
+  { id: 'festival', fromNight: 4, level: FESTIVAL_LEVEL, places: ['The Playa'] },
+  { fromNight: 5, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
+  { fromNight: 8, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

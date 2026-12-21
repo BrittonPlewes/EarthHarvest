@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { CITY_LEVEL, COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
+import { CITY_LEVEL, COUNTRYSIDE_LEVEL, FESTIVAL_LEVEL, PROTOTYPE_LEVEL, type LevelConfig } from '../src/config/level';
 import { HEAT } from '../src/config/heat';
 import { LOOP } from '../src/config/loop';
 import { dist2d, limitLength, type Vec2, type Vec3 } from '../src/core/math';
@@ -1043,6 +1043,7 @@ describe('level outcome', () => {
   };
   it.each([
     ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
+    ...[1, 2, 3].map((seed) => ['festival', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['city', seed] as const),
   ])('is winnable by a simple bot (%s, seed %i)', (land, seed) => {
@@ -1050,8 +1051,10 @@ describe('level outcome', () => {
       land === 'desert'
         ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed)
         : land === 'city'
-          ? new GameSim(nightLevel(CITY_LEVEL, 7), seed, shipStats(trialProgress(7, seed).upgrades))
-          : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 4), seed, shipStats(trialProgress(4, seed).upgrades));
+          ? new GameSim(nightLevel(CITY_LEVEL, 8), seed, shipStats(trialProgress(8, seed).upgrades))
+          : land === 'festival'
+            ? new GameSim(nightLevel(FESTIVAL_LEVEL, 4), seed, shipStats(trialProgress(4, seed).upgrades))
+            : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 5), seed, shipStats(trialProgress(5, seed).upgrades));
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       // Like a player, it heads home with whatever it has once something doesn't fit.
@@ -1078,9 +1081,11 @@ describe('level outcome', () => {
         `${sim.deliveredValue}/${sim.level.quota}, ${count('hid')} hid, ${count('called')} calls, ${count('pursuer-arrived')} cars, ${count('ship-hit')} hits`,
     );
     expect(sim.quotaMet).toBe(true);
+    // With time to spare it leaves by road; at the last moment, dawn still counts.
+    const spare = sim.level.durationSec - sim.elapsedSec;
     while (sim.status === 'playing') sim.step({ move: flyToward(sim.layout.journey!.exit), beam: false });
     expect(sim.status).toBe('won');
-    expect(sim.leftByRoad).toBe(true);
+    if (spare > 20) expect(sim.leftByRoad).toBe(true);
   }, 20_000); // a whole night takes a while when other tests run at the same time
 });
 

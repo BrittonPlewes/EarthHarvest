@@ -44,7 +44,7 @@ export function createLampsView(scene: THREE.Object3D, structures: readonly Stru
       const shine = lerp(1, LAMP_IN_DAYLIGHT, daylight);
       beams.count = 0;
       for (const { structure, def, at } of lamps) {
-        if (structure.wrecked) continue;
+        if (structure.wrecked || def.cone === false) continue;
         size.set(def.height * SPREAD, def.height * SPREAD, def.height * 1.15);
         beams.setMatrixAt(beams.count++, matrix.compose(at, down, size));
       }

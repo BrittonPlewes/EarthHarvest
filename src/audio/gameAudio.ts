@@ -15,6 +15,8 @@ import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createCityNight } from './cityNight';
+import { createStage } from './festival';
+import { glide } from './nodes';
 import { createMusic, type Intensity } from './music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from './stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
@@ -29,6 +31,9 @@ type Parts = {
   country: ReturnType<typeof createCountryNight>;
   city: ReturnType<typeof createCityNight>;
   sirens: Array<ReturnType<typeof createSiren>>;
+  /** The festival's stage, and how far the night's music steps back for it. */
+  stage: ReturnType<typeof createStage>;
+  dip: GainNode;
   /** The piece playing now, and every piece made so far. */
   music: ReturnType<typeof createMusic>;
   pieces: Map<Piece, ReturnType<typeof createMusic>>;
@@ -43,6 +48,8 @@ export function createGameAudio(engine: SoundEngine) {
   engine.whenStarted((ctx) => {
     const fx = engine.effects!;
     const air = engine.ambience!;
+    const dip = ctx.createGain();
+    dip.connect(engine.music!);
     parts = {
       hum: createHum(ctx, fx),
       beam: createBeamDrone(ctx, fx),
@@ -53,7 +60,9 @@ export function createGameAudio(engine: SoundEngine) {
       country: createCountryNight(ctx, air),
       city: createCityNight(ctx, air),
       sirens: [],
-      music: createMusic(ctx, engine.music!, DESERT),
+      stage: createStage(ctx, engine.music!),
+      dip,
+      music: createMusic(ctx, dip, DESERT),
       pieces: new Map(),
     };
     parts.pieces.set(DESERT, parts.music);
@@ -61,6 +70,19 @@ export function createGameAudio(engine: SoundEngine) {
   const quietSirens = (p: Parts): void => {
     for (const s of p.sirens) s.set(0, 0, false);
   };
+  /** No festival here. */
+  const quietStage = (p: Parts, ctx: AudioContext | null): void => {
+    p.stage.set(false, 0, 0);
+    if (ctx) glide(p.dip.gain, 1, ctx, 0.5);
+  };
+  /** The stage of a festival, while it stands, and how close the ship is to it (0 to 1). */
+  const stageOf = (sim: GameSim): { at: { x: number; z: number }; near: number } | null => {
+    const s = sim.town.structures.find((st) => st.item.kind === 'stage' && !st.wrecked);
+    if (!s) return null;
+    const d = Math.hypot(s.pos.x - sim.ship.pos.x, s.pos.z - sim.ship.pos.z);
+    return { at: s.pos, near: Math.max(0, 1 - d / tuning.stage.reach) };
+  };
+  let lastCheer = -10;
   const silence = (p: Parts): void => {
     p.beam.set(false);
     p.lift.set(false, 0, 1);
@@ -97,7 +119,7 @@ export function createGameAudio(engine: SoundEngine) {
   const use = (ctx: AudioContext, p: Parts, piece: Piece): void => {
     let music = p.pieces.get(piece);
     if (!music) {
-      music = createMusic(ctx, engine.music!, piece);
+      music = createMusic(ctx, p.dip, piece);
       p.pieces.set(piece, music);
     }
     if (music === p.music) return;
@@ -153,6 +175,12 @@ export function createGameAudio(engine: SoundEngine) {
       const species = getArchetype(item.npc.archetype).species;
       if (species) playAnimal(ctx, fx, species);
       else playScream(ctx, fx, item.id);
+      // The crowd at the festival thinks it's part of the show.
+      const stage = stageOf(sim);
+      if (stage && now - lastCheer > 4 && Math.hypot(item.pos.x - stage.at.x, item.pos.z - stage.at.z) < tuning.stage.cheerRange) {
+        lastCheer = now;
+        p.stage.cheer();
+      }
     }
     personLost = false;
     for (const id of held) {
@@ -202,6 +230,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.music.update();
       parts.hum.set(true, 0);
       silence(parts);
+      quietStage(parts, engine.ctx);
       parts.wind.set(false);
       parts.crickets.set(false, 0);
       parts.breeze.set(false);
@@ -229,6 +258,12 @@ export function createGameAudio(engine: SoundEngine) {
       parts.country.set(land === 'rural', sim.progress);
       parts.city.set(land === 'urban');
       parts.crickets.set(land !== 'urban', sim.progress);
+      // A festival's stage plays on, and the night's music steps back as the ship comes close.
+      const stage = stageOf(sim);
+      if (stage) {
+        parts.stage.set(true, stage.near, (stage.at.x - ship.pos.x) / 40);
+        glide(parts.dip.gain, 1 - tuning.stage.dip * stage.near ** 1.5, engine.ctx, 0.5);
+      } else quietStage(parts, engine.ctx);
       // The land's own music, picking up at the same intensity.
       use(engine.ctx, parts, PIECES[land]);
       if (sim === endedNight) {
@@ -259,6 +294,7 @@ export function createGameAudio(engine: SoundEngine) {
         parts.music.play(true);
         parts.music.update();
       }
+      quietStage(parts, engine.ctx);
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));
       parts.beam.set(race.beam.on && !race.done);
       parts.lift.set(false, 0, 1);

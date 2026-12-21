@@ -12,6 +12,7 @@ import { hullSpot, planJourney, type Journey } from './journey';
 import { createRoad, roadGap, type Road } from './road';
 import { pickWeighted } from './roster';
 import { placeCity } from './city';
+import { placeFestival } from './festival';
 import { planStreets, streetGap, type Streets } from './streets';
 import type { FormationSpot, MesaSpot } from './terrain';
 
@@ -54,6 +55,8 @@ export interface LevelLayout {
   fields: Field[];
   /** Places that need level ground. */
   flats: (Vec2 & { radius: number })[];
+  /** A dry lakebed, where no rock or cactus stands. */
+  playa: (Vec2 & { radius: number }) | null;
 }
 
 const EDGE = 6;
@@ -196,7 +199,10 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     lanes: [],
     fields: [],
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
+    playa: null,
   };
+  /** Whether a spot of `r` would stand on the lakebed. */
+  const onPlaya = (p: Vec2, r: number): boolean => layout.playa !== null && dist2d(layout.playa, p) < layout.playa.radius + r;
   const taken: (Vec2 & { r: number })[] = [{ x: config.mothership.x, z: config.mothership.z, r: config.clearRadius }];
   if (layout.journey) {
     const { start, exit, sign } = layout.journey;
@@ -231,6 +237,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
   if (streets && config.city) placeCity({ layout, rng, streets, halfSize: config.halfSize, limit, mothership: config.mothership, claim, findSpot, addPerson }, config.city);
   const site: Site | null = road && { layout, rng, road, limit, mothership: config.mothership, taken, claim, unclaim, findSpot, addPerson };
   const fillCountryside = site && config.countryside ? placeCountryside(site, config.countryside) : null;
+  if (config.festival) placeFestival({ layout, rng, limit, findSpot, claim }, config.festival);
   /** Everything up to here keeps its place. */
   const settled = taken.length;
   // Place whole camps first, so they keep their distance from each other...
@@ -253,7 +260,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     for (let i = 0; i < kind.count; i++) {
       const radius = rng.range(...kind.radius);
       const p = findSpot(radius + kind.gap);
-      if (!p) continue;
+      if (!p || onPlaya(p, radius)) continue;
       const { formation } = kind;
       const turn = rng.range(-1, 1);
       const single = formation !== 'arch' && FORMATIONS[formation].length === 1;
@@ -336,7 +343,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
   for (const [kind, count] of Object.entries(config.scenery) as [SceneryKind, number][]) {
     for (let i = 0; i < count; i++) {
       const p = findSpot(1.5);
-      if (!p) continue;
+      if (!p || onPlaya(p, 1.5)) continue;
       layout.scenery.push({ ...p, kind, yaw: rng.range(0, Math.PI * 2), scale: rng.range(0.7, 1.4) });
       claim(p, 1.5);
     }

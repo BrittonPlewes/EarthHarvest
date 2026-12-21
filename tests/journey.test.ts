@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ARRIVAL, JOURNEY } from '../src/config/journey';
-import { CITY_LEVEL, COUNTRYSIDE_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
+import { CITY_LEVEL, COUNTRYSIDE_LEVEL, FESTIVAL_LEVEL, PROTOTYPE_LEVEL } from '../src/config/level';
 import { LOOP } from '../src/config/loop';
 import { BASE_STATS, CREDITS } from '../src/config/progression';
 import { REQUESTS } from '../src/config/requests';
@@ -18,7 +18,7 @@ beforeAll(initPhysics);
 const STILL = { x: 0, z: 0 };
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
-describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 5)], ['city', nightLevel(CITY_LEVEL, 8)]] as const)('the way through the %s', (_, base) => {
+describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['festival', nightLevel(FESTIVAL_LEVEL, 4)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 6)], ['city', nightLevel(CITY_LEVEL, 9)]] as const)('the way through the %s', (_, base) => {
   it('leads from one end of the road to the other, with the mothership somewhere else each time', () => {
     const places = new Set<string>();
     for (const seed of SEEDS) {
@@ -173,7 +173,8 @@ describe('a night on the road', () => {
 
 describe('between nights', () => {
   it('the sign names the next place, also across lands', () => {
-    expect(nightLevel(PROTOTYPE_LEVEL, 3).journey).toMatchObject({ place: 'Coyote Gulch', next: 'Harvest Valley' });
+    expect(nightLevel(PROTOTYPE_LEVEL, 3).journey).toMatchObject({ place: 'Coyote Gulch', next: 'The Playa' });
+    expect(nightLevel(PROTOTYPE_LEVEL, 4).journey).toMatchObject({ place: 'The Playa', next: 'Harvest Valley' });
     for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n + 1).place);
   });
   it('extras are only paid for a night that was won', () => {

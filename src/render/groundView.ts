@@ -38,6 +38,7 @@ function desertPainter(terrain: Terrain, layout: LevelLayout, salt: number): Pai
   const sand = new THREE.Color(LAND.sand);
   const red = new THREE.Color(LAND.redSand);
   const pale = new THREE.Color(LAND.paleSand);
+  const playa = new THREE.Color(LAND.playa);
   const rocks = [...terrain.mesas, ...terrain.rim, ...terrain.arches.flatMap((a) => a.feet)];
   return (p, height, c) => {
     const tint = fractal(p.x / 46, p.z / 46, 3, salt);
@@ -45,6 +46,12 @@ function desertPainter(terrain: Terrain, layout: LevelLayout, salt: number): Pai
     let nearRock = 0;
     for (const m of rocks) nearRock = Math.max(nearRock, 1 - (dist2d(m, p) - m.radius) / 9);
     c.copy(sand).lerp(red, clamp01((tint - 0.5) * 3)).lerp(pale, clamp01((height - 0.45) * 1.3 + (0.42 - tint) * 2));
+    // A dry lakebed: pale, cracked clay with a soft edge.
+    const lakebed = layout.playa ? clamp01((layout.playa.radius - dist2d(layout.playa, p)) / 14 + fractal(p.x / 18, p.z / 18, 2, salt + 9) * 0.5 - 0.25) : 0;
+    if (lakebed > 0) {
+      c.lerp(playa, lakebed * 0.85);
+      return { gravel: Math.min(1, trodden(layout, p, 0.62)) * (1 - lakebed), mud: lakebed };
+    }
     c.lerp(red, clamp01(nearRock) * 0.45);
     const stones = Math.max(clamp01((patch - 0.56) * 5) + clamp01(nearRock) * 0.45, trodden(layout, p, 0.62));
     // Water gathers, and dries up, in low and level places.

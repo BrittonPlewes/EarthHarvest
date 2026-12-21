@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FESTIVAL } from '../config/festival';
 import { LIGHTS } from '../config/lights';
 import { OBSTACLES, SOLID, type SceneryKind } from '../config/props';
 import { WRECKING } from '../config/structures';
@@ -17,6 +18,7 @@ import { church, store, streetLamp, townhouse, waterTower } from './models/town'
 import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRemains, lampPost, tent, tepee } from './models/buildings';
 import { loft } from './models/shapes';
 import { camperVan, flowerVan, truck } from './models/vehicles';
+import { effigy, stage, trailer } from './models/festival';
 import { rockMaterial } from './surfaces';
 import type { ViewArea } from './viewArea';
 
@@ -24,7 +26,7 @@ import type { ViewArea } from './viewArea';
 const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
 
 export const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
-  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire,
+  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire, trailer, stage, effigy,
   oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
   brownstone, cornerShop, warehouse, cinema, apartments, hotel, officeTower, glassTower, trafficLight, hydrant, bench, foodCart,
 };
@@ -63,9 +65,9 @@ function wreckPose(kind: SceneryKind): THREE.Matrix4 {
 const REMAINS: Partial<Record<SceneryKind, () => THREE.BufferGeometry>> = { diner: dinerRemains, fuelPump: fuelPumpRemains };
 
 /** A soft pool of light on the ground, far cheaper than a real light. */
-const firelight = (): THREE.ShaderMaterial =>
+const firelight = (color = 0xff8a2e): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(0xff8a2e) } },
+    uniforms: { color: { value: new THREE.Color(color) } },
     vertexShader: /* glsl */ `
       varying vec2 vAt;
       void main() {
@@ -153,18 +155,31 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
   const fires = layout.scenery
     .filter((s) => s.kind === 'campfire')
     .map((f) => ({ ...f, y: terrain.heightAt(f.x, f.z) }));
-  const flames = instanced(
+  const flame = (): THREE.BufferGeometry =>
     loft([{ at: 0.1, w: 0.2, d: 0.2 }, { at: 0.4, w: 0.4, d: 0.36 }, { at: 0.85, w: 0.22, d: 0.2, x: 0.06 }, { at: 1.4, w: 0.01, d: 0.01, x: 0.12 }], {
       sides: 10,
       smooth: 2,
-    }),
-    new THREE.MeshBasicMaterial({ color: 0xffa52e }),
-    fires.length,
-  );
+    });
+  const flames = instanced(flame(), new THREE.MeshBasicMaterial({ color: 0xffa52e }), fires.length);
   flames.castShadow = false;
   const glow = instanced(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), firelight(), fires.length);
   glow.castShadow = glow.receiveShadow = false;
   scene.add(flames, glow);
+
+  // The burning effigy, until something knocks it down.
+  const effigies = structures.filter((s) => s.item.kind === 'effigy');
+  const burning = instanced(flame(), new THREE.MeshBasicMaterial({ color: 0xff9a3c }), effigies.length * FESTIVAL.flames.length);
+  burning.castShadow = false;
+  const blaze = instanced(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), firelight(), effigies.length);
+  blaze.castShadow = blaze.receiveShadow = false;
+  // Colored pools of light that sweep over each dance floor.
+  const stages = structures.filter((s) => s.item.kind === 'stage');
+  const pools = FESTIVAL.stageLights.colors.map((color) => {
+    const pool = instanced(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), firelight(color), stages.length);
+    pool.castShadow = pool.receiveShadow = false;
+    return pool;
+  });
+  scene.add(burning, blaze, ...pools);
 
   return {
     update(time: number, view: ViewArea): void {
@@ -186,6 +201,31 @@ export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, te
       });
       flames.instanceMatrix.needsUpdate = true;
       glow.instanceMatrix.needsUpdate = true;
+      burning.count = blaze.count = 0;
+      effigies.forEach((e, i) => {
+        if (e.wrecked) return;
+        const turn = e.item.yaw;
+        const k0 = FESTIVAL.effigyScale;
+        FESTIVAL.flames.forEach(([x, y, z, size], k) => {
+          const flicker = 1 + Math.sin(time * 9 + k * 1.7 + i) * 0.15 + Math.sin(time * 15 + k) * 0.1;
+          const [wx, wz] = [(x * Math.cos(turn) + z * Math.sin(turn)) * k0, (z * Math.cos(turn) - x * Math.sin(turn)) * k0];
+          const s = size * k0;
+          burning.setMatrixAt(burning.count++, at(e.pos.x + wx, e.pos.y + y * k0, e.pos.z + wz, 0, time * 1.5 + k, 0, s, s * flicker, s));
+        });
+        blaze.setMatrixAt(blaze.count++, at(e.pos.x, e.pos.y + 0.15, e.pos.z, 0, 0, 0, LIGHTS.effigy.reach * 0.5 * (0.95 + Math.sin(time * 11) * 0.05)));
+      });
+      burning.instanceMatrix.needsUpdate = blaze.instanceMatrix.needsUpdate = true;
+      const { radius, sweep, speed } = FESTIVAL.stageLights;
+      pools.forEach((pool, k) => {
+        pool.count = 0;
+        for (const s of stages) {
+          if (s.wrecked) continue;
+          const a = time * speed * (k % 2 ? -1 : 1) + (k * Math.PI) / 2;
+          const front = { x: s.pos.x + Math.sin(s.item.yaw) * 7, z: s.pos.z + Math.cos(s.item.yaw) * 7 };
+          pool.setMatrixAt(pool.count++, at(front.x + Math.sin(a) * sweep, s.pos.y + 0.1 + k * 0.01, front.z + Math.cos(a * 1.3) * sweep * 0.6, 0, 0, 0, radius));
+        }
+        pool.instanceMatrix.needsUpdate = true;
+      });
     },
   };
 }

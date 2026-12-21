@@ -9,7 +9,7 @@ const CLOUDS = 7;
 const MAX_SMOKE = 60;
 const PUFFS = 4;
 /** Wrecks that keep smoking. */
-const SMOLDERS: ReadonlySet<string> = new Set(['camperVan', 'flowerVan', 'truck', 'diner', 'fuelPump']);
+const SMOLDERS: ReadonlySet<string> = new Set(['camperVan', 'flowerVan', 'trailer', 'stage', 'truck', 'diner', 'fuelPump']);
 const DEBRIS = [0xb98a5a, 0x8d8794, 0xe7e3ee, 0x5d4a44];
 const FILTH = [0x7d9a26, 0x95b52f, 0x5f7320];
 const FIRE = [0xfff0a0, 0xffb02e, 0xff6a1f];
