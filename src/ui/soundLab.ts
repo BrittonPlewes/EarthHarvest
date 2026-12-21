@@ -2,11 +2,11 @@ import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
 import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
-import { CITY, DESERT, VALLEY } from '../config/music';
+import { CITY, DESERT, OPENING, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
 import { createMusic, type Intensity } from '../audio/music';
-import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
+import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
 
 /** The one-shot sounds, by the name on their button. */
 const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
@@ -27,6 +27,7 @@ const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
   Splat: playSplat,
   Crackle: playCrackle,
   Warning: playChord,
+  Dive: (c, o) => playDive(c, o, 2.6),
 };
 
 /** What a slider can reach: from 0 to three times the starting value (the mix only up to 1), finer for small numbers. */
@@ -55,6 +56,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="radio" name="piece" value="desert" checked> Desert</label>
         <label><input type="radio" name="piece" value="valley"> Valley</label>
         <label><input type="radio" name="piece" value="city"> City</label>
+        <label><input type="radio" name="piece" value="opening"> Opening</label>
         ${['Calm', 'Noticed', 'Chased'].map((k, i) => `<label><input type="radio" name="intensity" value="${i}" ${i === 0 ? 'checked' : ''}> ${k}</label>`).join('')}
       </div>
       <p class="hint">Changes wait for the next bar line, as in the game.</p>
@@ -146,7 +148,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       crickets: createCrickets(ctx, engine.ambience!),
       siren: createSiren(ctx, engine.effects!),
     };
-    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY) };
+    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY), opening: createMusic(ctx, engine.music!, OPENING) };
     const breeze = createWind(ctx, engine.ambience!, 'breeze');
     const country = createCountryNight(ctx, engine.ambience!);
     const city = createCityNight(ctx, engine.ambience!);

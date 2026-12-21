@@ -125,3 +125,28 @@ export function createSiren(ctx: AudioContext, out: AudioNode) {
     },
   };
 }
+
+/** The saucer diving from space to the Earth: a rising rush of air and a swell, `sec` long. */
+export function playDive(ctx: AudioContext, out: AudioNode, sec: number, at = ctx.currentTime): void {
+  const d = tuning.dive;
+  const rush = noiseBurst(ctx, at, sec + 1);
+  const band = filter(ctx, 'bandpass', 250, 1.2);
+  band.frequency.setValueAtTime(250, at);
+  band.frequency.exponentialRampToValueAtTime(2800, at + sec);
+  band.frequency.exponentialRampToValueAtTime(600, at + sec + 1);
+  const level = gain(ctx, 0);
+  level.gain.setValueAtTime(0, at);
+  level.gain.linearRampToValueAtTime(d.volume, at + sec * 0.9);
+  level.gain.exponentialRampToValueAtTime(0.0005, at + sec + 1);
+  rush.connect(band).connect(level).connect(out);
+  // A rising chord swelling under the rush.
+  for (const [ratio, share] of [[1, 1], [1.5, 0.7], [2, 0.5]] as const) {
+    const o = tone(ctx, 'sawtooth', d.pitch * ratio, at, sec + 1);
+    o.frequency.exponentialRampToValueAtTime(d.pitch * ratio * 2, at + sec);
+    const swell = gain(ctx, 0);
+    swell.gain.setValueAtTime(0, at);
+    swell.gain.linearRampToValueAtTime(d.volume * 0.25 * share, at + sec);
+    swell.gain.exponentialRampToValueAtTime(0.0005, at + sec + 1);
+    o.connect(filter(ctx, 'lowpass', 1800)).connect(swell).connect(out);
+  }
+}

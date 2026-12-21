@@ -78,7 +78,7 @@ export function createScreens(root: HTMLElement) {
     root.innerHTML = `<div class="card${c.wide ? ' wide' : ''}${c.monitor ? ' monitor' : ''}">${signal}<h1>${c.title}</h1>${c.bodyHtml}<button type="button" class="main">${c.button}</button></div>`;
     root.querySelector('.main')!.addEventListener('click', confirm);
     // For the sound of the hive's monitor tuning in.
-    if (c.monitor) root.dispatchEvent(new CustomEvent('transmission'));
+    if (c.monitor) root.dispatchEvent(new CustomEvent('transmission', { detail: c.monitor }));
     if (c.other) {
       const { button, action: run } = c.other;
       const quiet = document.createElement('button');

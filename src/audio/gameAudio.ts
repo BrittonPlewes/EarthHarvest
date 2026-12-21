@@ -10,12 +10,13 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { CITY, DESERT, MUSIC, VALLEY, type Piece } from '../config/music';
+import { CITY, DESERT, MUSIC, OPENING, VALLEY, type Piece } from '../config/music';
+import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createCityNight } from './cityNight';
 import { createMusic, type Intensity } from './music';
-import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
+import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
 type Parts = {
   hum: ReturnType<typeof createHum>;
@@ -74,8 +75,24 @@ export function createGameAudio(engine: SoundEngine) {
   let lastYelp = -100;
   /** A person (not an animal) left the beam this frame without being taken aboard. */
   let personLost = false;
+  /** How far the opening's music has grown: 0 the first page, 2 the last. */
+  let openingStage: Intensity = 0;
   /** When the music last had reason to be as intense as it is. */
   let heldSince = 0;
+
+  /** Switches to `piece`. A night picks up at the intensity the last night's music had, the opening starts calm. */
+  const use = (ctx: AudioContext, p: Parts, piece: Piece): void => {
+    let music = p.pieces.get(piece);
+    if (!music) {
+      music = createMusic(ctx, engine.music!, piece);
+      p.pieces.set(piece, music);
+    }
+    if (music === p.music) return;
+    const from = p.music;
+    from.play(false);
+    music.setIntensity(piece === OPENING || from === p.pieces.get(OPENING) ? 0 : from.intensity);
+    p.music = music;
+  };
 
   /** Chased while pursuers can see the ship; noticed while heat is up or people nearby are suspicious. */
   const intensityOf = (sim: GameSim): Intensity => {
@@ -165,7 +182,10 @@ export function createGameAudio(engine: SoundEngine) {
     space(): void {
       if (!parts) return;
       engine.setPaused(false);
-      parts.music.play(false);
+      if (engine.ctx) use(engine.ctx, parts, OPENING);
+      parts.music.setIntensity(openingStage);
+      parts.music.play(true);
+      parts.music.update();
       parts.hum.set(true, 0);
       silence(parts);
       parts.wind.set(false);
@@ -196,17 +216,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.city.set(land === 'urban');
       parts.crickets.set(land !== 'urban', sim.progress);
       // The land's own music, picking up at the same intensity.
-      const piece = PIECES[land];
-      let music = parts.pieces.get(piece);
-      if (!music) {
-        music = createMusic(engine.ctx, engine.music!, piece);
-        parts.pieces.set(piece, music);
-      }
-      if (music !== parts.music) {
-        parts.music.play(false);
-        music.setIntensity(parts.music.intensity);
-        parts.music = music;
-      }
+      use(engine.ctx, parts, PIECES[land]);
       if (active) listen(sim, engine.ctx, parts);
       else quietSirens(parts);
       parts.music.play(true);
@@ -237,8 +247,25 @@ export function createGameAudio(engine: SoundEngine) {
       }
     },
     /** The hive's monitor comes on. Plays on the master, since effects are hushed while a card is up. */
-    transmission(): void {
-      if (engine.ctx && engine.master) playCrackle(engine.ctx, engine.master);
+    transmission(monitor = ''): void {
+      // The opening grows with each page: "Incoming transmission 2/4".
+      const page = /(\d+)\/(\d+)/.exec(monitor);
+      openingStage = page ? (page[1] === page[2] ? 2 : Number(page[1]) > 1 ? 1 : 0) : 1;
+      const ctx = engine.ctx;
+      if (!ctx || !engine.master) return;
+      playCrackle(ctx, engine.master);
+      // The music dips under the crackle.
+      if (engine.music && engine.musicOn) {
+        const g = engine.music.gain;
+        const now = ctx.currentTime;
+        g.cancelScheduledValues(now);
+        g.setTargetAtTime(tuning.mix.music * 0.45, now, 0.05);
+        g.setTargetAtTime(tuning.mix.music, now + 0.7, 0.5);
+      }
+    },
+    /** Descend: the saucer dives to the Earth. */
+    dive(): void {
+      if (engine.ctx && engine.effects) playDive(engine.ctx, engine.effects, INTRO.dive.sec);
     },
     notify(events: readonly SimEvent[]): void {
       const ctx = engine.ctx;

@@ -99,7 +99,7 @@ async function start(): Promise<void> {
   const hud = createHud(byId('hud'));
   const debug = createDebugOverlay(renderer, params.has('debug'));
   const audio = createGameAudio(sound);
-  byId('screen').addEventListener('transmission', () => audio.transmission());
+  byId('screen').addEventListener('transmission', (e) => audio.transmission(String((e as CustomEvent).detail ?? '')));
   // The sound switch in the HUD, and M on the keyboard.
   const soundButton = byId('hud').querySelector<HTMLButtonElement>('[data-id="sound"]')!;
   const showSound = (): void => {
@@ -221,7 +221,10 @@ async function start(): Promise<void> {
     renderer.setIntro(true);
     document.body.classList.add('in-intro');
     // Descend sends the saucer down to the Earth first; the night comes when it gets there.
-    const descend = (): void => renderer.descendIntro();
+    const descend = (): void => {
+      audio.dive();
+      renderer.descendIntro();
+    };
     const startOver = (): void => {
       keep(newProgress(Date.now() % 1_000_000));
       descend();

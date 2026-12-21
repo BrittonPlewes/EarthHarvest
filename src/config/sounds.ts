@@ -216,6 +216,11 @@ export const SOUNDS = {
     tone: 300,
     blorp: 190,
   },
+  /** The dive from space to the Earth. */
+  dive: {
+    volume: 0.22,
+    pitch: 110,
+  },
   /** The hive's monitor coming on: radio crackle. */
   crackle: {
     volume: 0.09,

@@ -39,6 +39,7 @@ export type Instrument =
   | 'snap'
   | 'arp'
   | 'synth'
+  | 'star'
   | 'stab'
   | 'washboard'
   | 'clap'
@@ -296,6 +297,44 @@ export const CITY: Piece = {
     [56, 7, 8],
   ],
   leadEvery: 2,
+  leadVolume: 0.06,
+  leadOctave: 1,
+};
+
+/** The desert's theremin tune at half speed: the game's main theme, which the opening plays. */
+const THEME_SLOW = DESERT.lead.map(([start, semis, length]) => [start * 2, semis, length * 2] as const);
+
+/**
+ * The opening, above the Earth: slow and vast, no drums. A drone and starlight pads moving in strange steps,
+ * the main theme on the theremin, and stars twinkling. It grows with each page of the hive's transmission.
+ */
+export const OPENING: Piece = {
+  tempo: 70,
+  key: 50,
+  // Dm, B flat minor, E flat major 7, Dm, Gm, B flat minor, E flat, A
+  chords: [
+    { root: 0, minor: true },
+    { root: -4, minor: true },
+    { root: 1, minor: false, seventh: 11 },
+    { root: 0, minor: true },
+    { root: 5, minor: true },
+    { root: -4, minor: true },
+    { root: 1, minor: false },
+    { root: 7, minor: false },
+  ],
+  parts: [
+    // The first page: a drone and pads.
+    { instrument: 'bass', layer: 'calm', pattern: ['0---------------'], octave: -2, volume: 0.16 },
+    { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], volume: 0.045 },
+    // Further in: stars.
+    { instrument: 'star', layer: 'noticed', pattern: ['3.....2.....1...', '..2.....3.....2.', '1.......3...2...', '....3.....1.....'], octave: 2, volume: 0.035 },
+    // The last page: strings swell under it all.
+    { instrument: 'fiddle', layer: 'chased', pattern: ['2---------------'], octave: 0, volume: 0.03 },
+    { instrument: 'fiddle', layer: 'chased', pattern: ['1---------------'], octave: 0, volume: 0.025 },
+    { instrument: 'organ', layer: 'chased', pattern: ['x---------------'], volume: 0.02 },
+  ],
+  lead: THEME_SLOW,
+  leadEvery: 1,
   leadVolume: 0.06,
   leadOctave: 1,
 };

@@ -211,6 +211,14 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
       }
       shade.connect(level).connect(outs('synth'));
     },
+    // A star: a soft glassy chime that rings on into the echo.
+    star: (at, midi, _sec, loud) => {
+      const f = hz(midi);
+      const level = envelope(ctx, at, loud, 0.005, 1.6);
+      tone(ctx, 'sine', f, at, 1.7).connect(level);
+      tone(ctx, 'sine', f * 2.756, at, 0.6).connect(envelope(ctx, at, 0.3, 0.003, 0.5)).connect(level);
+      level.connect(outs('star'));
+    },
     // A thimble raked down a washboard.
     washboard: (at, _midi, _sec, loud) => {
       for (let k = 0; k < 4; k++) {
@@ -299,7 +307,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
   let current = -1; // index of the part being scheduled
   const outs = (instrument: Instrument): AudioNode => {
     const g = levels[current]!;
-    if (instrument === 'pluck') {
+    if (instrument === 'pluck' || instrument === 'star') {
       // Also into the echo, once per note.
       const tap = gain(ctx, 1);
       tap.connect(g);
