@@ -138,8 +138,9 @@ export function playDrop(ctx: AudioContext, out: AudioNode): void {
   v.lfo.stop(now + d.length + 0.05);
 }
 
-export function createWind(ctx: AudioContext, out: AudioNode) {
-  const t = tuning.wind;
+/** `kind` picks the settings: the desert's dry `wind`, or the valley's softer `breeze` through leaves. */
+export function createWind(ctx: AudioContext, out: AudioNode, kind: 'wind' | 'breeze' = 'wind') {
+  const t = tuning[kind];
   const source = ctx.createBufferSource();
   source.buffer = noiseBuffer(ctx);
   source.loop = true;
@@ -153,7 +154,7 @@ export function createWind(ctx: AudioContext, out: AudioNode) {
   const swell = wobbler(ctx, t.gustRate * 0.61, t.gusts / 2, gusts.gain);
   return {
     set(on: boolean): void {
-      const w = tuning.wind;
+      const w = tuning[kind];
       band.frequency.value = w.tone;
       band.Q.value = w.narrow;
       sweep.lfo.frequency.value = w.gustRate;

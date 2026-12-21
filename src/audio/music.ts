@@ -102,8 +102,65 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
       const n = noiseBurst(ctx, at, 2);
       n.connect(filter(ctx, 'highpass', 4500, 0.5)).connect(envelope(ctx, at, loud * 3, 0.003, 1.8)).connect(outs('crash'));
     },
-    // Brass hits: `midi` is the chord's root, and the chord is filled in by the caller.
+    // Brass hits, organ chords and strums: the chord is filled in by the caller.
     stab: () => undefined,
+    organ: () => undefined,
+    chick: () => undefined,
+    // A banjo: a bright, short, nasal pluck.
+    banjo: (at, midi, _sec, loud) => {
+      const f = hz(midi);
+      const o = tone(ctx, 'square', f, at, 0.3);
+      const head = filter(ctx, 'bandpass', 2400, 1.2);
+      const shade = filter(ctx, 'lowpass', f * 12, 1);
+      shade.frequency.setValueAtTime(f * 14, at);
+      shade.frequency.exponentialRampToValueAtTime(f * 2, at + 0.2);
+      const level = envelope(ctx, at, loud, 0.002, 0.22);
+      o.connect(shade).connect(level);
+      o.connect(head).connect(gain(ctx, 0.6)).connect(level);
+      level.connect(outs('banjo'));
+    },
+    // A fiddle: bowed, with vibrato that swells; long notes become a drone.
+    fiddle: (at, midi, sec, loud) => {
+      const f = hz(midi);
+      const level = gain(ctx, 0);
+      level.gain.setValueAtTime(0, at);
+      level.gain.linearRampToValueAtTime(loud, at + Math.min(0.12, sec * 0.3));
+      level.gain.setValueAtTime(loud, at + Math.max(0.05, sec - 0.08));
+      level.gain.linearRampToValueAtTime(0, at + sec + 0.12);
+      const body = filter(ctx, 'bandpass', 1100, 0.8);
+      const shade = filter(ctx, 'lowpass', 4000, 0.7);
+      const vib = tone(ctx, 'sine', 5.8, at, sec + 0.15);
+      const vibDepth = gain(ctx, 0);
+      vibDepth.gain.setValueAtTime(0, at);
+      vibDepth.gain.linearRampToValueAtTime(f * 0.012, at + Math.min(0.5, sec));
+      vib.connect(vibDepth);
+      for (const detune of [-5, 5]) {
+        const o = tone(ctx, 'sawtooth', f, at, sec + 0.15);
+        o.detune.value = detune;
+        vibDepth.connect(o.frequency);
+        o.connect(body);
+        o.connect(shade);
+      }
+      body.connect(gain(ctx, 1.5)).connect(level);
+      shade.connect(gain(ctx, 0.4)).connect(level);
+      level.connect(outs('fiddle'));
+    },
+    // A thimble raked down a washboard.
+    washboard: (at, _midi, _sec, loud) => {
+      for (let k = 0; k < 4; k++) {
+        const t = at + k * 0.013;
+        noiseBurst(ctx, t, 0.012).connect(filter(ctx, 'bandpass', 4200 - k * 300, 2)).connect(envelope(ctx, t, loud * 3, 0.001, 0.01)).connect(outs('washboard'));
+      }
+    },
+    clap: (at, _midi, _sec, loud) => {
+      for (const [k, dt] of [0, 0.011, 0.022].entries()) {
+        const t = at + dt;
+        noiseBurst(ctx, t, k === 2 ? 0.15 : 0.012)
+          .connect(filter(ctx, 'bandpass', 1400, 1))
+          .connect(envelope(ctx, t, loud * 3, 0.001, k === 2 ? 0.13 : 0.01))
+          .connect(outs('clap'));
+      }
+    },
     snare: (at, _midi, _sec, loud) => {
       const n = noiseBurst(ctx, at, 0.2);
       n.connect(filter(ctx, 'bandpass', 2200, 0.8)).connect(envelope(ctx, at, loud * 2.5, 0.002, 0.16)).connect(outs('snare'));
@@ -221,8 +278,36 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     }
   };
 
+  /** A church-ish organ chord, with a slow wobble like a rotating speaker. */
+  const organ = (at: number, chord: Chord, sec: number, loud: number): void => {
+    const level = gain(ctx, 0);
+    level.gain.setValueAtTime(0, at);
+    level.gain.linearRampToValueAtTime(loud, at + 0.25);
+    level.gain.setValueAtTime(loud, at + sec - 0.1);
+    level.gain.linearRampToValueAtTime(0, at + sec + 0.3);
+    const wobble = tone(ctx, 'sine', 5.5, at, sec + 0.35);
+    const trem = gain(ctx, 0.85);
+    wobble.connect(gain(ctx, 0.15)).connect(trem.gain);
+    trem.connect(level).connect(levels[current]!);
+    for (const n of [0, chord.minor ? 3 : 4, 7]) {
+      for (const [mult, share] of [[1, 1], [2, 0.45], [3, 0.2]] as const) {
+        tone(ctx, 'sine', hz(piece.key + chord.root + n) * mult, at, sec + 0.35).connect(gain(ctx, share)).connect(trem);
+      }
+    }
+  };
+  /** The "chick" of a boom-chick: a short, muted strum of the chord. */
+  const chick = (at: number, chord: Chord, loud: number): void => {
+    const shade = filter(ctx, 'lowpass', 1800, 0.7);
+    shade.connect(envelope(ctx, at, loud, 0.005, 0.1)).connect(levels[current]!);
+    [0, chord.minor ? 3 : 4, 7, 12].forEach((n, k) => {
+      const t = at + k * 0.008;
+      tone(ctx, 'triangle', hz(piece.key + 12 + chord.root + n), t, 0.14).connect(shade);
+    });
+  };
+
   const bars = piece.chords.length;
-  const loopSteps = bars * 16;
+  const perBar = piece.stepsPerBar ?? 16;
+  const loopSteps = bars * perBar;
   let step = 0;
   let next = 0;
   let playing = false;
@@ -241,10 +326,10 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
   };
 
   const schedule = (at: number, s: number): void => {
-    const barInLoop = Math.floor(s / 16) % bars;
-    const inBar = s % 16;
+    const barInLoop = Math.floor(s / perBar) % bars;
+    const inBar = s % perBar;
     const chord = piece.chords[barInLoop]!;
-    if (inBar === 0) applyLayers(at, MUSIC.fadeBars * stepSec * 16);
+    if (inBar === 0) applyLayers(at, MUSIC.fadeBars * stepSec * perBar);
     piece.parts.forEach((part, i) => {
       // Parts that can't be heard now, or after the next change, are left out.
       if (!on(part.layer, part.until, intensity) && levels[i]!.gain.value < 0.01) return;
@@ -257,6 +342,8 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
       const octave = (part.octave ?? 0) * 12;
       if (part.instrument === 'pad') return pad(at, chord, length * stepSec, part.volume);
       if (part.instrument === 'stab') return stab(at, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
+      if (part.instrument === 'organ') return organ(at, chord, length * stepSec, part.volume);
+      if (part.instrument === 'chick') return chick(at, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
       if (part.instrument === 'tom') return play.tom(at, Number(ch), 0, part.volume);
       const digit = Number(ch);
       const midi = piece.key + octave + (Number.isNaN(digit) ? 0 : chordNote(chord, digit));

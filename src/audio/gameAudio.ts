@@ -10,7 +10,9 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { DESERT, MUSIC } from '../config/music';
+import { DESERT, MUSIC, VALLEY, type Piece } from '../config/music';
+import type { Biome } from '../config/level';
+import { createCountryNight } from './country';
 import { createMusic, type Intensity } from './music';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
@@ -20,9 +22,16 @@ type Parts = {
   lift: ReturnType<typeof createLiftWhistle>;
   wind: ReturnType<typeof createWind>;
   crickets: ReturnType<typeof createCrickets>;
+  breeze: ReturnType<typeof createWind>;
+  country: ReturnType<typeof createCountryNight>;
   sirens: Array<ReturnType<typeof createSiren>>;
+  /** The piece playing now, and every piece made so far. */
   music: ReturnType<typeof createMusic>;
+  pieces: Map<Piece, ReturnType<typeof createMusic>>;
 };
+
+/** Each land's music. The city has none of its own yet. */
+const PIECES: Record<Biome, Piece> = { desert: DESERT, rural: VALLEY, urban: DESERT };
 
 /** Turns what happens in the game into sound. Only reads the simulation; it never changes it. */
 export function createGameAudio(engine: SoundEngine) {
@@ -36,9 +45,13 @@ export function createGameAudio(engine: SoundEngine) {
       lift: createLiftWhistle(ctx, fx),
       wind: createWind(ctx, air),
       crickets: createCrickets(ctx, air),
+      breeze: createWind(ctx, air, 'breeze'),
+      country: createCountryNight(ctx, air),
       sirens: [],
       music: createMusic(ctx, engine.music!, DESERT),
+      pieces: new Map(),
     };
+    parts.pieces.set(DESERT, parts.music);
   });
   const quietSirens = (p: Parts): void => {
     for (const s of p.sirens) s.set(0, 0, false);
@@ -126,6 +139,7 @@ export function createGameAudio(engine: SoundEngine) {
       const species = getArchetype(item.npc.archetype).species;
       if (species) playAnimal(ctx, fx, species);
       else playGasp(ctx, fx, item.id);
+      p.country.rouse();
     }
     // Sirens, the nearest few.
     const s = tuning.siren;
@@ -153,6 +167,8 @@ export function createGameAudio(engine: SoundEngine) {
       silence(parts);
       parts.wind.set(false);
       parts.crickets.set(false, 0);
+      parts.breeze.set(false);
+      parts.country.set(false, 0);
     },
     /** A night, `active` while it is being played (not while a card is up). */
     night(sim: GameSim, active: boolean): void {
@@ -169,8 +185,23 @@ export function createGameAudio(engine: SoundEngine) {
         height = (t.pos.y - ground) / Math.max(1, ship.pos.y - ground);
       }
       parts.lift.set(active && beam.phase === 'lifting' && !beam.blocked && t !== null, height, beam.stability);
-      parts.wind.set(true);
-      parts.crickets.set(sim.level.biome !== 'urban', sim.progress);
+      const land = sim.level.biome;
+      parts.wind.set(land !== 'rural');
+      parts.breeze.set(land === 'rural');
+      parts.country.set(land === 'rural', sim.progress);
+      parts.crickets.set(land !== 'urban', sim.progress);
+      // The land's own music, picking up at the same intensity.
+      const piece = PIECES[land];
+      let music = parts.pieces.get(piece);
+      if (!music) {
+        music = createMusic(engine.ctx, engine.music!, piece);
+        parts.pieces.set(piece, music);
+      }
+      if (music !== parts.music) {
+        parts.music.play(false);
+        music.setIntensity(parts.music.intensity);
+        parts.music = music;
+      }
       if (active) listen(sim, engine.ctx, parts);
       else quietSirens(parts);
       parts.music.play(true);
@@ -188,6 +219,8 @@ export function createGameAudio(engine: SoundEngine) {
       quietSirens(parts);
       parts.wind.set(true);
       parts.crickets.set(false, 1);
+      parts.breeze.set(false);
+      parts.country.set(false, 1);
     },
     /** A card is up: the engine sounds stop and the air carries on more quietly. */
     pause(): void {

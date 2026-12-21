@@ -76,6 +76,40 @@ export const SOUNDS = {
     /** Narrower sounds more like whistling. 0.3 to 3 is useful. */
     narrow: 0.7,
   },
+  /** The valley's air: softer than the desert wind, and higher, like leaves rustling. */
+  breeze: {
+    volume: 0.12,
+    tone: 1600,
+    sweep: 700,
+    gustRate: 0.11,
+    gusts: 0.7,
+    narrow: 0.5,
+  },
+  /** Frogs croaking near the water and woods: each croak a quick rattle. */
+  frogs: {
+    count: 3,
+    pitch: 150,
+    rattle: 32,
+    length: 0.28,
+    volume: 0.05,
+    /** Seconds between croaks, give or take half. */
+    gap: 2.4,
+  },
+  /** An owl in the woods: hoo, hoo-hoo. */
+  owl: {
+    pitch: 390,
+    volume: 0.05,
+    /** Seconds between calls, give or take half. */
+    gap: 28,
+  },
+  /** Farm dogs far off. They bark more often while people nearby panic. */
+  dogs: {
+    pitch: 520,
+    volume: 0.06,
+    gap: 22,
+    /** How much sooner they bark when someone screams or gasps nearby. */
+    roused: 0.25,
+  },
   /** Crickets, each chirping on its own, quieter as dawn comes. */
   crickets: {
     count: 4,
