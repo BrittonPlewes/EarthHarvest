@@ -10,7 +10,7 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { CITY, DESERT, MUSIC, OPENING, VALLEY, type Piece } from '../config/music';
+import { CITY, DESERT, MUSIC, OPENING, RACE_PIECE, VALLEY, type Piece } from '../config/music';
 import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
@@ -90,7 +90,8 @@ export function createGameAudio(engine: SoundEngine) {
     if (music === p.music) return;
     const from = p.music;
     from.play(false);
-    music.setIntensity(piece === OPENING || from === p.pieces.get(OPENING) ? 0 : from.intensity);
+    const fresh = (m: Piece): boolean => m === OPENING || m === RACE_PIECE;
+    music.setIntensity(fresh(piece) || [...p.pieces].some(([k, v]) => v === from && fresh(k)) ? 0 : from.intensity);
     p.music = music;
   };
 
@@ -227,7 +228,10 @@ export function createGameAudio(engine: SoundEngine) {
     race(race: RaceSim): void {
       if (!parts) return;
       engine.setPaused(false);
-      parts.music.play(false);
+      if (engine.ctx) use(engine.ctx, parts, RACE_PIECE);
+      parts.music.setIntensity(0);
+      parts.music.play(true);
+      parts.music.update();
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));
       parts.beam.set(race.beam.on && !race.done);
       parts.lift.set(false, 0, 1);

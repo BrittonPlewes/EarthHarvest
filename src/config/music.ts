@@ -339,6 +339,43 @@ export const OPENING: Piece = {
   leadOctave: 1,
 };
 
+/**
+ * The race: one fast, driving piece, the same all the way. A pounding four-on-the-floor, an octave-bouncing synth bass,
+ * brass stabs on the offbeats, a pluck arpeggio with its echo, and the main theme on the theremin twice round.
+ */
+export const RACE_PIECE: Piece = {
+  tempo: 140,
+  key: 50,
+  // Dm, B flat, Gm, A, twice: the theme's own chords
+  chords: [
+    { root: 0, minor: true },
+    { root: -4, minor: false },
+    { root: 5, minor: true },
+    { root: 7, minor: false },
+    { root: 0, minor: true },
+    { root: -4, minor: false },
+    { root: 5, minor: true },
+    { root: 7, minor: false },
+  ],
+  parts: [
+    { instrument: 'bigKick', layer: 'calm', pattern: ['x...x...x...x...', 'x...x...x...x...', 'x...x...x...x...', 'x...x...x...x.x.'], volume: 0.36 },
+    { instrument: 'bigSnare', layer: 'calm', pattern: ['....x.......x...', '....x.......x...', '....x.......x...', '....x.......x.xx'], volume: 0.15 },
+    { instrument: 'clap', layer: 'calm', pattern: ['....x.......x...'], volume: 0.08 },
+    { instrument: 'hat', layer: 'calm', pattern: ['xoxoxoxoxoxoxoxo'], volume: 0.035 },
+    { instrument: 'arp', layer: 'calm', pattern: ['0303030303030303', '0303030303030303', '0303030303030303', '0303030302020404'], octave: -1, volume: 0.12 },
+    { instrument: 'heavyBass', layer: 'calm', pattern: ['0-------........', '0-------........', '0-------........', '0-------0---4---'], octave: -1, volume: 0.1 },
+    { instrument: 'stab', layer: 'calm', pattern: ['..x...x...x..x..'], volume: 0.045 },
+    { instrument: 'pluck', layer: 'calm', pattern: ['0123012301230123'], octave: 1, volume: 0.05 },
+    { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], volume: 0.03 },
+    { instrument: 'tom', layer: 'calm', pattern: ['................', '................', '................', '................', '................', '................', '................', '........0.1.2233'], volume: 0.28 },
+    { instrument: 'crash', layer: 'calm', pattern: ['x...............', '................', '................', '................'], volume: 0.08 },
+  ],
+  lead: [...DESERT.lead, ...DESERT.lead.map(([start, semis, length]) => [start + 64, semis, length] as const)],
+  leadEvery: 1,
+  leadVolume: 0.065,
+  leadOctave: 1,
+};
+
 export const MUSIC = {
   /** Bars a layer takes to fade in or out, starting on a bar line. */
   fadeBars: 1,

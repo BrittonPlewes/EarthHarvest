@@ -2,7 +2,7 @@ import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
 import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
-import { CITY, DESERT, OPENING, VALLEY } from '../config/music';
+import { CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
 import { createMusic, type Intensity } from '../audio/music';
@@ -57,6 +57,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="radio" name="piece" value="valley"> Valley</label>
         <label><input type="radio" name="piece" value="city"> City</label>
         <label><input type="radio" name="piece" value="opening"> Opening</label>
+        <label><input type="radio" name="piece" value="race"> Race</label>
         ${['Calm', 'Noticed', 'Chased'].map((k, i) => `<label><input type="radio" name="intensity" value="${i}" ${i === 0 ? 'checked' : ''}> ${k}</label>`).join('')}
       </div>
       <p class="hint">Changes wait for the next bar line, as in the game.</p>
@@ -148,7 +149,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       crickets: createCrickets(ctx, engine.ambience!),
       siren: createSiren(ctx, engine.effects!),
     };
-    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY), opening: createMusic(ctx, engine.music!, OPENING) };
+    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY), opening: createMusic(ctx, engine.music!, OPENING), race: createMusic(ctx, engine.music!, RACE_PIECE) };
     const breeze = createWind(ctx, engine.ambience!, 'breeze');
     const country = createCountryNight(ctx, engine.ambience!);
     const city = createCityNight(ctx, engine.ambience!);
