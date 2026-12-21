@@ -16,11 +16,18 @@ const GROWL = (() => {
 })();
 const LOOKAHEAD = 0.25;
 
-/** The notes of a chord a digit picks: root, third, fifth, root an octave up, fifth below. */
+/**
+ * The note a digit picks from the bar's chord: 0 root, 1 third, 2 fifth, 3 root an octave up, 4 fifth below,
+ * and for walking lines 5 the second, 6 the fourth, 7 the note just below the root, 8 the seventh.
+ */
 function chordNote(chord: Chord, digit: number): number {
   const third = chord.minor ? 3 : 4;
-  return chord.root + ([0, third, 7, 12, -5][digit] ?? 0);
+  return chord.root + ([0, third, 7, 12, -5, 2, 5, -1, chord.seventh ?? 10][digit] ?? 0);
 }
+/** The notes a chord instrument plays: the triad, and the seventh if the chord has one. */
+const chordTones = (chord: Chord): number[] => [0, chord.minor ? 3 : 4, 7, ...(chord.seventh !== undefined ? [chord.seventh] : [])];
+/** A letter is a note by itself, whatever the chord: `a` the key note, `b` a semitone up, ... `l` eleven up. */
+const letterNote = (ch: string): number | null => (ch >= 'a' && ch <= 'l' ? ch.charCodeAt(0) - 97 : null);
 
 type Play = (at: number, midi: number, sec: number, loud: number) => void;
 
@@ -105,6 +112,7 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
     // Brass hits, organ chords and strums: the chord is filled in by the caller.
     stab: () => undefined,
     organ: () => undefined,
+    epiano: () => undefined,
     chick: () => undefined,
     // A banjo: a bright, short, nasal pluck.
     banjo: (at, midi, _sec, loud) => {
@@ -144,6 +152,64 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
       body.connect(gain(ctx, 1.5)).connect(level);
       shade.connect(gain(ctx, 0.4)).connect(level);
       level.connect(outs('fiddle'));
+    },
+    // An upright bass: a round, plucked note that fades quickly.
+    walk: (at, midi, sec, loud) => {
+      const f = hz(midi);
+      const level = envelope(ctx, at, loud, 0.008, Math.min(0.9, sec * 0.95));
+      tone(ctx, 'sine', f, at, sec).connect(level);
+      tone(ctx, 'triangle', f * 2, at, 0.25).connect(envelope(ctx, at, 0.35, 0.004, 0.2)).connect(level);
+      noiseBurst(ctx, at, 0.03).connect(filter(ctx, 'lowpass', 900)).connect(envelope(ctx, at, 0.4, 0.002, 0.025)).connect(level);
+      level.connect(outs('walk'));
+    },
+    // Brushes on a snare: a soft swish.
+    brush: (at, _midi, _sec, loud) => {
+      noiseBurst(ctx, at, 0.25).connect(filter(ctx, 'bandpass', 3500, 0.7)).connect(envelope(ctx, at, loud * 3, 0.03, 0.2)).connect(outs('brush'));
+    },
+    // A low guitar through a tremolo amp, played sneakily short.
+    twang: (at, midi, sec, loud) => {
+      const f = hz(midi);
+      const o = tone(ctx, 'sawtooth', f, at, 0.6);
+      const shade = filter(ctx, 'lowpass', f * 6, 2);
+      shade.frequency.setValueAtTime(f * 9, at);
+      shade.frequency.exponentialRampToValueAtTime(f * 2, at + 0.3);
+      const trem = gain(ctx, 0.7);
+      tone(ctx, 'sine', 6.5, at, 0.6).connect(gain(ctx, 0.3)).connect(trem.gain);
+      o.connect(shade).connect(trem).connect(envelope(ctx, at, loud, 0.004, Math.min(0.5, sec + 0.3))).connect(outs('twang'));
+    },
+    snap: (at, _midi, _sec, loud) => {
+      noiseBurst(ctx, at, 0.03).connect(filter(ctx, 'bandpass', 2600, 3)).connect(envelope(ctx, at, loud * 4, 0.001, 0.025)).connect(outs('snap'));
+      tone(ctx, 'sine', 1900, at, 0.02).connect(envelope(ctx, at, loud * 0.5, 0.001, 0.015)).connect(outs('snap'));
+    },
+    // A synth bass that pulses: each note's filter snaps open and shut.
+    arp: (at, midi, _sec, loud) => {
+      const f = hz(midi);
+      const shade = filter(ctx, 'lowpass', f * 2, 6);
+      shade.frequency.setValueAtTime(f * 12, at);
+      shade.frequency.exponentialRampToValueAtTime(f * 1.5, at + 0.12);
+      for (const detune of [-6, 6]) {
+        const o = tone(ctx, 'sawtooth', f, at, 0.16);
+        o.detune.value = detune;
+        o.connect(shade);
+      }
+      shade.connect(envelope(ctx, at, loud, 0.003, 0.14)).connect(outs('arp'));
+    },
+    // The alarm: a bright synth that leans up into each note.
+    synth: (at, midi, sec, loud) => {
+      const f = hz(midi);
+      const level = gain(ctx, 0);
+      level.gain.setValueAtTime(0, at);
+      level.gain.linearRampToValueAtTime(loud, at + 0.03);
+      level.gain.setValueAtTime(loud, at + Math.max(0.05, sec - 0.05));
+      level.gain.linearRampToValueAtTime(0, at + sec + 0.05);
+      const shade = filter(ctx, 'lowpass', 2800, 3);
+      for (const [type, mult] of [['square', 1], ['sawtooth', 1.005]] as const) {
+        const o = tone(ctx, type, f * 0.94 * mult, at, sec + 0.1);
+        o.frequency.exponentialRampToValueAtTime(f * mult, at + 0.08);
+        tone(ctx, 'sine', 6, at, sec + 0.1).connect(gain(ctx, f * 0.01)).connect(o.frequency);
+        o.connect(shade);
+      }
+      shade.connect(level).connect(outs('synth'));
     },
     // A thimble raked down a washboard.
     washboard: (at, _midi, _sec, loud) => {
@@ -253,7 +319,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     level.gain.linearRampToValueAtTime(loud * 0.7, at + sec * 0.8);
     level.gain.linearRampToValueAtTime(0, at + sec + 0.4);
     shade.connect(level).connect(levels[current]!);
-    for (const n of [0, chord.minor ? 3 : 4, 7, 12]) {
+    for (const n of [...chordTones(chord), 12]) {
       for (const detune of [-7, 7]) {
         const o = tone(ctx, 'sawtooth', hz(piece.key + chord.root + n), at, sec + 0.45);
         o.detune.value = detune + around(-2, 2);
@@ -289,7 +355,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     const trem = gain(ctx, 0.85);
     wobble.connect(gain(ctx, 0.15)).connect(trem.gain);
     trem.connect(level).connect(levels[current]!);
-    for (const n of [0, chord.minor ? 3 : 4, 7]) {
+    for (const n of chordTones(chord)) {
       for (const [mult, share] of [[1, 1], [2, 0.45], [3, 0.2]] as const) {
         tone(ctx, 'sine', hz(piece.key + chord.root + n) * mult, at, sec + 0.35).connect(gain(ctx, share)).connect(trem);
       }
@@ -325,6 +391,20 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     });
   };
 
+  /** An electric piano chord: soft bell-like tines with a slow tremolo, voiced in the middle. */
+  const epiano = (at: number, chord: Chord, sec: number, loud: number): void => {
+    const level = envelope(ctx, at, loud, 0.005, Math.max(0.4, sec * 1.3));
+    const trem = gain(ctx, 0.8);
+    tone(ctx, 'sine', 4.5, at, sec * 1.5).connect(gain(ctx, 0.2)).connect(trem.gain);
+    trem.connect(level).connect(levels[current]!);
+    for (const n of chordTones(chord)) {
+      const f = hz(piece.key + 12 + chord.root + (n > 9 ? n - 12 : n));
+      tone(ctx, 'sine', f, at, sec * 1.5).connect(trem);
+      // The tine: a quick bright partial on top.
+      tone(ctx, 'sine', f * 7, at, 0.2).connect(envelope(ctx, at, 0.12, 0.002, 0.15)).connect(trem);
+    }
+  };
+
   const schedule = (at: number, s: number): void => {
     const barInLoop = Math.floor(s / perBar) % bars;
     const inBar = s % perBar;
@@ -340,15 +420,19 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
       while (pattern[inBar + length] === '-') length++;
       current = i;
       const octave = (part.octave ?? 0) * 12;
-      if (part.instrument === 'pad') return pad(at, chord, length * stepSec, part.volume);
-      if (part.instrument === 'stab') return stab(at, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
-      if (part.instrument === 'organ') return organ(at, chord, length * stepSec, part.volume);
-      if (part.instrument === 'chick') return chick(at, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
-      if (part.instrument === 'tom') return play.tom(at, Number(ch), 0, part.volume);
+      // Swing: the second eighth of each beat comes late.
+      const when = at + (piece.swing && !part.straight && inBar % 4 === 2 ? piece.swing * stepSec : 0);
+      if (part.instrument === 'pad') return pad(when, chord, length * stepSec, part.volume);
+      if (part.instrument === 'stab') return stab(when, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
+      if (part.instrument === 'organ') return organ(when, chord, length * stepSec, part.volume);
+      if (part.instrument === 'epiano') return epiano(when, chord, length * stepSec, part.volume);
+      if (part.instrument === 'chick') return chick(when, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
+      if (part.instrument === 'tom') return play.tom(when, Number(ch), 0, part.volume);
       const digit = Number(ch);
-      const midi = piece.key + octave + (Number.isNaN(digit) ? 0 : chordNote(chord, digit));
+      const letter = letterNote(ch);
+      const midi = piece.key + octave + (letter ?? (Number.isNaN(digit) ? 0 : chordNote(chord, digit)));
       const loud = ch === 'o' ? part.volume * 0.5 : part.volume;
-      play[part.instrument](at, midi, length * stepSec, loud);
+      play[part.instrument](when, midi, length * stepSec, loud);
     });
     // The theremin, every few loops.
     const loop = Math.floor(s / loopSteps);

@@ -8,38 +8,48 @@
  * Patterns are 16 steps to a bar (12 in 6/8), one character per step:
  * - drums and stabs: `x` hit, `o` softer hit, `.` rest; toms take a digit instead, 0 the highest drum;
  * - bass and pluck: a digit picks a note of the bar's chord (0 its root, 1 third, 2 fifth, 3 root an octave up,
- *   4 the fifth below), `-` holds, `.` rests.
+ *   4 the fifth below; for walking lines 5 the second, 6 the fourth, 7 the note below the root, 8 the seventh),
+ *   or a letter for a note whatever the chord (`a` the key note, `b` a semitone up, ... `l`), `-` holds, `.` rests.
  * Pitches are semitones above the piece's key note.
  */
 
-export type Layer = "calm" | "noticed" | "chased";
-export const LAYERS: readonly Layer[] = ["calm", "noticed", "chased"];
+export type Layer = 'calm' | 'noticed' | 'chased';
+export const LAYERS: readonly Layer[] = ['calm', 'noticed', 'chased'];
 
 export interface Chord {
   /** Semitones above the key note. */
   root: number;
   minor: boolean;
+  /** Adds a seventh this many semitones above the root (10 for a minor or dominant seventh, 11 for a major seventh). */
+  seventh?: number;
 }
 export type Instrument =
-  | "bass"
-  | "heavyBass"
-  | "pluck"
-  | "banjo"
-  | "fiddle"
-  | "pad"
-  | "organ"
-  | "chick"
-  | "stab"
-  | "washboard"
-  | "clap"
-  | "kick"
-  | "bigKick"
-  | "snare"
-  | "bigSnare"
-  | "tom"
-  | "crash"
-  | "hat"
-  | "shaker";
+  | 'bass'
+  | 'heavyBass'
+  | 'pluck'
+  | 'banjo'
+  | 'fiddle'
+  | 'pad'
+  | 'organ'
+  | 'chick'
+  | 'epiano'
+  | 'walk'
+  | 'brush'
+  | 'twang'
+  | 'snap'
+  | 'arp'
+  | 'synth'
+  | 'stab'
+  | 'washboard'
+  | 'clap'
+  | 'kick'
+  | 'bigKick'
+  | 'snare'
+  | 'bigSnare'
+  | 'tom'
+  | 'crash'
+  | 'hat'
+  | 'shaker';
 
 export interface Part {
   instrument: Instrument;
@@ -51,6 +61,8 @@ export interface Part {
   /** Octave shift from the key note. */
   octave?: number;
   volume: number;
+  /** Plays on the beat even when the piece swings. */
+  straight?: boolean;
 }
 
 export interface Piece {
@@ -58,6 +70,8 @@ export interface Piece {
   tempo: number;
   /** Steps (sixteenth notes) to a bar: 16 for 4/4, 12 for 6/8. Patterns are this long. */
   stepsPerBar?: number;
+  /** How late the second eighth of each beat comes, in steps: 0 straight, about 0.6 for a jazzy swing. */
+  swing?: number;
   /** The key note, as a MIDI number (50 is the D below middle C). */
   key: number;
   chords: readonly Chord[];
@@ -84,106 +98,76 @@ export const DESERT: Piece = {
   parts: [
     // Calm: nobody is looking. The pad and slow bass keep it moving, with the theremin now and then.
     {
-      instrument: "pad",
-      layer: "calm",
-      pattern: ["x---------------"],
+      instrument: 'pad',
+      layer: 'calm',
+      pattern: ['x---------------'],
       octave: 0,
       volume: 0.05,
     },
     {
-      instrument: "bass",
-      layer: "calm",
-      until: "chased",
-      pattern: ["0-------2---4---"],
+      instrument: 'bass',
+      layer: 'calm',
+      until: 'chased',
+      pattern: ['0-------2---4---'],
       octave: -1,
       volume: 0.22,
     },
     // Noticed: the twangy pluck and the shaker join in.
     {
-      instrument: "pluck",
-      layer: "noticed",
-      pattern: ["0..2..1.3..2..1.", "0..2..1.3..1.2.."],
+      instrument: 'pluck',
+      layer: 'noticed',
+      pattern: ['0..2..1.3..2..1.', '0..2..1.3..1.2..'],
       octave: 1,
       volume: 0.11,
     },
     {
-      instrument: "shaker",
-      layer: "noticed",
-      pattern: ["..o...o...o...oo"],
+      instrument: 'shaker',
+      layer: 'noticed',
+      pattern: ['..o...o...o...oo'],
       volume: 0.05,
     },
     // Chased: heavy drums, a growling bass, and brass stabs.
     {
-      instrument: "heavyBass",
-      layer: "chased",
-      pattern: [
-        "0..0..0.0..0.32.",
-        "0..0..0.0..0.4.3",
-        "0..0..0.0..0.32.",
-        "0.0.0.0.3.3.2.4.",
-      ],
+      instrument: 'heavyBass',
+      layer: 'chased',
+      pattern: ['0..0..0.0..0.32.', '0..0..0.0..0.4.3', '0..0..0.0..0.32.', '0.0.0.0.3.3.2.4.'],
       octave: -1,
       volume: 0.2,
     },
     {
-      instrument: "bigKick",
-      layer: "chased",
-      pattern: [
-        "x..x..x.x..x..x.",
-        "x..x..x.x..x..x.",
-        "x..x..x.x..x..x.",
-        "x.x.x.x.x.x.x.xx",
-      ],
+      instrument: 'bigKick',
+      layer: 'chased',
+      pattern: ['x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x.x.x.x.x.x.x.xx'],
       volume: 0.5,
     },
     {
-      instrument: "bigSnare",
-      layer: "chased",
-      pattern: [
-        "....x..o....x...",
-        "....x..o....x..o",
-        "....x..o....x...",
-        "....x.......x...",
-      ],
+      instrument: 'bigSnare',
+      layer: 'chased',
+      pattern: ['....x..o....x...', '....x..o....x..o', '....x..o....x...', '....x.......x...'],
       volume: 0.2,
     },
     {
-      instrument: "tom",
-      layer: "chased",
-      pattern: [
-        "................",
-        "................",
-        "................",
-        "........0.1.2233",
-      ],
+      instrument: 'tom',
+      layer: 'chased',
+      pattern: ['................', '................', '................', '........0.1.2233'],
       volume: 0.3,
     },
     {
-      instrument: "crash",
-      layer: "chased",
-      pattern: [
-        "x...............",
-        "................",
-        "................",
-        "................",
-      ],
+      instrument: 'crash',
+      layer: 'chased',
+      pattern: ['x...............', '................', '................', '................'],
       volume: 0.09,
     },
     {
-      instrument: "hat",
-      layer: "chased",
-      pattern: ["xoxoxoxoxoxoxoxo"],
+      instrument: 'hat',
+      layer: 'chased',
+      pattern: ['xoxoxoxoxoxoxoxo'],
       volume: 0.04,
     },
     {
-      instrument: "stab",
-      layer: "chased",
-      pattern: [
-        "x..........x....",
-        "......x.........",
-        "x..........x....",
-        "x..x..x.........",
-      ],
+      instrument: 'stab',
+      layer: 'chased',
+      pattern: ['x..........x....', '......x.........', 'x..........x....', 'x..x..x.........'],
       octave: 0,
       volume: 0.07,
     },
@@ -260,6 +244,59 @@ export const VALLEY: Piece = {
   ],
   leadEvery: 2,
   leadVolume: 0.065,
+  leadOctave: 1,
+};
+
+/**
+ * Downtown: late-night noir jazz in C minor that swings, a sneaky spy riff once you're noticed,
+ * and a mechanical synth chase, as if the city itself is hunting you.
+ */
+export const CITY: Piece = {
+  tempo: 100,
+  swing: 0.6,
+  key: 48,
+  // Cm7, A flat major 7, Fm7, G7
+  chords: [
+    { root: 0, minor: true, seventh: 10 },
+    { root: -4, minor: false, seventh: 11 },
+    { root: 5, minor: true, seventh: 10 },
+    { root: 7, minor: false, seventh: 10 },
+  ],
+  parts: [
+    // Calm: a walking bass, brushes and electric piano.
+    { instrument: 'walk', layer: 'calm', until: 'chased', pattern: ['0---5---1---2---', '0---2---3---7---', '0---1---2---5---', '0---1---2---7---'], octave: -1, volume: 0.24 },
+    { instrument: 'brush', layer: 'calm', until: 'chased', pattern: ['..o.x.o...o.x.o.'], volume: 0.05 },
+    { instrument: 'epiano', layer: 'calm', until: 'chased', pattern: ['x-----x---------', '..x-----........', 'x-----x---------', '......x---..x---'], volume: 0.045 },
+    // Noticed: a creeping spy riff on a low twangy guitar, snaps and a ticking hi-hat.
+    { instrument: 'twang', layer: 'noticed', pattern: ['a.a.b.c.b.a...g.', 'a.a.b.c.d.c.b...'], octave: 0, volume: 0.13 },
+    { instrument: 'snap', layer: 'noticed', until: 'chased', pattern: ['....x.......x...'], volume: 0.12 },
+    { instrument: 'hat', layer: 'noticed', until: 'chased', pattern: ['o.o.o.o.o.o.o.o.'], volume: 0.035 },
+    // Chased: a pulsing synth bass, electronic drums, stabs and a rising alarm.
+    { instrument: 'arp', layer: 'chased', straight: true, pattern: ['0303020303020302', '0303020303020403'], octave: -1, volume: 0.13 },
+    { instrument: 'kick', layer: 'chased', straight: true, pattern: ['x...x...x...x.x.'], volume: 0.36 },
+    { instrument: 'clap', layer: 'chased', straight: true, pattern: ['....x.......x...'], volume: 0.13 },
+    { instrument: 'hat', layer: 'chased', straight: true, pattern: ['xoxoxoxoxoxoxoxo'], volume: 0.04 },
+    { instrument: 'stab', layer: 'chased', straight: true, pattern: ['x.....x.....x...', 'x..x..x.........'], volume: 0.06 },
+    { instrument: 'synth', layer: 'chased', straight: true, pattern: ['2-------3-------', '1-------2-------', '1-------2-------', '2---3---5---3---'], octave: 1, volume: 0.045 },
+    { instrument: 'tom', layer: 'chased', straight: true, pattern: ['................', '................', '................', '........0.1.2233'], volume: 0.28 },
+    { instrument: 'crash', layer: 'chased', straight: true, pattern: ['x...............', '................', '................', '................'], volume: 0.08 },
+  ],
+  lead: [
+    [0, 7, 4],
+    [4, 10, 4],
+    [8, 12, 8],
+    [16, 8, 6],
+    [22, 7, 2],
+    [24, 3, 8],
+    [32, 5, 6],
+    [38, 3, 2],
+    [40, 0, 8],
+    [48, -1, 4],
+    [52, 2, 4],
+    [56, 7, 8],
+  ],
+  leadEvery: 2,
+  leadVolume: 0.06,
   leadOctave: 1,
 };
 

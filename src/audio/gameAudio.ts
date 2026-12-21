@@ -10,9 +10,10 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { DESERT, MUSIC, VALLEY, type Piece } from '../config/music';
+import { CITY, DESERT, MUSIC, VALLEY, type Piece } from '../config/music';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
+import { createCityNight } from './cityNight';
 import { createMusic, type Intensity } from './music';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
@@ -24,14 +25,15 @@ type Parts = {
   crickets: ReturnType<typeof createCrickets>;
   breeze: ReturnType<typeof createWind>;
   country: ReturnType<typeof createCountryNight>;
+  city: ReturnType<typeof createCityNight>;
   sirens: Array<ReturnType<typeof createSiren>>;
   /** The piece playing now, and every piece made so far. */
   music: ReturnType<typeof createMusic>;
   pieces: Map<Piece, ReturnType<typeof createMusic>>;
 };
 
-/** Each land's music. The city has none of its own yet. */
-const PIECES: Record<Biome, Piece> = { desert: DESERT, rural: VALLEY, urban: DESERT };
+/** Each land's music. */
+const PIECES: Record<Biome, Piece> = { desert: DESERT, rural: VALLEY, urban: CITY };
 
 /** Turns what happens in the game into sound. Only reads the simulation; it never changes it. */
 export function createGameAudio(engine: SoundEngine) {
@@ -47,6 +49,7 @@ export function createGameAudio(engine: SoundEngine) {
       crickets: createCrickets(ctx, air),
       breeze: createWind(ctx, air, 'breeze'),
       country: createCountryNight(ctx, air),
+      city: createCityNight(ctx, air),
       sirens: [],
       music: createMusic(ctx, engine.music!, DESERT),
       pieces: new Map(),
@@ -169,6 +172,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.crickets.set(false, 0);
       parts.breeze.set(false);
       parts.country.set(false, 0);
+      parts.city.set(false);
     },
     /** A night, `active` while it is being played (not while a card is up). */
     night(sim: GameSim, active: boolean): void {
@@ -189,6 +193,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.wind.set(land !== 'rural');
       parts.breeze.set(land === 'rural');
       parts.country.set(land === 'rural', sim.progress);
+      parts.city.set(land === 'urban');
       parts.crickets.set(land !== 'urban', sim.progress);
       // The land's own music, picking up at the same intensity.
       const piece = PIECES[land];
@@ -221,6 +226,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.crickets.set(false, 1);
       parts.breeze.set(false);
       parts.country.set(false, 1);
+      parts.city.set(false);
     },
     /** A card is up: the engine sounds stop and the air carries on more quietly. */
     pause(): void {

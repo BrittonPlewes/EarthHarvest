@@ -110,6 +110,22 @@ export const SOUNDS = {
     /** How much sooner they bark when someone screams or gasps nearby. */
     roused: 0.25,
   },
+  /** The city at night: a low roar of traffic, and things now and then (seconds between each, give or take half). */
+  city: {
+    roar: 0.09,
+    roarTone: 260,
+    neon: 0.006,
+    carVolume: 0.08,
+    carGap: 9,
+    sirenVolume: 0.025,
+    sirenGap: 45,
+    hornVolume: 0.03,
+    hornGap: 25,
+    pigeonVolume: 0.04,
+    pigeonGap: 14,
+    trainVolume: 0.06,
+    trainGap: 70,
+  },
   /** Crickets, each chirping on its own, quieter as dawn comes. */
   crickets: {
     count: 4,

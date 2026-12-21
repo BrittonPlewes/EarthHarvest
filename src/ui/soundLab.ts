@@ -2,8 +2,9 @@ import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
 import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
-import { DESERT, VALLEY } from '../config/music';
+import { CITY, DESERT, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
+import { createCityNight } from '../audio/cityNight';
 import { createMusic, type Intensity } from '../audio/music';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
 
@@ -53,6 +54,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="checkbox" data-music> Play</label>
         <label><input type="radio" name="piece" value="desert" checked> Desert</label>
         <label><input type="radio" name="piece" value="valley"> Valley</label>
+        <label><input type="radio" name="piece" value="city"> City</label>
         ${['Calm', 'Noticed', 'Chased'].map((k, i) => `<label><input type="radio" name="intensity" value="${i}" ${i === 0 ? 'checked' : ''}> ${k}</label>`).join('')}
       </div>
       <p class="hint">Changes wait for the next bar line, as in the game.</p>
@@ -60,7 +62,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
     <section class="play">
       <h2>Play</h2>
       <div class="toggles">
-        ${['hum', 'beam', 'lift', 'wind', 'crickets', 'breeze', 'country'].map((k) => `<label><input type="checkbox" data-loop="${k}" ${k === 'hum' || k === 'wind' || k === 'crickets' ? 'checked' : ''}> ${k}</label>`).join('')}
+        ${['hum', 'beam', 'lift', 'wind', 'crickets', 'breeze', 'country', 'city'].map((k) => `<label><input type="checkbox" data-loop="${k}" ${k === 'hum' || k === 'wind' || k === 'crickets' ? 'checked' : ''}> ${k}</label>`).join('')}
         <label><input type="checkbox" data-loop="siren"> police siren</label>
         <label><input type="checkbox" data-loop="fbi"> FBI siren</label>
       </div>
@@ -144,9 +146,10 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       crickets: createCrickets(ctx, engine.ambience!),
       siren: createSiren(ctx, engine.effects!),
     };
-    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY) };
+    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY) };
     const breeze = createWind(ctx, engine.ambience!, 'breeze');
     const country = createCountryNight(ctx, engine.ambience!);
+    const city = createCityNight(ctx, engine.ambience!);
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
       requestAnimationFrame(tick);
@@ -158,6 +161,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       loops.crickets.set(on('crickets'), sim.night);
       breeze.set(on('breeze'));
       country.set(on('country'), sim.night);
+      city.set(on('city'));
       const chosen = q<HTMLInputElement>('[name="piece"]:checked').value as keyof typeof pieces;
       for (const [name, music] of Object.entries(pieces)) {
         music.play(name === chosen && q<HTMLInputElement>('[data-music]').checked);
