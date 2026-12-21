@@ -1,7 +1,7 @@
 import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
-import { playAnimal, playGasp, playScream } from '../audio/creatures';
+import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
 
 /** The one-shot sounds, by the name on their button. */
@@ -9,6 +9,7 @@ const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
   Capture: playCapture,
   Drop: playDrop,
   Scream: (c, o) => playScream(c, o, Math.floor(Math.random() * 1000)),
+  Yelp: (c, o) => playYelp(c, o),
   Gasp: (c, o) => playGasp(c, o, Math.floor(Math.random() * 1000)),
   Moo: (c, o) => playAnimal(c, o, 'cow'),
   Baa: (c, o) => playAnimal(c, o, 'sheep'),

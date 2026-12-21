@@ -7,7 +7,7 @@ import type { AwarenessLevel } from '../systems/npc/awareness';
 import type { RaceSim } from '../systems/race';
 import { isActive } from '../systems/vehicles';
 import { alertFor } from '../ui/hud';
-import { playAnimal, playGasp, playScream } from './creatures';
+import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
@@ -51,6 +51,9 @@ export function createGameAudio(engine: SoundEngine) {
   let held = new Set<number>();
   let lastGasp = 0;
   let lastChord = -10;
+  let lastYelp = -100;
+  /** A person (not an animal) left the beam this frame without being taken aboard. */
+  let personLost = false;
 
   /** Screams and gasps from people, noises from animals, sirens from cars. */
   const listen = (sim: GameSim, ctx: AudioContext, p: Parts): void => {
@@ -71,6 +74,12 @@ export function createGameAudio(engine: SoundEngine) {
       const species = getArchetype(item.npc.archetype).species;
       if (species) playAnimal(ctx, fx, species);
       else playScream(ctx, fx, item.id);
+    }
+    personLost = false;
+    for (const id of held) {
+      if (nowHeld.has(id)) continue;
+      const item = sim.items.find((i) => i.id === id);
+      if (item?.kind === 'person' && !getArchetype(item.npc.archetype).species) personLost = true;
     }
     held = nowHeld;
     // Panicking nearby.
@@ -163,6 +172,10 @@ export function createGameAudio(engine: SoundEngine) {
             break;
           case 'dropped':
             playDrop(ctx, fx);
+            if (personLost && ctx.currentTime - lastYelp > tuning.voice.yelpEvery && Math.random() < tuning.voice.yelpChance) {
+              lastYelp = ctx.currentTime;
+              playYelp(ctx, fx, ctx.currentTime + 0.1);
+            }
             break;
           case 'shot-fired':
             playShot(ctx, fx);

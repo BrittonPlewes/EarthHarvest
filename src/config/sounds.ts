@@ -101,6 +101,10 @@ export const SOUNDS = {
     /** Only people this close are heard gasping, at most one every `gaspEvery` seconds. */
     hearing: 55,
     gaspEvery: 0.35,
+    /** Now and then someone dropped from the beam gives a classic movie yelp, at most once every `yelpEvery` seconds. */
+    yelpChance: 0.2,
+    yelpEvery: 20,
+    yelpVolume: 0.16,
   },
   /** Livestock: heard when lifted, and when they panic nearby. */
   animals: {

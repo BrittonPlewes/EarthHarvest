@@ -48,6 +48,36 @@ export function playScream(ctx: AudioContext, out: AudioNode, seed: number, at =
   mouth(ctx, breathLevel, level, at, sec, VOWELS.a);
 }
 
+/**
+ * Dropped from the beam, now and then: the stock movie yelp. Two short rising cries and a long one
+ * that breaks and falls away, "ah-AH-aaaahh". Always the same voice, as the joke needs.
+ */
+export function playYelp(ctx: AudioContext, out: AudioNode, at = ctx.currentTime): void {
+  const v = tuning.voice;
+  const f0 = 330;
+  // Start, length, pitch from and to (as multiples of f0), loudness.
+  const parts = [
+    [0, 0.1, 1.15, 1.6, 0.7],
+    [0.13, 0.12, 1.25, 1.75, 0.8],
+    [0.28, 0.75, 1.8, 0.95, 1],
+  ] as const;
+  for (const [start, sec, from, to, loud] of parts) {
+    const t = at + start;
+    const buzz = tone(ctx, 'sawtooth', f0 * from, t, sec);
+    buzz.frequency.linearRampToValueAtTime(f0 * Math.max(from, to) * 1.05, t + sec * 0.15);
+    buzz.frequency.exponentialRampToValueAtTime(f0 * to, t + sec);
+    // A strained wobble, wider on the long cry.
+    const vib = tone(ctx, 'sine', 9, t, sec);
+    vib.connect(gain(ctx, f0 * (sec > 0.5 ? 0.07 : 0.03))).connect(buzz.frequency);
+    const level = envelope(ctx, t, v.yelpVolume * loud, 0.015, sec);
+    level.connect(out);
+    mouth(ctx, buzz, level, t, sec, VOWELS.a, sec > 0.5 ? VOWELS.o : VOWELS.a);
+    const rasp = noiseBurst(ctx, t, sec);
+    rasp.connect(gain(ctx, 0.35));
+    mouth(ctx, rasp, level, t, sec, VOWELS.a);
+  }
+}
+
 /** Panicking: a sharp breath in, "hhuh!". */
 export function playGasp(ctx: AudioContext, out: AudioNode, seed: number, at = ctx.currentTime): void {
   const v = tuning.voice;
