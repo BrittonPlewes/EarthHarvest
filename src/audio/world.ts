@@ -101,7 +101,7 @@ export function playChord(ctx: AudioContext, out: AudioNode, at = ctx.currentTim
   }
 }
 
-/** One siren: police wail slowly, the FBI yelps quickly. Set each frame with how close and to which side. */
+/** One siren, a two-tone nee-naw: slower for the police, quicker for the FBI. Set each frame with how close and to which side. */
 export function createSiren(ctx: AudioContext, out: AudioNode) {
   const s = tuning.siren;
   const o = osc(ctx, 'square', s.low);
@@ -118,8 +118,8 @@ export function createSiren(ctx: AudioContext, out: AudioNode) {
       const now = ctx.currentTime;
       phase = (phase + (now - last) / (fast ? t.fbiCycle : t.cycle)) % 1;
       last = now;
-      const up = fast ? (phase < 0.5 ? 1 : 0) : 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
-      glide(o.frequency, t.low + (t.high - t.low) * up, ctx, fast ? 0.03 : 0.08);
+      // Nee-naw: the high note, then the low one.
+      glide(o.frequency, phase < 0.5 ? t.high : t.low, ctx, 0.02);
       glide(level.gain, t.volume * near ** t.falloff, ctx, 0.15);
       glide(pan.pan, Math.max(-1, Math.min(1, side)) * 0.8, ctx, 0.15);
     },

@@ -172,13 +172,13 @@ export const SOUNDS = {
     oink: 160,
     cluck: 950,
   },
-  /** Police sirens: a rising and falling wail, louder and to one side as they come closer. */
+  /** Sirens: a British two-tone "nee-naw", to one side and only loud once they are close. */
   siren: {
-    low: 620,
-    high: 1250,
-    /** Seconds for one rise and fall. The FBI's is quicker. */
-    cycle: 1.6,
-    fbiCycle: 0.45,
+    low: 690,
+    high: 920,
+    /** Seconds for one nee and one naw. The FBI's is quicker. */
+    cycle: 1.1,
+    fbiCycle: 0.6,
     volume: 0.08,
     /** Heard from this far away, in meters. */
     reach: 110,

@@ -54,10 +54,12 @@ export function createCityNight(ctx: AudioContext, out: AudioNode) {
   const siren = (at: number): void => {
     const c = tuning.city;
     const sec = around(5, 8);
-    const o = tone(ctx, 'triangle', 700, at, sec);
-    for (let t = 0; t < sec; t += 1.6) {
-      o.frequency.linearRampToValueAtTime(1150, at + t + 0.8);
-      o.frequency.linearRampToValueAtTime(700, at + t + 1.6);
+    // The same nee-naw as the police, far off.
+    const s = tuning.siren;
+    const o = tone(ctx, 'triangle', s.high, at, sec);
+    for (let t = 0; t < sec; t += s.cycle) {
+      o.frequency.setTargetAtTime(s.high, at + t, 0.01);
+      o.frequency.setTargetAtTime(s.low, at + t + s.cycle / 2, 0.01);
     }
     const loud = gain(ctx, 0);
     loud.gain.setValueAtTime(0, at);
