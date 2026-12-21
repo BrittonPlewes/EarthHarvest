@@ -54,7 +54,7 @@ export function playScream(ctx: AudioContext, out: AudioNode, seed: number, at =
  */
 export function playYelp(ctx: AudioContext, out: AudioNode, at = ctx.currentTime): void {
   const v = tuning.voice;
-  const f0 = 330;
+  const f0 = v.yelpPitch;
   // Start, length, pitch from and to (as multiples of f0), loudness.
   const parts = [
     [0, 0.1, 1.15, 1.6, 0.7],

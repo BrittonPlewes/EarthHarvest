@@ -105,6 +105,8 @@ export const SOUNDS = {
     yelpChance: 0.2,
     yelpEvery: 20,
     yelpVolume: 0.16,
+    /** The yelp's starting pitch; its cries climb to almost twice this. */
+    yelpPitch: 540,
   },
   /** Livestock: heard when lifted, and when they panic nearby. */
   animals: {
