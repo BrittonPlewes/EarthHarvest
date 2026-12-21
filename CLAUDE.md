@@ -54,6 +54,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Stings (`src/audio/stings.ts`, on the music group): a fanfare when a night is won, a cartoon "wah-wah-wahhh" when shot down (the night's music stops behind the result), a three-note chime when the quota is met and a ding for a request (the music dips under both), and a drum fill into a final chord at the end of the race. The sound plan is complete; later ideas can be new entries in `SOUNDS` and new pieces in `src/config/music.ts`.
 - Only the lamps nearest the ship use real lights (`VIEW.maxLamps`: 6, or 3 on phones), so levels can have as many lamps as they like.
 - Speed on phones: simpler crops without shadows, shadows redrawn every other frame, and a resolution that goes down by itself when frames take too long (`src/render/sharpness.ts`, `SHARPNESS`). Britton's test phone is a Pixel 4a. `?debug` shows frames per second and the sharpness.
+- `prompts.md` is a transcript of every prompt from Britton, in order. Add each new prompt to the end of it, word for word, under its date.
 - Working locally in `E:\Projects\UFOHarvest`. The repository is on GitHub at https://github.com/BrittonPlewes/EarthHarvest (`origin`, branch `main`). Commit locally as you go, and push only when Britton asks. Every push to `main` is published to GitHub Pages (https://brittonplewes.github.io/EarthHarvest/) by `.github/workflows/pages.yml`; the build uses relative paths (`base: './'`), so it works from that sub-folder.
 
 ## Core loop
