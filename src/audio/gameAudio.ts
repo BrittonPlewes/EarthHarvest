@@ -1,6 +1,6 @@
 import { getArchetype } from '../config/npcs';
 import { getPursuer } from '../config/pursuers';
-import { RACE } from '../config/race';
+import { RACE, RACE_MUSIC } from '../config/race';
 import type { SimEvent } from '../core/events';
 import type { GameSim } from '../core/sim';
 import type { AwarenessLevel } from '../systems/npc/awareness';
@@ -229,7 +229,7 @@ export function createGameAudio(engine: SoundEngine) {
       if (!parts) return;
       engine.setPaused(false);
       if (engine.ctx) use(engine.ctx, parts, RACE_PIECE);
-      parts.music.setIntensity(0);
+      parts.music.setIntensity(race.progress >= RACE_MUSIC.final ? 2 : race.progress >= RACE_MUSIC.building ? 1 : 0);
       parts.music.play(true);
       parts.music.update();
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));

@@ -329,7 +329,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     shade.connect(level).connect(levels[current]!);
     for (const n of [...chordTones(chord), 12]) {
       for (const detune of [-7, 7]) {
-        const o = tone(ctx, 'sawtooth', hz(piece.key + chord.root + n), at, sec + 0.45);
+        const o = tone(ctx, 'sawtooth', hz(key + chord.root + n), at, sec + 0.45);
         o.detune.value = detune + around(-2, 2);
         o.connect(shade);
       }
@@ -345,7 +345,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     shade.connect(envelope(ctx, at, loud, 0.015, 0.4)).connect(levels[current]!);
     for (const n of [-12, 0, chord.minor ? 3 : 4, 7]) {
       for (const detune of [-10, 10]) {
-        const o = tone(ctx, 'sawtooth', hz(piece.key + chord.root + n), at, 0.45);
+        const o = tone(ctx, 'sawtooth', hz(key + chord.root + n), at, 0.45);
         o.detune.value = detune;
         o.connect(shade);
       }
@@ -365,7 +365,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     trem.connect(level).connect(levels[current]!);
     for (const n of chordTones(chord)) {
       for (const [mult, share] of [[1, 1], [2, 0.45], [3, 0.2]] as const) {
-        tone(ctx, 'sine', hz(piece.key + chord.root + n) * mult, at, sec + 0.35).connect(gain(ctx, share)).connect(trem);
+        tone(ctx, 'sine', hz(key + chord.root + n) * mult, at, sec + 0.35).connect(gain(ctx, share)).connect(trem);
       }
     }
   };
@@ -375,7 +375,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     shade.connect(envelope(ctx, at, loud, 0.005, 0.1)).connect(levels[current]!);
     [0, chord.minor ? 3 : 4, 7, 12].forEach((n, k) => {
       const t = at + k * 0.008;
-      tone(ctx, 'triangle', hz(piece.key + 12 + chord.root + n), t, 0.14).connect(shade);
+      tone(ctx, 'triangle', hz(key + 12 + chord.root + n), t, 0.14).connect(shade);
     });
   };
 
@@ -386,6 +386,8 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
   let next = 0;
   let playing = false;
   let intensity: Intensity = 0;
+  /** The key, raised at a bar line when the piece asks for it at this intensity. */
+  let key = piece.key;
   const on = (layer: Layer, until: Layer | undefined, level: Intensity): boolean =>
     LAYERS.indexOf(layer) <= level && (until === undefined || LAYERS.indexOf(until) > level);
 
@@ -406,7 +408,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     tone(ctx, 'sine', 4.5, at, sec * 1.5).connect(gain(ctx, 0.2)).connect(trem.gain);
     trem.connect(level).connect(levels[current]!);
     for (const n of chordTones(chord)) {
-      const f = hz(piece.key + 12 + chord.root + (n > 9 ? n - 12 : n));
+      const f = hz(key + 12 + chord.root + (n > 9 ? n - 12 : n));
       tone(ctx, 'sine', f, at, sec * 1.5).connect(trem);
       // The tine: a quick bright partial on top.
       tone(ctx, 'sine', f * 7, at, 0.2).connect(envelope(ctx, at, 0.12, 0.002, 0.15)).connect(trem);
@@ -417,7 +419,10 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     const barInLoop = Math.floor(s / perBar) % bars;
     const inBar = s % perBar;
     const chord = piece.chords[barInLoop]!;
-    if (inBar === 0) applyLayers(at, MUSIC.fadeBars * stepSec * perBar);
+    if (inBar === 0) {
+      applyLayers(at, MUSIC.fadeBars * stepSec * perBar);
+      key = piece.key + (piece.raise?.[intensity] ?? 0);
+    }
     piece.parts.forEach((part, i) => {
       // Parts that can't be heard now, or after the next change, are left out.
       if (!on(part.layer, part.until, intensity) && levels[i]!.gain.value < 0.01) return;
@@ -438,7 +443,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
       if (part.instrument === 'tom') return play.tom(when, Number(ch), 0, part.volume);
       const digit = Number(ch);
       const letter = letterNote(ch);
-      const midi = piece.key + octave + (letter ?? (Number.isNaN(digit) ? 0 : chordNote(chord, digit)));
+      const midi = key + octave + (letter ?? (Number.isNaN(digit) ? 0 : chordNote(chord, digit)));
       const loud = ch === 'o' ? part.volume * 0.5 : part.volume;
       play[part.instrument](when, midi, length * stepSec, loud);
     });
@@ -447,7 +452,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     if (loop % piece.leadEvery === 0) {
       const inLoop = s % loopSteps;
       for (const [start, semis, length] of piece.lead) {
-        if (start === inLoop) theremin.note(at, piece.key + piece.leadOctave * 12 + semis, length * stepSec, piece.leadVolume);
+        if (start === inLoop) theremin.note(at, key + piece.leadOctave * 12 + semis, length * stepSec, piece.leadVolume);
       }
     }
   };

@@ -83,6 +83,8 @@ export interface Piece {
   leadVolume: number;
   /** The lead's octave shift from the key note. */
   leadOctave: number;
+  /** Semitones to raise the key by at each intensity (calm, noticed, chased), for a lift near the end. */
+  raise?: readonly number[];
 }
 
 /** Desert nights: a sparse spaghetti-western shuffle in D minor, with a theremin from outer space. */
@@ -363,13 +365,22 @@ export const RACE_PIECE: Piece = {
     { instrument: 'clap', layer: 'calm', pattern: ['....x.......x...'], volume: 0.08 },
     { instrument: 'hat', layer: 'calm', pattern: ['xoxoxoxoxoxoxoxo'], volume: 0.035 },
     { instrument: 'arp', layer: 'calm', pattern: ['0303030303030303', '0303030303030303', '0303030303030303', '0303030302020404'], octave: -1, volume: 0.12 },
-    { instrument: 'heavyBass', layer: 'calm', pattern: ['0-------........', '0-------........', '0-------........', '0-------0---4---'], octave: -1, volume: 0.1 },
+    { instrument: 'heavyBass', layer: 'calm', until: 'chased', pattern: ['0-------........', '0-------........', '0-------........', '0-------0---4---'], octave: -1, volume: 0.1 },
     { instrument: 'stab', layer: 'calm', pattern: ['..x...x...x..x..'], volume: 0.045 },
     { instrument: 'pluck', layer: 'calm', pattern: ['0123012301230123'], octave: 1, volume: 0.05 },
     { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], volume: 0.03 },
     { instrument: 'tom', layer: 'calm', pattern: ['................', '................', '................', '................', '................', '................', '................', '........0.1.2233'], volume: 0.28 },
-    { instrument: 'crash', layer: 'calm', pattern: ['x...............', '................', '................', '................'], volume: 0.08 },
+    { instrument: 'crash', layer: 'calm', until: 'chased', pattern: ['x...............', '................', '................', '................'], volume: 0.08 },
+    // Past halfway: a synth alarm line and a busier snare.
+    { instrument: 'synth', layer: 'noticed', pattern: ['2-------3-------', '1-------2-------', '1-------2-------', '2---3---5---3---'], octave: 1, volume: 0.035 },
+    { instrument: 'snare', layer: 'noticed', pattern: ['..o...o...o...o.'], volume: 0.1 },
+    // The final stretch: the key goes up a step, the bass drives in eighths, crashes every two bars, an organ, a snare roll.
+    { instrument: 'heavyBass', layer: 'chased', pattern: ['0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.0.0.', '0.0.0.0.3.3.4.4.'], octave: -1, volume: 0.12 },
+    { instrument: 'crash', layer: 'chased', pattern: ['x...............', '................'], volume: 0.08 },
+    { instrument: 'organ', layer: 'chased', pattern: ['x---------------'], volume: 0.02 },
+    { instrument: 'bigSnare', layer: 'chased', pattern: ['................', '................', '................', '................', '................', '................', '................', '........xxxxxxxx'], volume: 0.1 },
   ],
+  raise: [0, 0, 2],
   lead: [...DESERT.lead, ...DESERT.lead.map(([start, semis, length]) => [start + 64, semis, length] as const)],
   leadEvery: 1,
   leadVolume: 0.065,

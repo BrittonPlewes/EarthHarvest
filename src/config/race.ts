@@ -4,6 +4,9 @@ import type { SceneryKind } from './props';
  * The dash along the road between two nights. Distances are along the road (`s`), sideways from its
  * middle (`x`, right is positive) and up from the asphalt (`y`).
  */
+/** How far along the road the race music steps up: past halfway, and the final stretch. */
+export const RACE_MUSIC = { building: 0.5, final: 0.8 } as const;
+
 export const RACE = {
   length: 1620,
   /** Open road before the first obstacle and after the last one. */
