@@ -2,6 +2,8 @@
 
 A cartoony 3D browser game for PC and phones. You fly a small saucer for the hive. Each night you come down to Earth and lift people, cows, crates and anything else not bolted down with your tractor beam. Then you bring them back to the mothership before the sun comes up. Stay in the dark: the locals call the police, the farmers have shotguns, and the FBI is never far behind.
 
+**[Play it in your browser](https://brittonplewes.github.io/EarthHarvest/)**, on a computer or a phone.
+
 ![The saucer above the Earth, with the hive's first transmission](docs/screenshots/opening.jpg)
 
 | | |
@@ -43,6 +45,8 @@ npm run dev:phone    # also reachable from a phone on the same network
 npm test             # unit tests
 npm run build        # production build in dist/
 ```
+
+Every push to `main` is built, tested and published to GitHub Pages by `.github/workflows/pages.yml`.
 
 A few things you can add to the address for testing:
 

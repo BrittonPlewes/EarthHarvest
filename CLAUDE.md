@@ -42,7 +42,7 @@ This is an open-ended hobby project. New ideas get added over time, so keep syst
 - Next: Phase 8, step 2: breaking holes in roofs to reach people hiding inside. Then the military and the Men in Black. A round of balancing at some point.
 - Only the lamps nearest the ship use real lights (`VIEW.maxLamps`: 6, or 3 on phones), so levels can have as many lamps as they like.
 - Speed on phones: simpler crops without shadows, shadows redrawn every other frame, and a resolution that goes down by itself when frames take too long (`src/render/sharpness.ts`, `SHARPNESS`). Britton's test phone is a Pixel 4a. `?debug` shows frames per second and the sharpness.
-- Working locally in `E:\Projects\UFOHarvest`. The repository is on GitHub at https://github.com/BrittonPlewes/EarthHarvest (`origin`, branch `main`). Commit locally as you go, and push only when Britton asks.
+- Working locally in `E:\Projects\UFOHarvest`. The repository is on GitHub at https://github.com/BrittonPlewes/EarthHarvest (`origin`, branch `main`). Commit locally as you go, and push only when Britton asks. Every push to `main` is published to GitHub Pages (https://brittonplewes.github.io/EarthHarvest/) by `.github/workflows/pages.yml`; the build uses relative paths (`base: './'`), so it works from that sub-folder.
 
 ## Core loop
 
