@@ -15,7 +15,7 @@ import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createCityNight } from './cityNight';
-import { createStage } from './festival';
+import { createCrowd, createStage } from './festival';
 import { glide } from './nodes';
 import { createMusic, type Intensity } from './music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from './stings';
@@ -33,6 +33,8 @@ type Parts = {
   sirens: Array<ReturnType<typeof createSiren>>;
   /** The festival's stage, and how far the night's music steps back for it. */
   stage: ReturnType<typeof createStage>;
+  /** The rodeo's stands. */
+  crowd: ReturnType<typeof createCrowd>;
   dip: GainNode;
   /** The piece playing now, and every piece made so far. */
   music: ReturnType<typeof createMusic>;
@@ -61,6 +63,7 @@ export function createGameAudio(engine: SoundEngine) {
       city: createCityNight(ctx, air),
       sirens: [],
       stage: createStage(ctx, engine.music!),
+      crowd: createCrowd(ctx, air),
       dip,
       music: createMusic(ctx, dip, DESERT),
       pieces: new Map(),
@@ -73,6 +76,7 @@ export function createGameAudio(engine: SoundEngine) {
   /** No festival here. */
   const quietStage = (p: Parts, ctx: AudioContext | null): void => {
     p.stage.set(false, 0, 0);
+    p.crowd.set(false, 0, 0);
     if (ctx) glide(p.dip.gain, 1, ctx, 0.5);
   };
   /** The stage of a festival, while it stands, and how close the ship is to it (0 to 1). */
@@ -172,14 +176,20 @@ export function createGameAudio(engine: SoundEngine) {
     for (const item of sim.beam.held) {
       nowHeld.add(item.id);
       if (held.has(item.id) || item.kind !== 'person') continue;
-      const species = getArchetype(item.npc.archetype).species;
+      const { species, rider } = getArchetype(item.npc.archetype);
       if (species) playAnimal(ctx, fx, species);
-      else playScream(ctx, fx, item.id);
+      if (!species || rider) playScream(ctx, fx, item.id);
       // The crowd at the festival thinks it's part of the show.
       const stage = stageOf(sim);
       if (stage && now - lastCheer > 4 && Math.hypot(item.pos.x - stage.at.x, item.pos.z - stage.at.z) < tuning.stage.cheerRange) {
         lastCheer = now;
         p.stage.cheer();
+      }
+      // So does the crowd at the rodeo.
+      const rodeo = sim.layout.rodeo;
+      if (rodeo && now - lastCheer > 4 && Math.hypot(item.pos.x - rodeo.x, item.pos.z - rodeo.z) < tuning.crowd.cheerRange) {
+        lastCheer = now;
+        p.crowd.cheer();
       }
     }
     personLost = false;
@@ -264,6 +274,11 @@ export function createGameAudio(engine: SoundEngine) {
         parts.stage.set(true, stage.near, (stage.at.x - ship.pos.x) / 40);
         glide(parts.dip.gain, 1 - tuning.stage.dip * stage.near ** 1.5, engine.ctx, 0.5);
       } else quietStage(parts, engine.ctx);
+      const rodeo = sim.layout.rodeo;
+      if (rodeo) {
+        const d = Math.hypot(rodeo.x - ship.pos.x, rodeo.z - ship.pos.z);
+        parts.crowd.set(true, Math.max(0, 1 - d / tuning.crowd.reach), (rodeo.x - ship.pos.x) / 40);
+      }
       // The land's own music, picking up at the same intensity.
       use(engine.ctx, parts, PIECES[land]);
       if (sim === endedNight) {

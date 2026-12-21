@@ -115,6 +115,15 @@ export const SOUNDS = {
     /** The crowd cheers when someone is taken up within this far of the stage. */
     cheerRange: 30,
   },
+  /** The crowd in a rodeo's stands: a murmur, and cheers. */
+  crowd: {
+    volume: 0.5,
+    reach: 90,
+    cheer: 0.6,
+    cheerGap: 9,
+    /** Cheers when someone is taken up within this far of the middle of the ring. */
+    cheerRange: 40,
+  },
   /** An owl in the woods: hoo, hoo-hoo. */
   owl: {
     pitch: 390,
@@ -188,6 +197,8 @@ export const SOUNDS = {
     baaLength: 0.7,
     oink: 160,
     cluck: 950,
+    neigh: 620,
+    neighLength: 1.1,
   },
   /** Sirens: a British two-tone "nee-naw", to one side and only loud once they are close. */
   siren: {

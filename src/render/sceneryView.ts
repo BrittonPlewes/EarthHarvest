@@ -19,6 +19,7 @@ import { cactus, campfire, diner, dinerRemains, donutSign, fuelPump, fuelPumpRem
 import { loft } from './models/shapes';
 import { camperVan, flowerVan, truck } from './models/vehicles';
 import { effigy, stage, trailer } from './models/festival';
+import { floodlight } from './models/rodeo';
 import { rockMaterial } from './surfaces';
 import type { ViewArea } from './viewArea';
 
@@ -26,7 +27,7 @@ import type { ViewArea } from './viewArea';
 const rock = (): THREE.BufferGeometry => merged([boulder(1, at(0, 0.35, 0, 0.3, 0.4, 0, 1.05, 0.85, 0.95)), boulder(2, at(0.85, 0.12, 0.4, 0, 1, 0.5, 0.5))]);
 
 export const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
-  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire, trailer, stage, effigy,
+  cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire, trailer, stage, effigy, floodlight,
   oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
   brownstone, cornerShop, warehouse, cinema, apartments, hotel, officeTower, glassTower, trafficLight, hydrant, bench, foodCart,
 };
@@ -58,7 +59,7 @@ interface Placed {
 /** How a wreck is made out of the original model. Kinds in `REMAINS` get a new model instead. */
 function wreckPose(kind: SceneryKind): THREE.Matrix4 {
   if (kind === 'tent' || kind === 'tepee' || kind === 'fence') return at(0, 0, 0, 0, 0.3, 0, 1.15, 0.16, 1.15); // flattened
-  if (kind === 'donutSign' || kind === 'lampPost' || kind === 'streetLamp') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
+  if (kind === 'donutSign' || kind === 'lampPost' || kind === 'streetLamp' || kind === 'floodlight') return at(0, 0.5, 0, Math.PI / 2 - 0.04); // toppled
   return at(0, -0.1, 0, 0, 0, 0.06, 1.06, 0.62, 0.98); // squashed
 }
 

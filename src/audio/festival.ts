@@ -11,6 +11,78 @@ const CHORDS = [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]];
 /** Where the bass plays in a bar: on the offbeats, house style. */
 const BASS = 'x.x.x.x.x.x.x.x.'.split('').map((c, i) => (c === 'x' && i % 4 !== 0 ? 1 : 0));
 
+/** A crowd cheering: a roar that swells and fades, and a few voices whooping on top. */
+function crowdCheer(ctx: AudioContext, out: AudioNode, hiss: (at: number, sec: number) => AudioNode, at: number, loud: number, size: number): void {
+  hiss(at, 3).connect(filter(ctx, 'bandpass', 1100, 0.6)).connect(envelope(ctx, at, loud, 0.5, 2.4)).connect(out);
+  const voices = Math.round(3 + size * 4);
+  for (let i = 0; i < voices; i++) {
+    const when = at + around(0, 1.2);
+    const pitch = around(420, 900);
+    const o = tone(ctx, 'triangle', pitch, when, 0.8);
+    o.frequency.linearRampToValueAtTime(pitch * around(1.3, 1.7), when + 0.25);
+    o.frequency.exponentialRampToValueAtTime(pitch * 0.8, when + 0.75);
+    const side = ctx.createStereoPanner();
+    side.pan.value = around(-0.6, 0.6);
+    o.connect(filter(ctx, 'bandpass', pitch * 2, 2)).connect(envelope(ctx, when, loud * 0.5, 0.05, 0.7)).connect(side).connect(out);
+  }
+}
+
+/** Noise that can be started anywhere in one shared buffer. */
+function hisser(ctx: AudioContext): (at: number, sec: number) => AudioBufferSourceNode {
+  const noise = noiseBuffer(ctx);
+  return (at, sec) => {
+    const n = ctx.createBufferSource();
+    n.buffer = noise;
+    n.loop = true;
+    n.start(at, Math.random() * 1.5);
+    n.stop(at + sec + 0.05);
+    return n;
+  };
+}
+
+/**
+ * A crowd in the stands, like at the rodeo: a steady murmur that carries, and cheers now and then.
+ * Set every frame.
+ */
+export function createCrowd(ctx: AudioContext, out: AudioNode) {
+  const t = () => tuning.crowd;
+  const level = gain(ctx, 0);
+  const pan = ctx.createStereoPanner();
+  level.connect(pan).connect(out);
+  const hiss = hisser(ctx);
+  // The murmur: voices blurred together, rising and falling.
+  const murmur = ctx.createBufferSource();
+  murmur.buffer = noiseBuffer(ctx);
+  murmur.loop = true;
+  const swell = gain(ctx, 0.7);
+  const wave = ctx.createOscillator();
+  wave.frequency.value = 0.23;
+  wave.connect(gain(ctx, 0.3)).connect(swell.gain);
+  murmur.connect(filter(ctx, 'bandpass', 520, 0.9)).connect(filter(ctx, 'lowpass', 1400)).connect(swell).connect(level);
+  murmur.start();
+  wave.start();
+  let playing = false;
+  let cheerAt = 0;
+  return {
+    set(on: boolean, near: number, side: number): void {
+      const c = t();
+      const now = ctx.currentTime;
+      if (on && !playing) cheerAt = now + around(c.cheerGap * 0.3, c.cheerGap);
+      playing = on;
+      glide(level.gain, on ? c.volume * Math.max(0, near) ** 1.5 : 0, ctx, 0.4);
+      glide(pan.pan, Math.max(-1, Math.min(1, side)) * 0.7, ctx, 0.3);
+      if (on && now >= cheerAt) {
+        const size = around(0.3, 0.8);
+        crowdCheer(ctx, level, hiss, now + 0.05, c.cheer * size, size);
+        cheerAt = now + around(c.cheerGap * 0.5, c.cheerGap * 1.5);
+      }
+    },
+    cheer(): void {
+      if (playing) crowdCheer(ctx, level, hiss, ctx.currentTime + 0.05, t().cheer, 1);
+    },
+  };
+}
+
 /**
  * The festival's stage: a house beat that carries across the playa, muffled from afar and clear up close,
  * and a crowd that cheers now and then. Set every frame.
@@ -21,15 +93,7 @@ export function createStage(ctx: AudioContext, out: AudioNode) {
   const muffle = filter(ctx, 'lowpass', t().muffled, 0.8);
   const pan = ctx.createStereoPanner();
   level.connect(muffle).connect(pan).connect(out);
-  const noise = noiseBuffer(ctx);
-  const hiss = (at: number, sec: number): AudioBufferSourceNode => {
-    const n = ctx.createBufferSource();
-    n.buffer = noise;
-    n.loop = true;
-    n.start(at, Math.random() * 1.5);
-    n.stop(at + sec + 0.05);
-    return n;
-  };
+  const hiss = hisser(ctx);
   const a = (semitones: number, octave = 0): number => 110 * 2 ** (semitones / 12 + octave);
 
   const kick = (at: number): void => {
@@ -59,22 +123,7 @@ export function createStage(ctx: AudioContext, out: AudioNode) {
       }
     }
   };
-  /** The crowd: a roar that swells and fades, and a few voices whooping on top. */
-  const cheer = (at: number, size: number): void => {
-    const c = t();
-    hiss(at, 3).connect(filter(ctx, 'bandpass', 1100, 0.6)).connect(envelope(ctx, at, c.cheer * size, 0.5, 2.4)).connect(level);
-    const voices = Math.round(3 + size * 4);
-    for (let i = 0; i < voices; i++) {
-      const when = at + around(0, 1.2);
-      const pitch = around(420, 900);
-      const o = tone(ctx, 'triangle', pitch, when, 0.8);
-      o.frequency.linearRampToValueAtTime(pitch * around(1.3, 1.7), when + 0.25);
-      o.frequency.exponentialRampToValueAtTime(pitch * 0.8, when + 0.75);
-      const side = ctx.createStereoPanner();
-      side.pan.value = around(-0.6, 0.6);
-      o.connect(filter(ctx, 'bandpass', pitch * 2, 2)).connect(envelope(ctx, when, c.cheer * 0.5, 0.05, 0.7)).connect(side).connect(level);
-    }
-  };
+  const cheer = (at: number, size: number): void => crowdCheer(ctx, level, hiss, at, t().cheer * size, size);
 
   let playing = false;
   let step = 0;

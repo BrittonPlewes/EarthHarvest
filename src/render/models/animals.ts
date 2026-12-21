@@ -3,7 +3,7 @@ import type { SpeciesId } from '../../config/npcs/animals';
 import { at, merged, painted } from '../geometry';
 import { CHROME, SATIN } from '../modelMaterial';
 import { noise } from '../noise';
-import { ball, bar, hose, loft, type Point } from './shapes';
+import { ball, bar, hose, loft, roundBox, type Point } from './shapes';
 
 type Geo = THREE.BufferGeometry;
 const BOTH = [-1, 1] as const;
@@ -24,6 +24,8 @@ export interface AnimalModel {
   hips: readonly Point[];
   /** How far the neck bends to reach the grass, in radians. */
   graze: number;
+  /** Where a rider sits, if it can carry one. */
+  saddle?: Point;
 }
 
 const eyes = (x: number, y: number, z: number, r: number): Geo[] =>
@@ -39,6 +41,7 @@ const cow: AnimalModel = {
   neck: [0, 0.38, 0.8],
   hips: four(0.27, -0.02, 0.58, -0.62),
   graze: 1.3,
+  saddle: [0, 0.5, 0.15],
   body: () =>
     merged([
       painted(
@@ -140,4 +143,78 @@ const chicken: AnimalModel = {
   leg: () => merged([bar([0, 0, 0], [0, -0.22, 0], 0.018, 0xffa52e), ...[-0.5, 0, 0.5].map((a) => bar([0, -0.22, 0], [Math.sin(a) * 0.1, -0.235, Math.cos(a) * 0.1], 0.016, 0xffa52e))]),
 };
 
-export const ANIMAL_MODELS: Record<SpeciesId, AnimalModel> = { cow, sheep, pig, chicken };
+const MANE = 0x3a2a22;
+
+/** A horse with a dark mane and tail. The neck is part of the head, so it bends with it. */
+const horse: AnimalModel = {
+  neck: [0, 0.22, 0.7],
+  hips: four(0.2, -0.08, 0.55, -0.55),
+  graze: 1.1,
+  saddle: [0, 0.46, 0.05],
+  body: () =>
+    merged([
+      painted(
+        loft(
+          [{ at: -0.9, w: 0.14, d: 0.16, o: 0.16 }, { at: -0.78, w: 0.3, d: 0.33, o: 0.1 }, { at: -0.3, w: 0.33, d: 0.36, o: 0.05 }, { at: 0.35, w: 0.32, d: 0.36, o: 0.06 }, { at: 0.75, w: 0.27, d: 0.34, o: 0.12 }, { at: 0.9, w: 0.14, d: 0.2, o: 0.2 }],
+          { sides: 28, along: 'z', square: 2.3, smooth: 6, crease: 1.4 },
+        ),
+        WHITE,
+      ),
+      hose([[0, 0.25, -0.86], [0, 0.12, -1.05], [0, -0.3, -1.12], [0, -0.55, -1.06]], 0.07, MANE, SATIN, 10),
+      // A saddle with a blanket under it.
+      painted(roundBox(0.62, 0.05, 0.7, 0.02), 0xb8433a, at(0, 0.4, 0.02)),
+      painted(loft([{ at: -0.26, w: 0.3, d: 0.08, o: 0.08 }, { at: 0, w: 0.33, d: 0.07 }, { at: 0.24, w: 0.26, d: 0.12, o: 0.08 }], { along: 'z', smooth: 2, square: 3 }), 0x6b4226, at(0, 0.45, 0.05), SATIN),
+    ]),
+  head: () =>
+    merged([
+      // The neck, rising forward from the shoulders.
+      painted(loft([{ at: -0.12, w: 0.17, d: 0.26 }, { at: 0.25, w: 0.14, d: 0.2, o: 0.14 }, { at: 0.62, w: 0.11, d: 0.15, o: 0.3 }], { sides: 14, smooth: 2, crease: 1.4 }), WHITE),
+      hose([[0, -0.02, -0.18], [0, 0.3, -0.04], [0, 0.66, 0.16]], 0.06, MANE, SATIN, 8),
+      painted(
+        loft([{ at: 0.18, w: 0.12, d: 0.16 }, { at: 0.35, w: 0.12, d: 0.14, o: -0.02 }, { at: 0.62, w: 0.1, d: 0.1, o: -0.08 }, { at: 0.75, w: 0.09, d: 0.08, o: -0.1 }], { along: 'z', smooth: 2, crease: 1.4 }),
+        (_x, _y, z) => (z > 0.66 ? 0x4a3c38 : WHITE),
+        at(0, 0.68, 0.12),
+      ),
+      ...BOTH.map((s) => painted(new THREE.ConeGeometry(0.045, 0.16, 7), WHITE, at(s * 0.07, 0.86, 0.3, -0.2, 0, s * -0.25))),
+      ...eyes(0.11, 0.74, 0.42, 0.028),
+      ...BOTH.map((s) => painted(ball(0.02, 6), INK, at(s * 0.045, 0.6, 0.87))),
+      // Reins.
+      hose([[0.1, 0.6, 0.72], [0.09, 0.4, 0.2], [0.05, 0.1, -0.2]], 0.012, 0x5a3a2a, SATIN, 8),
+      hose([[-0.1, 0.6, 0.72], [-0.09, 0.4, 0.2], [-0.05, 0.1, -0.2]], 0.012, 0x5a3a2a, SATIN, 8),
+    ]),
+  leg: () => leg(0.86, 0.085, HOOF),
+};
+
+export const ANIMAL_MODELS: Record<SpeciesId, AnimalModel> = { cow, sheep, pig, chicken, horse };
+
+const SKIN = [0xf2c9a0, 0xd9a274, 0xa86e48, 0x7a4a2e];
+const DENIM = 0x3d5a94;
+const HAT = 0x8a5a36;
+
+/**
+ * Somebody riding, sitting at the origin, facing +z, holding the reins with one hand and the other up in the air.
+ * `shirt` is white, to be tinted; `rest` has its own colors.
+ */
+export const RIDER = {
+  shirt: (): Geo =>
+    merged([
+      painted(loft([{ at: 0.04, w: 0.19, d: 0.13 }, { at: 0.3, w: 0.2, d: 0.13 }, { at: 0.52, w: 0.22, d: 0.13 }, { at: 0.6, w: 0.12, d: 0.08 }], { sides: 12, smooth: 1 }), WHITE),
+      bar([0.2, 0.52, 0], [0.34, 0.75, 0.05], 0.055, WHITE),
+      bar([-0.2, 0.52, 0], [-0.22, 0.32, 0.22], 0.055, WHITE),
+    ]),
+  rest: (skin: number): Geo =>
+    merged([
+      // Legs astride, down the animal's sides.
+      ...BOTH.flatMap((s) => [bar([s * 0.12, 0.05, 0], [s * 0.3, -0.12, 0.18], 0.07, DENIM), bar([s * 0.3, -0.12, 0.18], [s * 0.34, -0.5, 0.12], 0.06, DENIM), painted(roundBox(0.1, 0.1, 0.2, 0.03), 0x4a2e1e, at(s * 0.34, -0.55, 0.16))]),
+      painted(roundBox(0.3, 0.06, 0.18, 0.02), 0x5a3a2a, at(0, 0.06, 0)), // belt
+      bar([0.34, 0.75, 0.05], [0.4, 0.95, 0.06], 0.045, skin),
+      bar([-0.22, 0.32, 0.22], [-0.2, 0.3, 0.4], 0.045, skin),
+      painted(ball(0.15, 12), skin, at(0, 0.78, 0.02)),
+      painted(ball(0.05, 6), 0x5a3a2a, at(0, 0.7, 0.14)), // a moustache, of course
+      // The hat: a crown with a dent, and a brim curled up at the sides.
+      painted(loft([{ at: 0, w: 0.13, d: 0.15 }, { at: 0.13, w: 0.12, d: 0.14 }, { at: 0.16, w: 0.06, d: 0.1 }], { sides: 12, smooth: 1 }), HAT, at(0, 0.88, 0.02), SATIN),
+      painted(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 18), HAT, at(0, 0.89, 0.02, 0, 0, 0, 1, 1, 0.9)),
+      painted(new THREE.TorusGeometry(0.135, 0.02, 5, 14), 0x2a1a14, at(0, 0.9, 0.02, Math.PI / 2)),
+    ]),
+  skins: SKIN,
+};

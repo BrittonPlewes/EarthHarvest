@@ -134,6 +134,17 @@ export const HEADWEAR: Record<Headwear, () => Geo> = {
         at(0, 0.76, -0.01, -0.06),
       ),
     ]),
+  cowboyHat: () =>
+    onHead([
+      // A wide brim that curls up at the sides, and a tall crown with a dent in the top.
+      painted(
+        loft([{ at: 0, w: 0.62, d: 0.66 }, { at: 0.025, w: 0.6, d: 0.64 }, { at: 0.06, w: 0.33, d: 0.37 }, { at: 0.18, w: 0.32, d: 0.36 }, { at: 0.36, w: 0.3, d: 0.33 }, { at: 0.4, w: 0.18, d: 0.26 }], { sides: 20 }),
+        (x, y) => (y > 0.06 && y < 0.12 ? 0x2a1a14 : y < 0.04 && Math.abs(x) > 0.4 ? 0x7a4a2e : 0x8a5a36),
+        at(0, 0.76, -0.01, -0.05),
+        SATIN,
+      ),
+      ...[-1, 1].map((s) => painted(ball(0.2, 10), 0x8a5a36, at(s * 0.52, 0.84, -0.01, 0, 0, s * -0.7, 0.5, 0.12, 1.2), SATIN)),
+    ]),
 };
 
 /** Belongs on the body, except for what's held, which hangs from the right hand. */

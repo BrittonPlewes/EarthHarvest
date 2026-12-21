@@ -134,6 +134,20 @@ export function playAnimal(ctx: AudioContext, out: AudioNode, species: SpeciesId
       snort.connect(snortLevel).connect(nose);
       nose.connect(level).connect(out);
     }
+  } else if (species === 'horse') {
+    // A whinny: a high shaky cry that tumbles down, and a snort.
+    const sec = a.neighLength * around(0.85, 1.15);
+    const f0 = a.neigh * around(0.9, 1.1);
+    const buzz = tone(ctx, 'sawtooth', f0, at, sec);
+    buzz.frequency.linearRampToValueAtTime(f0 * 1.35, at + sec * 0.15);
+    buzz.frequency.exponentialRampToValueAtTime(f0 * 0.45, at + sec);
+    const shake = tone(ctx, 'sine', 13, at, sec);
+    shake.connect(gain(ctx, f0 * 0.12)).connect(buzz.frequency);
+    const level = envelope(ctx, at, a.volume, 0.05, sec);
+    level.connect(out);
+    mouth(ctx, buzz, level, at, sec, VOWELS.i, VOWELS.a);
+    const t = at + sec + 0.05;
+    noiseBurst(ctx, t, 0.25).connect(filter(ctx, 'bandpass', 900, 1.5)).connect(envelope(ctx, t, a.volume * 3, 0.01, 0.22)).connect(out);
   } else {
     // A few quick clucks.
     const clucks = 2 + Math.floor(Math.random() * 3);

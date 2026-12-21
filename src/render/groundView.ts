@@ -65,7 +65,9 @@ function meadowPainter(layout: LevelLayout, salt: number): Painter {
   return (p, height, c) => {
     const tint = fractal(p.x / 52, p.z / 52, 3, salt);
     c.copy(grass).lerp(lush, clamp01((tint - 0.46) * 3.5 + (0.4 - height))).lerp(dry, clamp01((height - 0.5) * 1.2 + (0.45 - tint) * 2.2));
-    return { gravel: trodden(layout, p, 0.5), mud: 0 };
+    // The rodeo ring and the walk in front of the stands are bare dirt.
+    const ring = layout.rodeo ? clamp01((layout.rodeo.bank.inner - dist2d(layout.rodeo, p)) / 1.5) : 0;
+    return { gravel: Math.max(ring, trodden(layout, p, 0.5)), mud: 0 };
   };
 }
 

@@ -1,6 +1,7 @@
 import type { CountrysideConfig } from './countryside';
 import type { CityConfig } from './city';
 import type { FestivalConfig } from './festival';
+import type { RodeoConfig } from './rodeo';
 import type { ResponseTier } from './heat';
 import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
@@ -42,6 +43,8 @@ export interface LevelConfig {
   city?: CityConfig;
   /** A festival on a dry lakebed. */
   festival?: FestivalConfig;
+  /** A rodeo, with stands all round. */
+  rodeo?: RodeoConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
   specials: {
@@ -293,7 +296,66 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     { heat: 0.6, pursuer: 'farmTruck', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 2 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [6, 7] },
+  reinforcements: { pursuer: 'fbiCar', nights: [6] },
+};
+
+/** The last valley night: the county rodeo, with everyone in the stands and riders in the ring. */
+export const RODEO_LEVEL: LevelConfig = {
+  name: 'The county rodeo',
+  biome: 'rural',
+  land: VALLEY_LAND,
+  durationSec: 180,
+  quota: 100,
+  halfSize: 130,
+  mothership: { x: -25, z: -25, dockRadius: 7, secPerUnload: 0.3 },
+  camps: [],
+  road: {
+    halfWidth: 4,
+    offset: [12, 45],
+    swing: [5, 10],
+    wavelength: [170, 240],
+    roster: [{ archetype: 'rodeoFan', weight: 1 }],
+    truckStop: null,
+    layBys: { count: 2, people: [1, 2] },
+  },
+  rodeo: {
+    arena: 18,
+    stands: { from: 3, depth: 7, height: 3.2, back: 5, gate: 0.75 },
+    fans: [50, 58],
+    roster: [{ archetype: 'rodeoFan', weight: 1 }],
+    horses: [3, 4],
+    bulls: [2, 3],
+    hands: [2, 3],
+    pens: { count: 2, size: [3, 4], radius: 6, roster: [{ archetype: 'cow', weight: 2 }, { archetype: 'horse', weight: 1 }] },
+    trucks: 4,
+    trailers: 3,
+    floodlights: 4,
+  },
+  strays: 6,
+  crates: { crate: 10, cargoBox: 4 },
+  specials: {
+    tanks: [{ prop: 'fuelTank', near: 'floodlight', within: 7, chance: 0.5 }],
+    meteoriteChance: 0,
+    onlookers: ['rodeoFan', 'rodeoFan'],
+    artifactChance: 0,
+    seekers: { archetype: 'ufoHunter', together: 2, groups: 0 },
+  },
+  scenery: { oak: 40, pine: 22 },
+  mesas: [],
+  rim: null,
+  clearRadius: 22,
+  roster: [
+    { archetype: 'rodeoFan', weight: 2 },
+    { archetype: 'hiker', weight: 1 },
+  ],
+  // The sheriff first. Then the ranchers fetch their guns from the trucks by the gate, and then the FBI comes.
+  response: [
+    { heat: 0.15, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.35, pursuer: 'farmTruck', count: 1 },
+    { heat: 0.55, pursuer: 'farmTruck', count: 1 },
+    { heat: 0.9, pursuer: 'fbiCar', count: 2 },
+  ],
+  reinforcements: { pursuer: 'fbiCar', nights: [] },
 };
 
 /** Streets full of people, with towers to hide behind. */
@@ -352,6 +414,7 @@ export const LANDS: readonly {
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
   { id: 'festival', fromNight: 4, level: FESTIVAL_LEVEL, places: ['The Playa'] },
   { fromNight: 5, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
+  { id: 'rodeo', fromNight: 7, level: RODEO_LEVEL, places: ['Bronco County Fairgrounds'] },
   { fromNight: 8, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
 ];
 

@@ -12,6 +12,7 @@ import { bearingTo, type Bearing } from './bearing';
 import { createArrival } from './arrival';
 import { createAnimalsView } from './animalsView';
 import { createCountrysideView } from './countrysideView';
+import { createRodeoView } from './rodeoView';
 import { isTouchDevice } from './device';
 import { createDisguiseView } from './disguiseView';
 import { createExitView } from './exitView';
@@ -207,6 +208,7 @@ export class GameRenderer {
       root,
       scenery: createSceneryView(root, sim.layout, sim.terrain, sim.seed, sim.town.structures, sim.level.biome),
       countryside: sim.level.biome === 'rural' ? createCountrysideView(root, sim.layout, sim.terrain, sim.level.halfSize, sim.seed) : null,
+      rodeo: sim.layout.rodeo ? createRodeoView(root, sim.layout.rodeo, sim.terrain) : null,
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       animals: createAnimalsView(root, sim.items, sim.terrain),

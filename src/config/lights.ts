@@ -23,6 +23,8 @@ export const LIGHTS = {
   streetLamp: { reach: 22, exposes: 0.5, lamp: { color: 0xffc46b, height: 6, power: 240 } },
   // As wide as the glow on the ground.
   campfire: { reach: 8, exposes: 0.35 },
+  // Aimed at the arena, but they light up the sky around them too.
+  floodlight: { reach: 34, exposes: 0.6, lamp: { color: 0xfff2d6, height: 10.5, power: 700 } },
   stage: { reach: 24, exposes: 0.45, lamp: { color: 0xd27bff, height: 6, power: 300, cone: false } },
   effigy: { reach: 40, exposes: 0.55, lamp: { color: 0xff8a3c, height: 6, power: 900, cone: false } },
 } as const satisfies Partial<Record<SceneryKind, LightDef>>;

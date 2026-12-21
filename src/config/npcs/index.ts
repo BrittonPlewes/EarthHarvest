@@ -1,10 +1,10 @@
 import type { GunDef } from '../pursuers';
-import { ANIMALS, type SpeciesId } from './animals';
+import { ANIMALS, MOUNTS, type SpeciesId } from './animals';
 import type { AwarenessLevel } from '../../systems/npc/awareness';
 import type { BehaviorId } from '../../systems/npc/behaviors';
 import type { StimulusId } from '../../systems/npc/stimuli';
 
-export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades' | 'hardHat' | 'beanie';
+export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades' | 'hardHat' | 'beanie' | 'cowboyHat';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
 export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase';
@@ -54,6 +54,10 @@ export interface NpcArchetype {
   turnRate?: number;
   /** Set for animals. */
   species?: SpeciesId;
+  /** An animal with somebody on its back. They come along when it is lifted. */
+  rider?: boolean;
+  /** Kicks and bucks as it goes, like a rodeo bull. */
+  bucks?: boolean;
   /** For those on four legs (or very short ones): a body that lies flat instead of standing up. */
   body?: { radius: number; halfSegment: number };
   /** How far they will run to reach a shelter. */
@@ -97,6 +101,15 @@ const PARTY: NpcArchetype['behaviors'] = {
   curious: ['greet', 'dance', 'wander'],
   suspicious: ['greet', 'dance'],
   alarmed: ['stare'],
+  aware: ['hideInShelter', 'fleeShip'],
+};
+
+/** In the stands: they cheer the riders until something stranger catches their eye. */
+const CHEERING: NpcArchetype['behaviors'] = {
+  relaxed: ['dance', 'wander'],
+  curious: ['glance', 'wander'],
+  suspicious: ['stare'],
+  alarmed: ['retreat', 'stare'],
   aware: ['hideInShelter', 'fleeShip'],
 };
 
@@ -175,6 +188,27 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [4, 10],
     behaviors: MELLOW,
     look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], pants: [0x4a6fb0, 0xc77f4a, 0x7a5aa0], scale: 1.02, build: 0.9, hair: [['long'], ['long', 'beard']], headwear: 'headband' },
+  },
+  // Out for the rodeo: cheering in the stands and standing about in the ring.
+  rodeoFan: {
+    name: 'Rodeo fan',
+    massKg: 80,
+    value: 11,
+    walkSpeed: 1.6,
+    runSpeed: 4.2,
+    senses: { ship: 0.9, beam: 1, witness: 1.1, crash: 1, crowd: 1.3 },
+    shelterRange: 40,
+    wanderRadius: 3,
+    pauseSec: [4, 12],
+    behaviors: CHEERING,
+    look: {
+      shirts: [0xc8443a, 0x3f6fb5, 0xf4efe6, 0xd9a23c, 0x8a5aa0, 0x5f8f4a],
+      pants: [0x35507f, 0x4a5f8f, 0x6a4a3a],
+      scale: 1.05,
+      build: 1.1,
+      hair: [['short'], ['ponytail'], ['long'], ['short', 'beard']],
+      headwear: 'cowboyHat',
+    },
   },
   // At the festival, and well past caring.
   reveler: {
@@ -403,6 +437,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     look: { shirts: [0x3f66c8], pants: [0x1c2748], scale: 1.08, build: 1.05, hair: [['short'], ['ponytail']], headwear: 'policeCap', gear: ['dutyBelt', 'pistol'] },
   },
   ...ANIMALS,
+  ...MOUNTS,
 };
 
 /** Shared by every person, whatever the archetype. */

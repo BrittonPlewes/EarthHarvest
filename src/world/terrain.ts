@@ -56,7 +56,29 @@ function createNoise(seed: number, spacing: number): (x: number, z: number) => n
   };
 }
 
-function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { radius: number })[], road: Road | null, land: LandForm): HeightGrid {
+/**
+ * Ground that rises in a ring around a level place, like the bank under a rodeo's stands, and drops off behind.
+ * Distances are from the middle of the place. It is left open over `gate` radians toward +z.
+ */
+export interface Bank {
+  inner: number;
+  top: number;
+  outer: number;
+  height: number;
+  gate: number;
+}
+
+/** How high a bank raises the ground at `d` meters from its middle, in direction `angle` (0 = +z). */
+export function bankHeight(bank: Bank, d: number, angle: number): number {
+  const open = clamp01((Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) - bank.gate / 2) / 0.12);
+  if (open === 0 || d <= bank.inner || d >= bank.outer) return 0;
+  const rise = d < bank.top ? (d - bank.inner) / (bank.top - bank.inner) : 1 - smooth((d - bank.top) / (bank.outer - bank.top));
+  return bank.height * rise * open;
+}
+
+export type Flat = Vec2 & { radius: number; bank?: Bank };
+
+function buildGrid(halfSize: number, seed: number, flats: readonly Flat[], road: Road | null, land: LandForm): HeightGrid {
   const hills = createNoise(seed, land.hills.spacing);
   const bumps = createNoise(seed ^ 0x5bd1e995, land.bumps.spacing);
   const raw = (x: number, z: number): number => hills(x, z) * land.hills.height + bumps(x, z) * land.bumps.height;
@@ -85,6 +107,7 @@ function buildGrid(halfSize: number, seed: number, flats: readonly (Vec2 & { rad
         // A tile of extra radius makes sure whole tiles are level, not just their corners.
         const t = clamp01((dist2d(p, f) - f.radius - TERRAIN.cell) / TERRAIN.flatBlend);
         y = lerp(f.y, y, smooth(t));
+        if (f.bank) y += bankHeight(f.bank, dist2d(p, f), Math.atan2(p.x - f.x, p.z - f.z));
       }
       heights[row * (tiles + 1) + col] = y + climb(p);
     }
@@ -150,7 +173,7 @@ export class Terrain {
   constructor(
     halfSize: number,
     seed: number,
-    flats: readonly (Vec2 & { radius: number })[],
+    flats: readonly Flat[],
     formations: readonly FormationSpot[],
     rim: readonly MesaSpot[],
     road: Road | null = null,

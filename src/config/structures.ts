@@ -26,6 +26,7 @@ export const STRUCTURES: Partial<Record<SceneryKind, StructureDef>> = {
   // Nearly as tall as the ship flies, so things don't fall far before they hit it.
   lampPost: { name: 'Lamp', health: 10, rubble: 0 },
   streetLamp: { name: 'Lamp', health: 10, rubble: 0 },
+  floodlight: { name: 'Floodlight', health: 14, rubble: 0 },
   fence: { name: 'Fence', health: 12, rubble: 0 },
   barn: { name: 'Barn', health: 380, rubble: 0.4 },
   silo: { name: 'Silo', health: 200, rubble: 0.5 },

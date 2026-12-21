@@ -13,8 +13,9 @@ import { createRoad, roadGap, type Road } from './road';
 import { pickWeighted } from './roster';
 import { placeCity } from './city';
 import { placeFestival } from './festival';
+import { placeRodeo, type RodeoLayout } from './rodeo';
 import { planStreets, streetGap, type Streets } from './streets';
-import type { FormationSpot, MesaSpot } from './terrain';
+import type { Flat, FormationSpot, MesaSpot } from './terrain';
 
 export interface SceneryItem extends Vec2 {
   kind: SceneryKind;
@@ -54,9 +55,11 @@ export interface LevelLayout {
   lanes: Vec2[][];
   fields: Field[];
   /** Places that need level ground. */
-  flats: (Vec2 & { radius: number })[];
+  flats: Flat[];
   /** A dry lakebed, where no rock or cactus stands. */
   playa: (Vec2 & { radius: number }) | null;
+  /** A rodeo's ring and stands. */
+  rodeo: RodeoLayout | null;
 }
 
 const EDGE = 6;
@@ -200,6 +203,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     fields: [],
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
     playa: null,
+    rodeo: null,
   };
   /** Whether a spot of `r` would stand on the lakebed. */
   const onPlaya = (p: Vec2, r: number): boolean => layout.playa !== null && dist2d(layout.playa, p) < layout.playa.radius + r;
@@ -238,6 +242,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
   const site: Site | null = road && { layout, rng, road, limit, mothership: config.mothership, taken, claim, unclaim, findSpot, addPerson };
   const fillCountryside = site && config.countryside ? placeCountryside(site, config.countryside) : null;
   if (config.festival) placeFestival({ layout, rng, limit, findSpot, claim }, config.festival);
+  if (config.rodeo) placeRodeo({ layout, rng, limit, findSpot, claim }, config.rodeo);
   /** Everything up to here keeps its place. */
   const settled = taken.length;
   // Place whole camps first, so they keep their distance from each other...

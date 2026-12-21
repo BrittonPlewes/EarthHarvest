@@ -62,6 +62,7 @@ export const OBSTACLES = {
   church: { halfWidth: 3.1, halfHeight: 3, halfLength: 5.6 },
   waterTower: { radius: 2, halfHeight: 4.6 },
   streetLamp: { radius: 0.2, halfHeight: 3.1 },
+  floodlight: { radius: 0.3, halfHeight: 5.4 },
   // The city. Low buildings can be flown over, tall ones can't.
   brownstone: { halfWidth: 5, halfHeight: 4.2, halfLength: 5.5 },
   cornerShop: { halfWidth: 6, halfHeight: 2.8, halfLength: 5.5 },

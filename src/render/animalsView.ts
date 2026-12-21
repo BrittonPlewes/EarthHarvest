@@ -6,7 +6,7 @@ import type { Terrain } from '../world/terrain';
 import { drawn, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { modelMaterial } from './modelMaterial';
-import { ANIMAL_MODELS } from './models/animals';
+import { ANIMAL_MODELS, RIDER } from './models/animals';
 import type { ViewArea } from './viewArea';
 
 const { sin, cos, abs, max } = Math;
@@ -21,6 +21,12 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
     const species = i.kind === 'person' && getArchetype(i.npc.archetype).species;
     if (species) count.set(species, (count.get(species) ?? 0) + 1);
   }
+  // Riders: a shirt in their own color, and the rest, one model for each skin.
+  const riders = items.filter((i) => i.kind === 'person' && getArchetype(i.npc.archetype).rider).length;
+  const shirts = instanced(RIDER.shirt(), material, riders);
+  const rest = RIDER.skins.map((skin) => instanced(RIDER.rest(skin), material, riders));
+  if (riders > 0) scene.add(shirts, ...rest);
+  const SHIRTS = [0xd8443a, 0x4a7ac8, 0xf2d06b, 0xf4efe6, 0x6fae68];
   const herds = new Map(
     [...count].map(([id, n]) => {
       const model = ANIMAL_MODELS[id];
@@ -59,6 +65,7 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
     const onFeet = npc.mode === 'walking';
     const helpless = npc.mode === 'lifted' || npc.mode === 'falling';
     const speed = onFeet ? Math.hypot(npc.wish.x, npc.wish.z) : 0;
+    const archetype = getArchetype(npc.archetype);
     const rate = helpless ? 14 : (STRIDE * speed) / size!.radius;
     const phase = time * rate * 0.6 + p.id * 1.7;
     if (onFeet) {
@@ -67,10 +74,30 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
       rot.premultiply(tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, normal.normalize()));
       pos.y += abs(sin(phase)) * 0.06 * Math.min(1, speed) * size!.radius;
     }
+    // A bull bucks and kicks as it goes.
+    if (archetype.bucks && onFeet && speed > 0.1) {
+      const kick = sin(time * 9 + p.id);
+      pos.y += abs(kick) * 0.3;
+      rot.multiply(tilt.setFromEuler(euler.set(kick * 0.35, 0, sin(time * 4.5 + p.id) * 0.12)));
+    }
     body.compose(pos, rot, one);
     coat.set(look.shirts[p.shirt] ?? 0xffffff);
     if (p.slimed) coat.multiply(SLIMED);
     add(parts.body, body);
+    if (archetype.rider && model.saddle) {
+      const [sx, sy, sz] = model.saddle;
+      // Leans back against a buck, and waves the free arm about.
+      const sway = archetype.bucks && speed > 0.1 ? sin(time * 9 + p.id + 0.6) * 0.3 : sin(time * 2 + p.id) * 0.04;
+      part.makeRotationFromEuler(euler.set(-sway, 0, sin(time * 3 + p.id) * 0.06)).setPosition(sx, sy, sz).premultiply(body);
+      coat.set(SHIRTS[p.id % SHIRTS.length]!);
+      if (p.slimed) coat.multiply(SLIMED);
+      add(shirts, part);
+      coat.set(p.slimed ? SLIMED : 0xffffff);
+      add(rest[p.id % rest.length]!, part);
+      // Back to the animal's own coat, for its head and legs.
+      coat.set(look.shirts[p.shirt] ?? 0xffffff);
+      if (p.slimed) coat.multiply(SLIMED);
+    }
 
     // Head down to eat, up to look around now and then. Frightened animals look at the sky.
     const munching = npc.gesture === 'graze' && sin(time * 0.35 + p.id * 2.4) > -0.5;
@@ -90,6 +117,7 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
   return {
     update(list: readonly Liftable[], alpha: number, time: number, view: ViewArea): void {
       for (const { parts } of herds.values()) for (const m of Object.values(parts)) m.count = 0;
+      for (const m of [shirts, ...rest]) m.count = 0;
       for (const p of list) {
         if (p.kind !== 'person' || !view.sees(p.pos, 1.5, 1.5)) continue;
         const { species } = getArchetype(p.npc.archetype);
@@ -98,6 +126,7 @@ export function createAnimalsView(scene: THREE.Object3D, items: readonly Liftabl
       for (const { parts } of herds.values()) {
         for (const m of Object.values(parts)) drawn(m);
       }
+      if (riders > 0) for (const m of [shirts, ...rest]) drawn(m);
     },
   };
 }

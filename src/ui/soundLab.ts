@@ -5,7 +5,7 @@ import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
 import { CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
-import { createStage } from '../audio/festival';
+import { createCrowd, createStage } from '../audio/festival';
 import { createMusic, type Intensity } from '../audio/music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from '../audio/stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
@@ -21,6 +21,7 @@ const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
   Baa: (c, o) => playAnimal(c, o, 'sheep'),
   Oink: (c, o) => playAnimal(c, o, 'pig'),
   Cluck: (c, o) => playAnimal(c, o, 'chicken'),
+  Neigh: (c, o) => playAnimal(c, o, 'horse'),
   Shot: playShot,
   Hit: playHit,
   Thud: (c, o) => playCrash(c, o, false),
@@ -76,6 +77,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="checkbox" data-loop="siren"> police siren</label>
         <label><input type="checkbox" data-loop="fbi"> FBI siren</label>
         <label><input type="checkbox" data-loop="stage"> festival stage (flies past)</label>
+        <label><input type="checkbox" data-loop="crowd"> rodeo crowd (flies past)</label>
         <button type="button" data-cheer>Crowd cheers</button>
       </div>
       <div class="toggles">
@@ -163,7 +165,8 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
     const country = createCountryNight(ctx, engine.ambience!);
     const city = createCityNight(ctx, engine.ambience!);
     const stage = createStage(ctx, engine.music!);
-    q('[data-cheer]').addEventListener('click', () => stage.cheer());
+    const crowd = createCrowd(ctx, engine.ambience!);
+    q('[data-cheer]').addEventListener('click', () => (on('crowd') ? crowd.cheer() : stage.cheer()));
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
       requestAnimationFrame(tick);
@@ -188,6 +191,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       // The ship flies over the stage and away again.
       const by = Math.sin(now / 6000);
       stage.set(on('stage'), 1 - Math.abs(by), by);
+      crowd.set(on('crowd'), 1 - Math.abs(by), by);
     };
     requestAnimationFrame(tick);
   });

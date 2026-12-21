@@ -71,7 +71,9 @@ describe('lands', () => {
     expect(landFor(3).level.festival).toBeUndefined();
     expect([5, 6, 7].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
     expect([8, 9, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban']);
-    expect([1, 3, 4, 5, 6, 7, 8, 9].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, false, true, false]);
+    expect(landFor(7).level.rodeo).toBeDefined();
+    expect(landFor(6).level.rodeo).toBeUndefined();
+    expect([1, 3, 4, 5, 6, 7, 8, 9].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false]);
   });
 });
 
