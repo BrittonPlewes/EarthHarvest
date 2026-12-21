@@ -1,8 +1,61 @@
 # Prompts
 
-Every prompt from Britton, in order, as a transcript of how Earth Harvest was made. New prompts are added at the end. The prompts from the earlier talks in which the first draft of CLAUDE.md was written are not included.
+Every prompt from Britton, in order, as a transcript of how Earth Harvest was made. New prompts are added at the end. It starts with the questions and answers that shaped the game and the first CLAUDE.md. Where an answer replies to Claude's questions, a short note in italics says what was asked.
 
 ## 2026-12-19
+
+### Shaping the game and CLAUDE.md
+
+> This is a project for a game that I will eventually move to Claude code, but I want to start in chat to first build an effective Claude.md file. Ask me questions about the game I want to make and let's figure it out together.
+
+*Claude asked about: 1. platform, 2. view, 3. core loop, 4. opposition, 5. tone and art, 6. progression, 7. controls, 8. scope.*
+
+> 1. Let's make it a browser game, with the option to play both on pc and mobile.
+>
+> 2. Let's make it 3d, but a 3/4 view.
+>
+> 3. The core loop will be a quota needed before the timer runs out. The timer will essentially be time of day - start abducting people when the sun goes down, get as many as possible before dawn.
+>
+> 4. If you fail to get everyone in a house/car/barn, they call the police/FBI/men in black and they chase after you.
+>
+> 5. It should be cartoony for sure, but let's still leave room in the style for interesting terrain, physics, and lighting.
+>
+> 6. The progression will be ship upgrades. The further into the game you get, the better your ship will become. Speed/payload size/tractor beam strength will all be in play. Later levels you'll also get the ability to make your ship appear like a cloud or a blimp, or some other mundane object for a period of time.
+>
+> 7. Controls on pc will be arrow keys, mobile will be a touchscreen joypad.
+>
+> 8. I don't have long term plans for the game, but if I keep having new ideas I'll keep adding them.
+
+*Claude asked about: 1. tech (Three.js or Babylon.js, TypeScript), 2. how the beam is triggered, 3. how people react, 4. unloading at a mothership, 5. hand-built or generated levels, 6. being shot down and a heat meter, 7. how upgrades are earned, 8. saving.*
+
+> 1. I really don't know the difference between the two. I'd like to keep the setup flexible, but would like the ability to have fairly complex physics. Why do you recommend three over babylon?
+> 2. The beam action will be one of the parts of the game requiring some skill. It should have a trigger button, as timing will be important. The tractor beam you use to lift people up from their homes/barn/car/whatever takes a bit of time to get a grip of an object, and lifts them up slowly. If you move the ship too much while lifting an object, then you risk losing hold of the object. Bigger objects/people take longer to lift, which is why tractor beam upgrades will be an important part of the game.
+> 3. People will definitely have different behaviors to seeing you. Some people will flee, others, the southern stand-your-ground types, will fight back. Some people, the mulder/scully types, will be actively looking for you.
+> 4. Yes, once the payload is full you need to return to a main ship to get back off the ground. Playing payload against time will be important. The longer you stay away from the mothership, the more people you can collect. However, the bigger your payload gets, the more sluggish your ship becomes. Also, the longer you wait to get back to the mother ship, the brighter it gets outside, meaning it's easier for people to spot you. So timing is everything.
+> 5. Let's make maps procedurally generated, but each successive level will be a different landscape type. We'll start out in the desert, move into rural areas where there's farms, small towns, and more people. Later levels will be in urban environments where stealth is especially important.
+> 6. Yes, there will be a heat meter, that will dictate a person and later a community's behavior. Individuals will be on a spectrum of relaxed, to suspicious, to full-on aware of your existence. Depending on the person, they'll move between that spectrum faster. Some farmers are always tense, so they're always on guard. Other people, like hippies camping in the desert, are more self-involved and less likely to notice you. People with ill intentions toward you can shoot you down, which is why it's dangerous to get the cops called on you.
+> 7. Upgrades will happen between levels. Based on the number of people you abduct, you'll come away with credits to upgrade your ship. Some levels will also have you seeking out specific objects in the map (fuel tank, nuclear core, etc) that you need for specific upgrades.
+> 8. We'll need the ability to save.
+
+*Claude explained why it recommended Three.js with Rapier, TypeScript and Vite, then asked about: 1. failing, 2. what can be abducted, 3. what breaks a disguise, 4. audio, 5. working style and GitHub.*
+
+> Three/rapier/typescript/vite sounds good to me. I'd rather work with something that claude code is most capable/reliable with to avoid bugs.
+>
+> 1. For now if you get shot down, you have to retry the level.
+> 2. Everything not tied to the ground should be liftable with your tractor beam, however only certain objects are of value. This will be difficult, but if you drop a heavy object on a house/car/etc we should see damage. This will be an important feature later in the game when you need to get into buildings and such. You can't just pull people through windows of bigger buildings, you need to break a hole in the roof to grab the people through.
+> 3. Disguises would be broken by moving, letting someone skeptical get too close, or using your beam. Basically anything to break the illusion of the disguise.
+> 4. Simple sound effects early on are fine, but we can mostly leave that for later. I'll want a cool soundtrack for sure!
+> 5. Let's work locally for now in the provided folder, but later on I'll setup a github for us to commit to.
+
+*Comments on the first draft of CLAUDE.md:*
+
+> On the starting behavior types (fleers, fighters, seekers): Hopefully we can keep this modular and flexible. Based on the terrain we're in there could be many different types of people and responses available.
+
+> On the heat meter: Community awareness at low levels will still have a falloff. Groups of people will feed off each other's awareness, but moving away from them will put you back into a safer zone.
+
+> On the pursuers (police, then FBI, then MIB): Also, in more rural areas, people should form little militias to come after you. Guys in the back of their pickup trucks, that kind of thing. That would be the step between police and FBI. Between FBI and MIB, the military would get involved, with bigger guns. The MIB have more space-aged tech, possibly even other UFOs.
+
+### Building the game
 
 > okay I'm happy with how our first draft of claude.md looks. Let's start coding!
 
@@ -232,3 +285,5 @@ Every prompt from Britton, in order, as a transcript of how Earth Harvest was ma
 > ok this is great, push it!
 
 > can you make a file called "prompts.md" and update it with each new prompt from me, just to keep a transcript.
+
+> oh, can we also include the prompts that helped generate the claude.md? a lot of the shape of the game was defined there.
