@@ -60,6 +60,31 @@ const phone: Draw = (c) => {
   }
 };
 
+/** A pink heart: somebody who is enjoying the show. */
+const heart: Draw = (c) => {
+  const shape = (): void => {
+    c.beginPath();
+    c.moveTo(64, 112);
+    c.bezierCurveTo(14, 78, 4, 46, 24, 26);
+    c.bezierCurveTo(40, 10, 60, 18, 64, 38);
+    c.bezierCurveTo(68, 18, 88, 10, 104, 26);
+    c.bezierCurveTo(124, 46, 114, 78, 64, 112);
+    c.closePath();
+  };
+  c.lineJoin = 'round';
+  c.lineWidth = 16;
+  c.strokeStyle = '#141030';
+  shape();
+  c.stroke();
+  c.fillStyle = '#ff5fa2';
+  c.fill();
+  // A shine on the upper left.
+  c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  c.beginPath();
+  c.ellipse(36, 40, 9, 14, -0.6, 0, Math.PI * 2);
+  c.fill();
+};
+
 /** One eye, wide open: somebody who won't be fooled. */
 const eye: Draw = (c) => {
   for (const [grow, color] of [[10, '#141030'], [0, '#fff']] as const) {
@@ -102,7 +127,7 @@ const queasy: Draw = (c) => {
   c.stroke();
 };
 
-/** Signs over people's heads (white ? curious, yellow ? suspicious, orange ?! alarmed, red ! panic, a green face for those who are gagging, an eye for skeptics near a disguised ship) and over occupied shelters (eyes). */
+/** Signs over people's heads (a heart for the charmed until they panic, white ? curious, yellow ? suspicious, orange ?! alarmed, red ! panic, a green face for those who are gagging, an eye for skeptics near a disguised ship) and over occupied shelters (eyes). */
 export function createMarkersView(scene: THREE.Object3D, people: number, shelters: number) {
   const textures: THREE.Texture[] = [];
   const layer = (draw: Draw, capacity: number): THREE.InstancedMesh => {
@@ -129,6 +154,7 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
     alarmed: { mesh: layer(glyph('?!', '#ffa23e'), people), size: 1.8 },
     aware: { mesh: layer(glyph('!', '#ff5a5a'), people), size: 2.1 },
   };
+  const loving = layer(heart, people);
   const gagging = layer(queasy, people);
   const doubting = layer(eye, people);
   const hiding = layer(eyes, shelters);
@@ -144,7 +170,7 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
 
   return {
     update(sim: GameSim, alpha: number, time: number): void {
-      const counts = new Map([...Object.values(signs).map((s) => s.mesh), gagging, doubting, hiding, calling].map((m) => [m, 0]));
+      const counts = new Map([...Object.values(signs).map((s) => s.mesh), loving, gagging, doubting, hiding, calling].map((m) => [m, 0]));
       const put = (mesh: THREE.InstancedMesh, size: number): void => {
         const n = counts.get(mesh) ?? 0;
         mesh.setMatrixAt(n, matrix.compose(pos, facing, scale.setScalar(size)));
@@ -169,6 +195,11 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
           continue;
         }
         const level = p.npc.level as keyof typeof signs;
+        if (archetype.charmed && level !== 'aware') {
+          // It beats, and grows as they watch more closely.
+          put(loving, signs[level].size * 0.9 * (1 + 0.12 * Math.max(0, Math.sin(time * 7 + p.id)) ** 4));
+          continue;
+        }
         const { mesh } = signs[level];
         const size = signs[level].size * (archetype.species ? 0.6 : 1);
         put(mesh, p.npc.level === 'aware' ? size + Math.sin(time * 12) * 0.15 : size);

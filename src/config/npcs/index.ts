@@ -46,6 +46,8 @@ export interface NpcArchetype {
   };
   /** Knows that clouds don't hover: sees through a disguise from nearby (`seeThrough` in `disguises.ts`). */
   skeptic?: boolean;
+  /** Delighted by the ship: shows a heart over their head instead of ? and ?!, until they really panic. */
+  charmed?: boolean;
   /** Films the ship from within this range. After this long there is enough on tape to send to the police. */
   camera?: { range: number; needSec: number; restSec: number };
   /** How fast they turn around, in radians per second. Instantly, if not given. */
@@ -186,6 +188,7 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     wanderRadius: 5,
     pauseSec: [8, 18],
     behaviors: PARTY,
+    charmed: true,
     look: {
       shirts: [0xff4fd8, 0x4fd8ff, 0xfff04f, 0x6bff9b, 0xff8a3c, 0xf6f0ff],
       pants: [0x2a2340, 0xc77f4a, 0xd8d0e8, 0x7a5aa0],
