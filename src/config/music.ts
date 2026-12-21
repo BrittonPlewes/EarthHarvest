@@ -6,7 +6,7 @@
  * A part can also leave when the music gets more intense (`until`), as the calm bass makes way for the driving one.
  *
  * Patterns are 16 steps to a bar, one character per step:
- * - drums: `x` hit, `o` softer hit, `.` rest;
+ * - drums and stabs: `x` hit, `o` softer hit, `.` rest; toms take a digit instead, 0 the highest drum;
  * - bass and pluck: a digit picks a note of the bar's chord (0 its root, 1 third, 2 fifth, 3 root an octave up,
  *   4 the fifth below), `-` holds, `.` rests.
  * Pitches are semitones above the piece's key note.
@@ -20,7 +20,7 @@ export interface Chord {
   root: number;
   minor: boolean;
 }
-export type Instrument = 'bass' | 'pluck' | 'pad' | 'kick' | 'snare' | 'hat' | 'shaker';
+export type Instrument = 'bass' | 'heavyBass' | 'pluck' | 'pad' | 'stab' | 'kick' | 'bigKick' | 'snare' | 'bigSnare' | 'tom' | 'crash' | 'hat' | 'shaker';
 
 export interface Part {
   instrument: Instrument;
@@ -61,14 +61,24 @@ export const DESERT: Piece = {
     { root: 7, minor: false },
   ],
   parts: [
+    // Calm: the mood of the whole night.
     { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], octave: 0, volume: 0.05 },
-    { instrument: 'bass', layer: 'calm', until: 'chased', pattern: ['0-------2---4---'], octave: -1, volume: 0.22 },
-    { instrument: 'pluck', layer: 'noticed', pattern: ['0..2..1.3..2..1.', '0..2..1.3..1.2..'], octave: 1, volume: 0.09 },
-    { instrument: 'shaker', layer: 'noticed', pattern: ['..o...o...o...oo'], volume: 0.04 },
-    { instrument: 'bass', layer: 'chased', pattern: ['0.0.3.0.2.0.3.4.'], octave: -1, volume: 0.22 },
-    { instrument: 'kick', layer: 'chased', pattern: ['x.....x.x.....x.'], volume: 0.38 },
-    { instrument: 'snare', layer: 'chased', pattern: ['....x.......x..o'], volume: 0.16 },
-    { instrument: 'hat', layer: 'chased', pattern: ['x.o.x.o.x.o.x.oo'], volume: 0.05 },
+    { instrument: 'bass', layer: 'calm', until: 'noticed', pattern: ['0-------2---4---'], octave: -1, volume: 0.22 },
+    { instrument: 'pluck', layer: 'calm', pattern: ['0..2..1.3..2..1.', '0..2..1.3..1.2..'], octave: 1, volume: 0.11 },
+    { instrument: 'shaker', layer: 'calm', pattern: ['..o...o...o...oo'], volume: 0.05 },
+    // Noticed: a driving bass and light drums.
+    { instrument: 'bass', layer: 'noticed', until: 'chased', pattern: ['0.0.3.0.2.0.3.4.'], octave: -1, volume: 0.22 },
+    { instrument: 'kick', layer: 'noticed', until: 'chased', pattern: ['x.....x.x.....x.'], volume: 0.38 },
+    { instrument: 'snare', layer: 'noticed', until: 'chased', pattern: ['....x.......x..o'], volume: 0.16 },
+    { instrument: 'hat', layer: 'noticed', until: 'chased', pattern: ['x.o.x.o.x.o.x.oo'], volume: 0.05 },
+    // Chased: heavy drums, a growling bass, and brass stabs.
+    { instrument: 'heavyBass', layer: 'chased', pattern: ['0..0..0.0..0.32.', '0..0..0.0..0.4.3', '0..0..0.0..0.32.', '0.0.0.0.3.3.2.4.'], octave: -1, volume: 0.2 },
+    { instrument: 'bigKick', layer: 'chased', pattern: ['x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x..x..x.x..x..x.', 'x.x.x.x.x.x.x.xx'], volume: 0.5 },
+    { instrument: 'bigSnare', layer: 'chased', pattern: ['....x..o....x...', '....x..o....x..o', '....x..o....x...', '....x.......x...'], volume: 0.2 },
+    { instrument: 'tom', layer: 'chased', pattern: ['................', '................', '................', '........0.1.2233'], volume: 0.3 },
+    { instrument: 'crash', layer: 'chased', pattern: ['x...............', '................', '................', '................'], volume: 0.09 },
+    { instrument: 'hat', layer: 'chased', pattern: ['xoxoxoxoxoxoxoxo'], volume: 0.04 },
+    { instrument: 'stab', layer: 'chased', pattern: ['x..........x....', '......x.........', 'x..........x....', 'x..x..x.........'], octave: 0, volume: 0.07 },
   ],
   lead: [
     [0, 7, 6],

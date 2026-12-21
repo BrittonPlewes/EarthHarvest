@@ -7,6 +7,13 @@ import { around, envelope, filter, gain, noiseBurst, osc, tone } from './nodes';
  */
 
 const hz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
+
+/** A soft clipping curve, for the growling bass. */
+const GROWL = (() => {
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 4);
+  return curve;
+})();
 const LOOKAHEAD = 0.25;
 
 /** The notes of a chord a digit picks: root, third, fifth, root an octave up, fifth below. */
@@ -31,6 +38,24 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
       edge.connect(gain(ctx, 0.35)).connect(shade).connect(level);
       level.connect(outs('bass'));
     },
+    // Imposing: a distorted saw with a sub an octave below, its growl opening up on each note.
+    heavyBass: (at, midi, sec, loud) => {
+      const f = hz(midi);
+      const level = envelope(ctx, at, loud, 0.005, Math.max(0.12, sec * 0.9));
+      const growl = ctx.createWaveShaper();
+      growl.curve = GROWL;
+      const shade = filter(ctx, 'lowpass', f * 3, 4);
+      shade.frequency.setValueAtTime(f * 9, at);
+      shade.frequency.exponentialRampToValueAtTime(f * 2.5, at + 0.18);
+      for (const detune of [-8, 8]) {
+        const o = tone(ctx, 'sawtooth', f, at, sec);
+        o.detune.value = detune;
+        o.connect(growl);
+      }
+      growl.connect(shade).connect(gain(ctx, 0.5)).connect(level);
+      tone(ctx, 'sine', f / 2, at, sec).connect(level);
+      level.connect(outs('heavyBass'));
+    },
     // A twangy plucked string: bright attack, a little bend down into the note.
     pluck: (at, midi, sec, loud) => {
       const f = hz(midi);
@@ -48,6 +73,37 @@ function instruments(ctx: AudioContext, outs: (instrument: Instrument) => AudioN
       o.frequency.exponentialRampToValueAtTime(42, at + 0.25);
       o.connect(envelope(ctx, at, loud, 0.002, 0.3)).connect(outs('kick'));
     },
+    // A boomy kick with a click on top.
+    bigKick: (at, _midi, _sec, loud) => {
+      const o = tone(ctx, 'sine', 170, at, 0.55);
+      o.frequency.exponentialRampToValueAtTime(38, at + 0.35);
+      o.connect(envelope(ctx, at, loud, 0.002, 0.5)).connect(outs('bigKick'));
+      const click = noiseBurst(ctx, at, 0.02);
+      click.connect(filter(ctx, 'highpass', 2500)).connect(envelope(ctx, at, loud * 0.5, 0.001, 0.015)).connect(outs('bigKick'));
+    },
+    // A fat snare with a long, roomy tail.
+    bigSnare: (at, _midi, _sec, loud) => {
+      const n = noiseBurst(ctx, at, 0.5);
+      n.connect(filter(ctx, 'bandpass', 1800, 0.6)).connect(envelope(ctx, at, loud * 3, 0.002, 0.4)).connect(outs('bigSnare'));
+      const body = tone(ctx, 'triangle', 180, at, 0.15);
+      body.frequency.exponentialRampToValueAtTime(120, at + 0.12);
+      body.connect(envelope(ctx, at, loud * 1.5, 0.002, 0.13)).connect(outs('bigSnare'));
+    },
+    // Toms: `midi` is which drum, 0 the highest.
+    tom: (at, drum, _sec, loud) => {
+      const f = 210 / 1.25 ** drum;
+      const o = tone(ctx, 'sine', f * 1.5, at, 0.4);
+      o.frequency.exponentialRampToValueAtTime(f, at + 0.06);
+      o.connect(envelope(ctx, at, loud, 0.002, 0.35)).connect(outs('tom'));
+      const skin = noiseBurst(ctx, at, 0.05);
+      skin.connect(filter(ctx, 'lowpass', 1500)).connect(envelope(ctx, at, loud * 0.4, 0.001, 0.04)).connect(outs('tom'));
+    },
+    crash: (at, _midi, _sec, loud) => {
+      const n = noiseBurst(ctx, at, 2);
+      n.connect(filter(ctx, 'highpass', 4500, 0.5)).connect(envelope(ctx, at, loud * 3, 0.003, 1.8)).connect(outs('crash'));
+    },
+    // Brass hits: `midi` is the chord's root, and the chord is filled in by the caller.
+    stab: () => undefined,
     snare: (at, _midi, _sec, loud) => {
       const n = noiseBurst(ctx, at, 0.2);
       n.connect(filter(ctx, 'bandpass', 2200, 0.8)).connect(envelope(ctx, at, loud * 2.5, 0.002, 0.16)).connect(outs('snare'));
@@ -149,6 +205,22 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
     }
   };
 
+  /** A short, punchy brass chord that swells and is cut off. */
+  const stab = (at: number, chord: Chord, loud: number): void => {
+    const shade = filter(ctx, 'lowpass', 600, 2);
+    shade.frequency.setValueAtTime(500, at);
+    shade.frequency.exponentialRampToValueAtTime(3000, at + 0.05);
+    shade.frequency.exponentialRampToValueAtTime(700, at + 0.35);
+    shade.connect(envelope(ctx, at, loud, 0.015, 0.4)).connect(levels[current]!);
+    for (const n of [-12, 0, chord.minor ? 3 : 4, 7]) {
+      for (const detune of [-10, 10]) {
+        const o = tone(ctx, 'sawtooth', hz(piece.key + chord.root + n), at, 0.45);
+        o.detune.value = detune;
+        o.connect(shade);
+      }
+    }
+  };
+
   const bars = piece.chords.length;
   const loopSteps = bars * 16;
   let step = 0;
@@ -184,6 +256,8 @@ export function createMusic(ctx: AudioContext, out: AudioNode, piece: Piece) {
       current = i;
       const octave = (part.octave ?? 0) * 12;
       if (part.instrument === 'pad') return pad(at, chord, length * stepSec, part.volume);
+      if (part.instrument === 'stab') return stab(at, chord, ch === 'o' ? part.volume * 0.5 : part.volume);
+      if (part.instrument === 'tom') return play.tom(at, Number(ch), 0, part.volume);
       const digit = Number(ch);
       const midi = piece.key + octave + (Number.isNaN(digit) ? 0 : chordNote(chord, digit));
       const loud = ch === 'o' ? part.volume * 0.5 : part.volume;
