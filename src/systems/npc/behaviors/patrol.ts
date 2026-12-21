@@ -9,12 +9,15 @@ export const patrol: Behavior = (ctx) => {
   const { person, dt } = ctx;
   const { npc } = person;
   const { route } = npc;
-  if (!route) return false;
+  if (!route || (route.once && route.next >= route.stops.length && !npc.wander.target)) return false;
+  // A march keeps moving.
+  if (route.once && !npc.wander.target) npc.wander.waitSec = Math.min(npc.wander.waitSec, 0.3);
   stroll(ctx, () => {
-    const stop = route.stops[route.next]!;
-    route.next = (route.next + 1) % route.stops.length;
+    const stop = route.stops[Math.min(route.next, route.stops.length - 1)]!;
+    route.next = route.once ? route.next + 1 : (route.next + 1) % route.stops.length;
     return stop;
   });
+  if (route.once) return true;
   if (!npc.wander.target) npc.yaw += Math.cos(npc.wander.waitSec * SWEEP.speed) * SWEEP.turn * dt;
   return true;
 };

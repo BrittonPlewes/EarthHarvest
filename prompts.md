@@ -289,3 +289,5 @@ Every prompt from Britton, in order, as a transcript of how Earth Harvest was ma
 > oh, can we also include the prompts that helped generate the claude.md? a lot of the shape of the game was defined there.
 
 > what's the average time to complete the race levels? I'm trying to make a piece of music to fit it.
+
+> ok, the 9th level (3rd city level) also needs a similar "bonus round" level there there's a big grouping of people. This time, it'll be a massive protest, a big group of people going down a street leading to a park in the centre of down (not the one where the mothership is) where a stage is setup and someone is on a megaphone with signs behind them. The protest should be against random abductions, so people should have signs with pictures of aliens crossed out, and signs like "I want to stop believing!".

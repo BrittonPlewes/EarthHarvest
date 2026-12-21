@@ -231,6 +231,14 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
         painted(ball(0.026, 6), 0xff4030, at(0.05, -0.45, 0.13), NEON),
       ]),
   },
+  megaphone: {
+    held: true,
+    make: () =>
+      merged([
+        painted(roundBox(0.05, 0.12, 0.06, 0.02), 0x2a2a36, at(0, -0.28, 0.06), SATIN),
+        painted(loft([{ at: 0, w: 0.1, d: 0.1 }, { at: 0.12, w: 0.13, d: 0.13 }, { at: 0.36, w: 0.3, d: 0.3 }, { at: 0.37, w: 0.28, d: 0.28 }], { sides: 14 }), (_x, y) => (y > 0.3 ? 0xd8231f : 0xf4efe6), at(0, -0.26, 0.02, Math.PI), PAINT),
+      ]),
+  },
   flashlight: {
     held: true,
     make: () =>

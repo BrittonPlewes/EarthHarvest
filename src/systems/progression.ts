@@ -105,8 +105,8 @@ export const afterNight = (p: Progress, earned: Earnings, won: boolean, finds: r
 
 /** The land a night is played in, whether it is the first night there, and the name of the place. */
 export function landFor(night: number): { level: LevelConfig; isNew: boolean; place: string } {
-  const { level, fromNight, places } = [...LANDS].reverse().find((l) => night >= l.fromNight) ?? LANDS[0]!;
-  return { level, isNew: night > 1 && night === fromNight, place: places[(night - fromNight) % places.length]! };
+  const { level, fromNight, places, returns } = [...LANDS].reverse().find((l) => night >= l.fromNight) ?? LANDS[0]!;
+  return { level, isNew: night > 1 && night === fromNight && !returns, place: places[(night - fromNight) % places.length]! };
 }
 
 /** The level for a given night: a higher quota, and police that respond sooner and in greater numbers. */

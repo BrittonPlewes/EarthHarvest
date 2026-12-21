@@ -7,7 +7,7 @@ import type { StimulusId } from '../../systems/npc/stimuli';
 export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades' | 'hardHat' | 'beanie' | 'cowboyHat';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase' | 'megaphone';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
@@ -74,6 +74,8 @@ export interface NpcArchetype {
     hair: readonly (readonly HairStyle[])[];
     headwear?: Headwear;
     gear?: readonly Gear[];
+    /** Carries a sign held up high, one of `PROTEST.signs`. */
+    sign?: boolean;
   };
 }
 
@@ -101,6 +103,15 @@ const PARTY: NpcArchetype['behaviors'] = {
   curious: ['greet', 'dance', 'wander'],
   suspicious: ['greet', 'dance'],
   alarmed: ['stare'],
+  aware: ['hideInShelter', 'fleeShip'],
+};
+
+/** In a march: they keep walking to the stage, and there they face it and listen, until they see what they came to protest about. */
+const MARCHING: NpcArchetype['behaviors'] = {
+  relaxed: ['patrol', 'rally', 'wander'],
+  curious: ['glance', 'patrol', 'rally', 'wander'],
+  suspicious: ['stare'],
+  alarmed: ['retreat', 'stare'],
   aware: ['hideInShelter', 'fleeShip'],
 };
 
@@ -188,6 +199,41 @@ export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
     pauseSec: [4, 10],
     behaviors: MELLOW,
     look: { shirts: [0xff5fa2, 0xffa52e, 0x9b6bff, 0x35c9b5, 0xf4e04d], pants: [0x4a6fb0, 0xc77f4a, 0x7a5aa0], scale: 1.02, build: 0.9, hair: [['long'], ['long', 'beard']], headwear: 'headband' },
+  },
+  // Marching against abductions, with a sign held high. Angry, but not brave.
+  protester: {
+    name: 'Protester',
+    massKg: 72,
+    value: 14,
+    walkSpeed: 0.95,
+    runSpeed: 4.4,
+    senses: { ship: 0.9, beam: 1.1, witness: 1.2, crash: 1, crowd: 1.4 },
+    shelterRange: 40,
+    wanderRadius: 1.2,
+    pauseSec: [3, 9],
+    behaviors: MARCHING,
+    look: {
+      shirts: [0xe04848, 0x3f6fb5, 0xf2d06b, 0x5fbf7a, 0x9b6bd0, 0xf4efe6, 0xff8f3c, 0x3a3f52],
+      pants: [0x2c3040, 0x4a5f8f, 0x5a4a44, 0x6a6a72],
+      scale: 1,
+      build: 1,
+      hair: [['short'], ['ponytail'], ['long'], ['short', 'beard'], ['long', 'beard']],
+      sign: true,
+    },
+  },
+  // On the stage with a megaphone, leading the chants.
+  organizer: {
+    name: 'Organizer',
+    massKg: 78,
+    value: 25,
+    walkSpeed: 1.4,
+    runSpeed: 4.2,
+    senses: { ship: 0.6, beam: 1, witness: 1, crash: 1, crowd: 0.8 },
+    shelterRange: 40,
+    wanderRadius: 0.5,
+    pauseSec: [4, 10],
+    behaviors: { relaxed: ['rally', 'wander'], curious: ['rally', 'wander'], suspicious: ['stare'], alarmed: ['stare'], aware: ['hideInShelter', 'fleeShip'] },
+    look: { shirts: [0xd8231f], pants: [0x2c3040], scale: 1.05, build: 1.05, hair: [['short', 'beard'], ['long']], headwear: 'beanie', gear: ['megaphone'] },
   },
   // Out for the rodeo: cheering in the stands and standing about in the ring.
   rodeoFan: {

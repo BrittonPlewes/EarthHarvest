@@ -8,6 +8,9 @@ import { glares, lightBeams } from './lightBeams';
 import { modelMaterial } from './modelMaterial';
 import { BODY, GEAR, HAIR, HEADWEAR, JOINTS } from './models/people';
 import { createPose, strike, type PoseId } from './poses';
+import { PROTEST } from '../config/protest';
+import { signTexture } from './signs';
+import { bar } from './models/shapes';
 import type { ViewArea } from './viewArea';
 
 /**
@@ -80,6 +83,19 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
   const hair: Record<HairStyle, THREE.InstancedMesh> = each(HAIR, (make) => make());
   const headwear: Record<Headwear, THREE.InstancedMesh> = each(HEADWEAR, (make) => make());
   const gear: Record<Gear, THREE.InstancedMesh> = each(GEAR, ({ make }) => make());
+  // Signs held up high: a stick, and a board with a picture or words on both sides.
+  const stick = mesh(bar([0, -0.05, -0.02], [0, 1.35, -0.02], 0.025, 0x9a7650));
+  const card = new THREE.MeshLambertMaterial({ color: 0xb08a5c });
+  const board = new THREE.BoxGeometry(1, 0.75, 0.025).translate(0, 1.15, 0.01);
+  const signs = PROTEST.signs.map((s, k) => {
+    const face = new THREE.MeshLambertMaterial({ map: signTexture(s, k) });
+    const m = new THREE.InstancedMesh(board, [card, card, card, card, face, face], capacity);
+    m.castShadow = true;
+    m.frustumCulled = false;
+    m.count = 0;
+    all.push(m);
+    return m;
+  });
   const beams = lightBeams(0xfff0c0, FLASHLIGHT.strength, capacity);
   const aimed = lightBeams(0xfff0c0, FLASHLIGHT.aimedStrength, capacity);
   const glare = glares(0xfff0c0, 1, capacity);
@@ -105,6 +121,8 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
   const aim = new THREE.Quaternion();
   const size = new THREE.Vector3();
   const beam = new THREE.Matrix4();
+  const grip = new THREE.Vector3();
+  const held = new THREE.Matrix4();
 
   const add = (m: THREE.InstancedMesh, place: THREE.Matrix4, color?: THREE.Color): void => {
     m.setMatrixAt(m.count, place);
@@ -120,6 +138,13 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     if (part.head.count >= capacity) return;
     const { look } = getArchetype(p.archetype);
     strike(pose, p.pose, time * 9 + p.id * 1.7);
+    // Anyone with a sign holds it up, unless they are running for their life.
+    const signed = look.sign === true && (p.pose === 'idle' || p.pose === 'walk' || p.pose === 'dance' || p.pose === 'wave');
+    if (signed) {
+      pose.shoulder[1] = -2.8 + Math.sin(time * 3 + p.id * 2.3) * 0.13;
+      pose.spread[1] = -0.12;
+      pose.elbow[1] = -0.15;
+    }
     const shine = p.shine ?? null;
     if (shine !== null) {
       // The right arm, straight out along the beam.
@@ -157,6 +182,12 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
       joint(lower, upper, 0, JOINTS.elbow, pose.elbow[i]);
       add(part.forearm, lower, skin);
       if (i === 1) for (const g of look.gear ?? []) if (GEAR[g].held) add(gear[g], lower);
+      if (i === 1 && signed) {
+        grip.set(0, -0.3, 0).applyMatrix4(lower);
+        held.copy(body).setPosition(grip);
+        add(stick, held);
+        add(signs[pick(signs.map((_, k) => k), p.id, 5)]!, held);
+      }
       joint(upper, body, JOINTS.hip.x * look.build * side, JOINTS.hip.y, pose.hip[i]);
       add(part.thigh, upper, pants);
       joint(lower, upper, 0, JOINTS.knee, pose.knee[i]);

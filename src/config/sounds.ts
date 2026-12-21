@@ -115,6 +115,20 @@ export const SOUNDS = {
     /** The crowd cheers when someone is taken up within this far of the stage. */
     cheerRange: 30,
   },
+  /** A protest: the crowd's murmur, the megaphone and the chant. */
+  rally: {
+    volume: 0.6,
+    reach: 90,
+    /** How high the speaker's voice is, in hertz. */
+    speaker: 150,
+    megaphone: 0.4,
+    chant: 0.6,
+    voices: 7,
+    /** Beats per minute of the chant. */
+    tempo: 150,
+    cheer: 0.4,
+    cheerGap: 14,
+  },
   /** The crowd in a rodeo's stands: a murmur, and cheers. */
   crowd: {
     volume: 0.5,

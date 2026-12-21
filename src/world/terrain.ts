@@ -76,7 +76,14 @@ export function bankHeight(bank: Bank, d: number, angle: number): number {
   return bank.height * rise * open;
 }
 
-export type Flat = Vec2 & { radius: number; bank?: Bank };
+/** A raised box, like the platform of a stage, that people can stand on. Not part of the ground's shape. */
+export interface Plinth {
+  halfX: number;
+  halfZ: number;
+  height: number;
+}
+
+export type Flat = Vec2 & { radius: number; bank?: Bank; plinth?: Plinth };
 
 function buildGrid(halfSize: number, seed: number, flats: readonly Flat[], road: Road | null, land: LandForm): HeightGrid {
   const hills = createNoise(seed, land.hills.spacing);
@@ -169,6 +176,7 @@ export class Terrain {
   readonly buildings: readonly Building[];
   /** What to walk and drive around: whole formations, and the legs of arches. */
   private readonly obstacles: readonly (Vec2 & { radius: number })[];
+  private readonly plinths: readonly (Vec2 & { plinth: Plinth })[];
 
   constructor(
     halfSize: number,
@@ -182,6 +190,7 @@ export class Terrain {
   ) {
     this.land = land;
     this.grid = buildGrid(halfSize, seed, flats, road, land);
+    this.plinths = flats.filter((f): f is Flat & { plinth: Plinth } => f.plinth !== undefined);
     const settle = ({ x, z, radius, height, yaw }: MesaSpot, form: RockFormId): Mesa => {
       const s = { x, z, radius, height, yaw };
       const base = this.heightAt(s.x, s.z);
@@ -212,6 +221,16 @@ export class Terrain {
 
   /** Height of the ground, ignoring rock formations. */
   heightAt(x: number, z: number): number {
+    return this.groundAt(x, z) + this.plinthAt(x, z);
+  }
+
+  private plinthAt(x: number, z: number): number {
+    for (const p of this.plinths) if (Math.abs(x - p.x) <= p.plinth.halfX && Math.abs(z - p.z) <= p.plinth.halfZ) return p.plinth.height;
+    return 0;
+  }
+
+  /** The height of the ground itself. */
+  groundAt(x: number, z: number): number {
     const { tiles, extent, heights } = this.grid;
     const gx = clamp((x + extent) / TERRAIN.cell, 0, tiles - 1e-6);
     const gz = clamp((z + extent) / TERRAIN.cell, 0, tiles - 1e-6);

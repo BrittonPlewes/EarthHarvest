@@ -402,6 +402,37 @@ export const CITY_LEVEL: LevelConfig = {
   reinforcements: { pursuer: 'fbiCar', nights: [9, 11, 13] },
 };
 
+/** The last city night before the city goes on: a march against abductions, into a park where someone speaks from a stage. */
+export const PROTEST_LEVEL: LevelConfig = {
+  ...CITY_LEVEL,
+  name: 'The protest',
+  city: {
+    ...CITY_LEVEL.city!,
+    walkers: { ...CITY_LEVEL.city!.walkers, count: [0, 2] },
+    protest: {
+      marchers: [70, 80],
+      crowd: [40, 50],
+      roster: [
+        { archetype: 'protester', weight: 8 },
+        { archetype: 'hippie', weight: 1 },
+        { archetype: 'nightOwl', weight: 1 },
+      ],
+      speaker: 'organizer',
+      column: 30,
+      floodlights: 4,
+    },
+  },
+  specials: { ...CITY_LEVEL.specials, onlookers: ['protester', 'nightOwl'] },
+  // With so many people about, someone calls sooner, and the police have officers nearby.
+  response: [
+    { heat: 0.15, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.35, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.6, pursuer: 'patrolCar', count: 1 },
+    { heat: 0.9, pursuer: 'fbiCar', count: 1 },
+  ],
+  reinforcements: { pursuer: 'fbiCar', nights: [] },
+};
+
 /** Which land each night is played in. The last one goes on forever. */
 export const LANDS: readonly {
   /** For `?land=`, when it isn't the biome. */
@@ -410,12 +441,16 @@ export const LANDS: readonly {
   level: LevelConfig;
   /** The stops along the road, one for each night. They start over if there are more nights. */
   places: readonly string[];
+  /** Back to a land that was played before: not announced as new. */
+  returns?: boolean;
 }[] = [
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
   { id: 'festival', fromNight: 4, level: FESTIVAL_LEVEL, places: ['The Playa'] },
   { fromNight: 5, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
   { id: 'rodeo', fromNight: 7, level: RODEO_LEVEL, places: ['Bronco County Fairgrounds'] },
-  { fromNight: 8, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
+  { fromNight: 8, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer'] },
+  { id: 'protest', fromNight: 10, level: PROTEST_LEVEL, places: ['Civic Center'] },
+  { fromNight: 11, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

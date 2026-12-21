@@ -6,6 +6,7 @@ import { dist2d, type Vec2 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { LevelLayout, SceneryItem } from './generateLevel';
 import { pickWeighted } from './roster';
+import { clearMarch, pickRallyBlock, placeProtest } from './protest';
 import { blocksOf, type Block, type Street, type Streets } from './streets';
 
 export interface CitySite {
@@ -217,9 +218,16 @@ export function placeCity(site: CitySite, config: CityConfig): void {
   };
 
   const blocks = blocksOf(streets);
+  const rally = config.protest ? pickRallyBlock(blocks, streets, limit, journey ? [mothership, journey.sign] : [mothership], rng) : null;
   for (const block of blocks) {
     const b = inner(block);
     const c = middleOf(b);
+    if (block === rally && config.protest) {
+      layout.protest = placeProtest({ layout, rng, streets, limit, claim }, block, b, config.protest);
+      layout.lots.push({ ...b, cover: 'grass' });
+      furnish(block);
+      continue;
+    }
     const use = pickWeighted(rng, config.blocks.map((u) => ({ archetype: u.use, weight: u.weight }))) as BlockUse;
     if (Math.max(Math.abs(c.x), Math.abs(c.z)) > halfSize + 22) {
       // Towers further up the map make a skyline. Further down they would only be in the way of the camera.
@@ -255,4 +263,5 @@ export function placeCity(site: CitySite, config: CityConfig): void {
     if (right && right !== streets.avenue) parkBeside(right, b.z0, b.z1, Math.PI, (z, x) => ({ x, z }));
     if (below) parkBeside(below, b.x0, b.x1, Math.PI / 2, (x, z) => ({ x, z }));
   }
+  if (layout.protest) clearMarch(layout, layout.protest);
 }

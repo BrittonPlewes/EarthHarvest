@@ -14,6 +14,7 @@ import { pickWeighted } from './roster';
 import { placeCity } from './city';
 import { placeFestival } from './festival';
 import { placeRodeo, type RodeoLayout } from './rodeo';
+import type { ProtestLayout } from './protest';
 import { planStreets, streetGap, type Streets } from './streets';
 import type { Flat, FormationSpot, MesaSpot } from './terrain';
 
@@ -28,7 +29,9 @@ export interface LevelLayout {
     /** Keeps them close to a spot other than where they start. */
     pen?: Vec2 & { roam: number };
     /** Stops of a round they walk, and which one comes first. */
-    route?: { stops: readonly Vec2[]; next: number };
+    route?: { stops: readonly Vec2[]; next: number; once?: boolean };
+    /** Where they turn to face when standing about. */
+    faces?: Vec2;
   })[];
   props: (Vec2 & { prop: PropId; yaw: number })[];
   scenery: SceneryItem[];
@@ -60,6 +63,8 @@ export interface LevelLayout {
   playa: (Vec2 & { radius: number }) | null;
   /** A rodeo's ring and stands. */
   rodeo: RodeoLayout | null;
+  /** A protest's stage and park. */
+  protest: ProtestLayout | null;
 }
 
 const EDGE = 6;
@@ -204,6 +209,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     flats: [{ x: config.mothership.x, z: config.mothership.z, radius: config.mothership.dockRadius }],
     playa: null,
     rodeo: null,
+    protest: null,
   };
   /** Whether a spot of `r` would stand on the lakebed. */
   const onPlaya = (p: Vec2, r: number): boolean => layout.playa !== null && dist2d(layout.playa, p) < layout.playa.radius + r;

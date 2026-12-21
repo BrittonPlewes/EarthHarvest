@@ -334,6 +334,7 @@ export class GameSim {
       const person = createPerson(this.world, id++, p.archetype, this.onGround(p), this.rng);
       if (p.pen) Object.assign(person.npc, { home: { x: p.pen.x, z: p.pen.z }, roam: p.pen.roam });
       if (p.route) person.npc.route = { ...p.route };
+      if (p.faces) person.npc.faces = p.faces;
       this.items.push(person);
     }
     for (const p of this.layout.props) {

@@ -18,7 +18,10 @@ export interface NpcState {
   /** How far they stray from home. */
   roam: number;
   /** The stops of their round, and which one is next, if they patrol. */
-  route: { stops: readonly Vec2[]; next: number } | null;
+  /** With `once`, they stay at the last stop instead of going round again. */
+  route: { stops: readonly Vec2[]; next: number; once?: boolean } | null;
+  /** Where they turn to face when standing about, if anywhere. */
+  faces: Vec2 | null;
   /** 0 = relaxed, 1 = panic. */
   awareness: number;
   level: AwarenessLevel;
@@ -36,7 +39,7 @@ export interface NpcState {
   /** Where they want to face. Those who turn slowly get there a bit later. */
   heading: number;
   /** What they do with their body while standing still. Set by behaviors each step. */
-  gesture: 'dance' | 'wave' | 'aim' | 'graze' | 'sick' | 'film' | null;
+  gesture: 'dance' | 'wave' | 'aim' | 'graze' | 'sick' | 'film' | 'shout' | null;
   wander: { target: Vec2 | null; waitSec: number; walkSec: number };
   /** For officers: where to go and what to look at. Set by the pursuit system. */
   orders: { goal: Vec2 | null; aiming: boolean } | null;

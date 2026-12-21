@@ -5,7 +5,7 @@ import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
 import { CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
-import { createCrowd, createStage } from '../audio/festival';
+import { createCrowd, createRally, createStage } from '../audio/festival';
 import { createMusic, type Intensity } from '../audio/music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from '../audio/stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
@@ -78,6 +78,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="checkbox" data-loop="fbi"> FBI siren</label>
         <label><input type="checkbox" data-loop="stage"> festival stage (flies past)</label>
         <label><input type="checkbox" data-loop="crowd"> rodeo crowd (flies past)</label>
+        <label><input type="checkbox" data-loop="rally"> protest (flies past)</label>
         <button type="button" data-cheer>Crowd cheers</button>
       </div>
       <div class="toggles">
@@ -166,6 +167,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
     const city = createCityNight(ctx, engine.ambience!);
     const stage = createStage(ctx, engine.music!);
     const crowd = createCrowd(ctx, engine.ambience!);
+    const rally = createRally(ctx, engine.ambience!);
     q('[data-cheer]').addEventListener('click', () => (on('crowd') ? crowd.cheer() : stage.cheer()));
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
@@ -192,6 +194,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       const by = Math.sin(now / 6000);
       stage.set(on('stage'), 1 - Math.abs(by), by);
       crowd.set(on('crowd'), 1 - Math.abs(by), by);
+      rally.set(on('rally'), 1 - Math.abs(by), by, true);
     };
     requestAnimationFrame(tick);
   });

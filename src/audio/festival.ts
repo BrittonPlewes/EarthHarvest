@@ -83,6 +83,121 @@ export function createCrowd(ctx: AudioContext, out: AudioNode) {
   };
 }
 
+type Vowel = readonly [number, number, number];
+const VOWELS: readonly Vowel[] = [[800, 1150, 2900], [450, 800, 2830], [400, 2000, 2550], [270, 2140, 2950], [325, 700, 2530]];
+
+/** A voice: `source` through three formant filters, into `out`. */
+function mouth(ctx: AudioContext, source: AudioNode, out: AudioNode, vowel: Vowel): void {
+  vowel.forEach((hz, i) => {
+    const f = filter(ctx, 'bandpass', hz, i === 0 ? 6 : 9);
+    source.connect(f).connect(gain(ctx, [4, 2.4, 1][i]!)).connect(out);
+  });
+}
+
+/** Squashes a signal hard, like a cheap loudspeaker. */
+function crunch(ctx: AudioContext, amount: number): WaveShaperNode {
+  const shaper = ctx.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+  }
+  shaper.curve = curve;
+  return shaper;
+}
+
+/**
+ * A protest: a crowd murmuring, someone on a megaphone, and the crowd answering with a chant ("no more! no more!"), now and then a cheer.
+ * Set every frame. Without a speaker there is only the murmur.
+ */
+export function createRally(ctx: AudioContext, out: AudioNode) {
+  const t = () => tuning.rally;
+  const level = gain(ctx, 0);
+  const pan = ctx.createStereoPanner();
+  level.connect(pan).connect(out);
+  const hiss = hisser(ctx);
+  const murmur = ctx.createBufferSource();
+  murmur.buffer = noiseBuffer(ctx);
+  murmur.loop = true;
+  const swell = gain(ctx, 0.6);
+  const wave = ctx.createOscillator();
+  wave.frequency.value = 0.31;
+  wave.connect(gain(ctx, 0.25)).connect(swell.gain);
+  murmur.connect(filter(ctx, 'bandpass', 480, 0.9)).connect(filter(ctx, 'lowpass', 1300)).connect(swell).connect(gain(ctx, 0.6)).connect(level);
+  murmur.start();
+  wave.start();
+  // The megaphone: tinny and crunchy.
+  const horn = gain(ctx, 1);
+  horn.connect(crunch(ctx, 4)).connect(filter(ctx, 'highpass', 600)).connect(filter(ctx, 'bandpass', 1700, 0.9)).connect(gain(ctx, 2.2)).connect(level);
+
+  /** A phrase on the megaphone, syllable by syllable. Returns how long it is. */
+  const speak = (at: number): number => {
+    const c = t();
+    const words = 6 + Math.floor(Math.random() * 6);
+    let when = at;
+    for (let i = 0; i < words; i++) {
+      const sec = around(0.11, 0.24);
+      const pitch = c.speaker * around(0.9, 1.25) * (i === words - 1 ? 1.3 : 1);
+      const buzz = tone(ctx, 'sawtooth', pitch, when, sec + 0.05);
+      buzz.frequency.linearRampToValueAtTime(pitch * around(0.85, 1.1), when + sec);
+      const env = envelope(ctx, when, c.megaphone, 0.02, sec);
+      mouth(ctx, buzz, env, VOWELS[Math.floor(Math.random() * VOWELS.length)]!);
+      env.connect(horn);
+      when += sec + (Math.random() < 0.25 ? around(0.1, 0.25) : 0.03);
+    }
+    return when - at;
+  };
+  /** Everyone at once: "no more! no more!", twice. */
+  const chant = (at: number): number => {
+    const c = t();
+    const beat = 60 / c.tempo;
+    for (let bar = 0; bar < 2; bar++) {
+      for (const [k, vowel] of [[0, VOWELS[1]!], [1, VOWELS[1]!], [2.2, VOWELS[1]!], [3.2, VOWELS[1]!]] as const) {
+        const when = at + (bar * 4 + k) * beat;
+        const sec = beat * 0.75;
+        for (let v = 0; v < c.voices; v++) {
+          const pitch = around(150, 290) * (k % 2 === 1 ? 0.92 : 1);
+          const buzz = tone(ctx, 'sawtooth', pitch, when + around(0, 0.05), sec);
+          const side = ctx.createStereoPanner();
+          side.pan.value = around(-0.7, 0.7);
+          const env = envelope(ctx, when, c.chant / c.voices, 0.04, sec);
+          mouth(ctx, buzz, env, vowel);
+          env.connect(side).connect(level);
+        }
+        hiss(when, sec).connect(filter(ctx, 'bandpass', 900, 0.8)).connect(envelope(ctx, when, c.chant * 0.25, 0.03, sec)).connect(level);
+      }
+    }
+    return 8 * beat;
+  };
+
+  let playing = false;
+  let nextAt = 0;
+  let cheerAt = 0;
+  return {
+    /** `speaking` while the one with the megaphone is still on the stage and calm. */
+    set(on: boolean, near: number, side: number, speaking: boolean): void {
+      const c = t();
+      const now = ctx.currentTime;
+      if (on && !playing) nextAt = cheerAt = now + 0.5;
+      playing = on;
+      glide(level.gain, on ? c.volume * Math.max(0, near) ** 1.5 : 0, ctx, 0.4);
+      glide(pan.pan, Math.max(-1, Math.min(1, side)) * 0.7, ctx, 0.3);
+      if (!on || near <= 0) return;
+      if (speaking && now >= nextAt) {
+        const at = now + 0.05;
+        const talk = speak(at);
+        const sung = chant(at + talk + 0.35);
+        nextAt = at + talk + 0.35 + sung + around(0.6, 2);
+      }
+      if (now >= cheerAt) {
+        const size = around(0.3, 0.7);
+        crowdCheer(ctx, level, hiss, now + 0.05, c.cheer * size, size);
+        cheerAt = now + around(c.cheerGap * 0.6, c.cheerGap * 1.4);
+      }
+    },
+  };
+}
+
 /**
  * The festival's stage: a house beat that carries across the playa, muffled from afar and clear up close,
  * and a crowd that cheers now and then. Set every frame.

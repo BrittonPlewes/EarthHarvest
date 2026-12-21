@@ -15,7 +15,7 @@ import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createCityNight } from './cityNight';
-import { createCrowd, createStage } from './festival';
+import { createCrowd, createRally, createStage } from './festival';
 import { glide } from './nodes';
 import { createMusic, type Intensity } from './music';
 import { playLose, playQuota, playRaceEnd, playRequest, playWin } from './stings';
@@ -35,6 +35,8 @@ type Parts = {
   stage: ReturnType<typeof createStage>;
   /** The rodeo's stands. */
   crowd: ReturnType<typeof createCrowd>;
+  /** A protest. */
+  rally: ReturnType<typeof createRally>;
   dip: GainNode;
   /** The piece playing now, and every piece made so far. */
   music: ReturnType<typeof createMusic>;
@@ -64,6 +66,7 @@ export function createGameAudio(engine: SoundEngine) {
       sirens: [],
       stage: createStage(ctx, engine.music!),
       crowd: createCrowd(ctx, air),
+      rally: createRally(ctx, air),
       dip,
       music: createMusic(ctx, dip, DESERT),
       pieces: new Map(),
@@ -77,6 +80,7 @@ export function createGameAudio(engine: SoundEngine) {
   const quietStage = (p: Parts, ctx: AudioContext | null): void => {
     p.stage.set(false, 0, 0);
     p.crowd.set(false, 0, 0);
+    p.rally.set(false, 0, 0, false);
     if (ctx) glide(p.dip.gain, 1, ctx, 0.5);
   };
   /** The stage of a festival, while it stands, and how close the ship is to it (0 to 1). */
@@ -274,6 +278,13 @@ export function createGameAudio(engine: SoundEngine) {
         parts.stage.set(true, stage.near, (stage.at.x - ship.pos.x) / 40);
         glide(parts.dip.gain, 1 - tuning.stage.dip * stage.near ** 1.5, engine.ctx, 0.5);
       } else quietStage(parts, engine.ctx);
+      const protest = sim.layout.protest;
+      if (protest) {
+        const d = Math.hypot(protest.speaker.x - ship.pos.x, protest.speaker.z - ship.pos.z);
+        const speaker = sim.items.find((i) => i.kind === 'person' && i.npc.archetype === 'organizer');
+        const speaking = speaker?.kind === 'person' && speaker.npc.mode === 'walking' && speaker.npc.level !== 'aware' && Math.hypot(speaker.pos.x - protest.speaker.x, speaker.pos.z - protest.speaker.z) < 3;
+        parts.rally.set(true, Math.max(0, 1 - d / tuning.rally.reach), (protest.speaker.x - ship.pos.x) / 40, speaking);
+      }
       const rodeo = sim.layout.rodeo;
       if (rodeo) {
         const d = Math.hypot(rodeo.x - ship.pos.x, rodeo.z - ship.pos.z);

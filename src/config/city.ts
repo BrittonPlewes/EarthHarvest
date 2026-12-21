@@ -1,4 +1,5 @@
 import type { Roster } from './level';
+import type { ProtestConfig } from './protest';
 import type { SceneryKind } from './props';
 
 /** What a block of the city is used for. */
@@ -19,6 +20,8 @@ export interface CityConfig {
   guard: string;
   /** Vehicles parked along the streets: the chance for each side of a block, and the most there can be. */
   parked: { chance: number; most: number; roster: readonly { def: string; weight: number }[] };
+  /** A march into one of the parks, on the night of a protest. */
+  protest?: ProtestConfig;
 }
 
 export const STREETS = {

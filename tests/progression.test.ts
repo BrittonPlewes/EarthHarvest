@@ -73,7 +73,11 @@ describe('lands', () => {
     expect([8, 9, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban']);
     expect(landFor(7).level.rodeo).toBeDefined();
     expect(landFor(6).level.rodeo).toBeUndefined();
-    expect([1, 3, 4, 5, 6, 7, 8, 9].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false]);
+    expect(landFor(10).level.city?.protest).toBeDefined();
+    expect([9, 11, 12].map((n) => landFor(n).level.city?.protest)).toEqual([undefined, undefined, undefined]);
+    // Back to the city after the protest isn't news.
+    expect([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false, true, false]);
+    expect([8, 9, 10, 11, 12].map((n) => landFor(n).place)).toEqual(['Neon Heights', 'Downtown Glimmer', 'Civic Center', 'Midtown', 'Bright Harbor']);
   });
 });
 

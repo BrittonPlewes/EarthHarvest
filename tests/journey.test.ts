@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ARRIVAL, JOURNEY } from '../src/config/journey';
-import { CITY_LEVEL, COUNTRYSIDE_LEVEL, FESTIVAL_LEVEL, PROTOTYPE_LEVEL, RODEO_LEVEL } from '../src/config/level';
+import { CITY_LEVEL, COUNTRYSIDE_LEVEL, FESTIVAL_LEVEL, PROTEST_LEVEL, PROTOTYPE_LEVEL, RODEO_LEVEL } from '../src/config/level';
 import { LOOP } from '../src/config/loop';
 import { BASE_STATS, CREDITS } from '../src/config/progression';
 import { REQUESTS } from '../src/config/requests';
@@ -18,7 +18,7 @@ beforeAll(initPhysics);
 const STILL = { x: 0, z: 0 };
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
-describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['festival', nightLevel(FESTIVAL_LEVEL, 4)], ['rodeo', nightLevel(RODEO_LEVEL, 7)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 6)], ['city', nightLevel(CITY_LEVEL, 9)]] as const)('the way through the %s', (_, base) => {
+describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['festival', nightLevel(FESTIVAL_LEVEL, 4)], ['rodeo', nightLevel(RODEO_LEVEL, 7)], ['protest', nightLevel(PROTEST_LEVEL, 10)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 6)], ['city', nightLevel(CITY_LEVEL, 9)]] as const)('the way through the %s', (_, base) => {
   it('leads from one end of the road to the other, with the mothership somewhere else each time', () => {
     const places = new Set<string>();
     for (const seed of SEEDS) {
