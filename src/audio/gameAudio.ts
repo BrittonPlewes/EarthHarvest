@@ -10,6 +10,8 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
+import { DESERT, MUSIC } from '../config/music';
+import { createMusic, type Intensity } from './music';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
 type Parts = {
@@ -19,6 +21,7 @@ type Parts = {
   wind: ReturnType<typeof createWind>;
   crickets: ReturnType<typeof createCrickets>;
   sirens: Array<ReturnType<typeof createSiren>>;
+  music: ReturnType<typeof createMusic>;
 };
 
 /** Turns what happens in the game into sound. Only reads the simulation; it never changes it. */
@@ -34,6 +37,7 @@ export function createGameAudio(engine: SoundEngine) {
       wind: createWind(ctx, air),
       crickets: createCrickets(ctx, air),
       sirens: [],
+      music: createMusic(ctx, engine.music!, DESERT),
     };
   });
   const quietSirens = (p: Parts): void => {
@@ -54,6 +58,34 @@ export function createGameAudio(engine: SoundEngine) {
   let lastYelp = -100;
   /** A person (not an animal) left the beam this frame without being taken aboard. */
   let personLost = false;
+  /** When the music last had reason to be as intense as it is. */
+  let heldSince = 0;
+
+  /** Chased while pursuers can see the ship; noticed while heat is up or people nearby are suspicious. */
+  const intensityOf = (sim: GameSim): Intensity => {
+    const ship = sim.ship.pos;
+    if (sim.pursuit.pursuers.some((p) => isActive(p) && p.sees && getPursuer(p.def).force !== 'nobody')) return 2;
+    if (sim.pursuit.heat >= MUSIC.noticedHeat) return 1;
+    const watched = sim.items.some(
+      (i) =>
+        i.kind === 'person' &&
+        (i.npc.level === 'suspicious' || i.npc.level === 'alarmed' || i.npc.level === 'aware') &&
+        Math.hypot(i.pos.x - ship.x, i.pos.z - ship.z) < MUSIC.noticedRange,
+    );
+    return watched ? 1 : 0;
+  };
+  /** Up at once, down only after the music has had no reason to stay up for a while. */
+  const steer = (sim: GameSim, ctx: AudioContext, p: Parts): void => {
+    const want = intensityOf(sim);
+    const now = ctx.currentTime;
+    if (want >= p.music.intensity) {
+      heldSince = now;
+      p.music.setIntensity(want);
+    } else if (now - heldSince > MUSIC.holdSec) {
+      heldSince = now;
+      p.music.setIntensity((p.music.intensity - 1) as Intensity);
+    }
+  };
 
   /** Screams and gasps from people, noises from animals, sirens from cars. */
   const listen = (sim: GameSim, ctx: AudioContext, p: Parts): void => {
@@ -116,6 +148,7 @@ export function createGameAudio(engine: SoundEngine) {
     space(): void {
       if (!parts) return;
       engine.setPaused(false);
+      parts.music.play(false);
       parts.hum.set(true, 0);
       silence(parts);
       parts.wind.set(false);
@@ -140,11 +173,15 @@ export function createGameAudio(engine: SoundEngine) {
       parts.crickets.set(sim.level.biome !== 'urban', sim.progress);
       if (active) listen(sim, engine.ctx, parts);
       else quietSirens(parts);
+      parts.music.play(true);
+      if (active) steer(sim, engine.ctx, parts);
+      parts.music.update();
     },
     /** The race along the road: full speed, and the sun coming up. */
     race(race: RaceSim): void {
       if (!parts) return;
       engine.setPaused(false);
+      parts.music.play(false);
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));
       parts.beam.set(race.beam.on && !race.done);
       parts.lift.set(false, 0, 1);
@@ -155,7 +192,10 @@ export function createGameAudio(engine: SoundEngine) {
     /** A card is up: the engine sounds stop and the air carries on more quietly. */
     pause(): void {
       engine.setPaused(true);
-      if (parts) quietSirens(parts);
+      if (parts) {
+        quietSirens(parts);
+        parts.music.update();
+      }
     },
     /** The hive's monitor comes on. Plays on the master, since effects are hushed while a card is up. */
     transmission(): void {

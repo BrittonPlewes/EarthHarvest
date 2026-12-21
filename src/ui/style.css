@@ -1264,6 +1264,10 @@ body:has(.alert.show) .beam-meter {
   cursor: pointer;
   pointer-events: auto;
 }
+.panel .row.sound + .row.sound {
+  margin-top: 0;
+  border-top: 0;
+}
 .panel .row.sound[aria-pressed='false'] b {
   color: var(--amber);
 }

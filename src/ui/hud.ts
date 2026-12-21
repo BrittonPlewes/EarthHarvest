@@ -174,6 +174,7 @@ export function createHud(root: HTMLElement) {
       <div class="row heat fbi" data-id="fbi" hidden><span>FBI</span><span class="dots" data-id="fbiDots" role="img"></span></div>
       <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
       <button type="button" class="row sound" data-id="sound"><span>Sound <kbd class="keys-only">M</kbd></span><b>On</b></button>
+      <button type="button" class="row sound" data-id="music"><span>Music <kbd class="keys-only">N</kbd></span><b>On</b></button>
     </div>
     <div class="beam-meter" data-id="meter" hidden><span data-id="meterLabel"></span><div class="bar"><i data-id="meterBar"></i></div></div>
     <div class="arrival" data-id="arrival" role="status"></div>

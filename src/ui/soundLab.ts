@@ -2,6 +2,8 @@ import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
 import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
+import { DESERT } from '../config/music';
+import { createMusic, type Intensity } from '../audio/music';
 import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
 
 /** The one-shot sounds, by the name on their button. */
@@ -44,6 +46,14 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
   root.innerHTML = `
     <h1>Earth Harvest sound test</h1>
     <p class="hint">Tap anywhere first: browsers keep quiet until then. Change a slider while the sound plays to hear the difference.</p>
+    <section class="play">
+      <h2>Music</h2>
+      <div class="toggles">
+        <label><input type="checkbox" data-music> Desert night</label>
+        ${['Calm', 'Noticed', 'Chased'].map((k, i) => `<label><input type="radio" name="intensity" value="${i}" ${i === 0 ? 'checked' : ''}> ${k}</label>`).join('')}
+      </div>
+      <p class="hint">Changes wait for the next bar line, as in the game.</p>
+    </section>
     <section class="play">
       <h2>Play</h2>
       <div class="toggles">
@@ -131,6 +141,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       crickets: createCrickets(ctx, engine.ambience!),
       siren: createSiren(ctx, engine.effects!),
     };
+    const music = createMusic(ctx, engine.music!, DESERT);
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
       requestAnimationFrame(tick);
@@ -140,6 +151,9 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       loops.lift.set(on('lift'), height, sim.stability);
       loops.wind.set(on('wind'));
       loops.crickets.set(on('crickets'), sim.night);
+      music.play(q<HTMLInputElement>('[data-music]').checked);
+      music.setIntensity(Number(q<HTMLInputElement>('[name="intensity"]:checked').value) as Intensity);
+      music.update();
       // The siren drives past, from left to right and back, coming close in the middle.
       const pass = Math.sin(now / 4000);
       loops.siren.set(on('siren') || on('fbi') ? 1 - Math.abs(pass) * 0.7 : 0, pass, on('fbi'));

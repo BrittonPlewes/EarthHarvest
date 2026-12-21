@@ -8,6 +8,7 @@ export const SOUNDS = {
     volume: 0.8,
     ambience: 0.7,
     effects: 0.9,
+    music: 0.45,
     /** How much quieter everything gets while a card is up. */
     pausedAmbience: 0.5,
   },

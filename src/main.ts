@@ -110,11 +110,23 @@ async function start(): Promise<void> {
     sound.setMuted(!sound.muted);
     showSound();
   };
+  const musicButton = byId('hud').querySelector<HTMLButtonElement>('[data-id="music"]')!;
+  const showMusic = (): void => {
+    musicButton.querySelector('b')!.textContent = sound.musicOn ? 'On' : 'Off';
+    musicButton.setAttribute('aria-pressed', String(sound.musicOn));
+  };
+  const toggleMusic = (): void => {
+    sound.setMusic(!sound.musicOn);
+    showMusic();
+  };
   soundButton.addEventListener('click', toggleSound);
+  musicButton.addEventListener('click', toggleMusic);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'm' || e.key === 'M') toggleSound();
+    if (e.key === 'n' || e.key === 'N') toggleMusic();
   });
   showSound();
+  showMusic();
 
   let sim = createNight();
   let playing = false;
