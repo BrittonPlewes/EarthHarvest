@@ -1,4 +1,7 @@
 import { INTRO } from './config/intro';
+import { SoundEngine } from './audio/engine';
+import { createGameAudio } from './audio/gameAudio';
+import { createSoundLab } from './ui/soundLab';
 import './ui/style.css';
 import { LANDS } from './config/level';
 import { DISGUISES, type DisguiseId } from './config/disguises';
@@ -56,8 +59,16 @@ function fadeIn(color: number): void {
 }
 
 async function start(): Promise<void> {
-  await initPhysics();
   const params = new URLSearchParams(location.search);
+  const sound = new SoundEngine();
+  // `?sounds` opens the sound test page instead of the game.
+  if (params.has('sounds')) {
+    const lab = document.createElement('div');
+    document.body.append(lab);
+    createSoundLab(lab, sound);
+    return;
+  }
+  await initPhysics();
   // `?seed=` forces one map for testing, whatever the night.
   const forced = Number(params.get('seed') ?? NaN);
   // `?land=rural` does the same for the kind of land.
@@ -87,6 +98,22 @@ async function start(): Promise<void> {
   const inputs = [createKeyboardInput(window), createTouchInput(byId('touch'))];
   const hud = createHud(byId('hud'));
   const debug = createDebugOverlay(renderer, params.has('debug'));
+  const audio = createGameAudio(sound);
+  // The sound switch in the HUD, and M on the keyboard.
+  const soundButton = byId('hud').querySelector<HTMLButtonElement>('[data-id="sound"]')!;
+  const showSound = (): void => {
+    soundButton.querySelector('b')!.textContent = sound.muted ? 'Off' : 'On';
+    soundButton.setAttribute('aria-pressed', String(!sound.muted));
+  };
+  const toggleSound = (): void => {
+    sound.setMuted(!sound.muted);
+    showSound();
+  };
+  soundButton.addEventListener('click', toggleSound);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'm' || e.key === 'M') toggleSound();
+  });
+  showSound();
 
   let sim = createNight();
   let playing = false;
@@ -207,6 +234,7 @@ async function start(): Promise<void> {
     if (race) {
       if (!race.done) renderer.keepSmooth(dt);
       renderer.renderRace(alpha, Math.min(dt, 0.1));
+      audio.race(race);
       raceHud.update(race);
       raceHud.notify(race.drainEvents(), race);
       if (race.done && (sinceFinish += dt) > RACE_VIEW.outroSec) {
@@ -219,19 +247,21 @@ async function start(): Promise<void> {
     }
     if (renderer.showingIntro) {
       renderer.renderIntro(Math.min(dt, 0.1));
+      audio.space();
       if (renderer.introLanded) {
         enterNight();
         fadeIn(INTRO.dive.flash);
       }
       return;
     }
-    if (showingRoad && !playing && !arriving) return;
+    if (showingRoad && !playing && !arriving) return audio.pause();
     showingRoad = false;
     if (arriving) {
       const { beam } = combineInputs(inputs);
       if (beam && canHurry) renderer.endArrival();
       canHurry ||= !beam;
       renderer.render(sim, 1, Math.min(dt, 0.1));
+      audio.night(sim, true);
       // The title and all other messages wait until it is there.
       if (!renderer.arriving) startNight();
       return;
@@ -243,6 +273,8 @@ async function start(): Promise<void> {
     const events = sim.drainEvents();
     hud.notify(events);
     renderer.notify(events);
+    audio.night(sim, playing);
+    audio.notify(events);
     debug.update(sim, dt);
     if (playing && sim.status !== 'playing') finish();
     else if (events.some((e) => e.type === 'orders')) openShop();

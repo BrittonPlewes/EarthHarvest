@@ -1,0 +1,118 @@
+import { SOUNDS } from '../config/sounds';
+import { tuning, type SoundEngine } from '../audio/engine';
+import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
+
+/** What a slider can reach: from 0 to three times the starting value (the mix only up to 1), finer for small numbers. */
+function range(value: number, group: string): { min: number; max: number; step: number } {
+  const max = group === 'mix' || value <= 0 ? 1 : value * 3;
+  const step = max <= 0.3 ? 0.001 : max <= 3 ? 0.01 : max <= 30 ? 0.1 : 1;
+  return { min: 0, max, step };
+}
+const show = (v: number): string => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3));
+
+/**
+ * The sound test page (`?sounds`): every sound with its settings on sliders, and stand-ins for the game
+ * (speed, how high something is in the beam, how steady it is, how far the night has gone).
+ * 'Copy settings' gives the numbers to paste into src/config/sounds.ts.
+ */
+export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
+  const groups = Object.keys(tuning) as Array<keyof typeof tuning>;
+  root.className = 'sound-lab';
+  root.innerHTML = `
+    <h1>Earth Harvest sound test</h1>
+    <p class="hint">Tap anywhere first: browsers keep quiet until then. Change a slider while the sound plays to hear the difference.</p>
+    <section class="play">
+      <h2>Play</h2>
+      <div class="toggles">
+        ${['hum', 'beam', 'lift', 'wind', 'crickets'].map((k) => `<label><input type="checkbox" data-loop="${k}" ${k === 'hum' || k === 'wind' || k === 'crickets' ? 'checked' : ''}> ${k}</label>`).join('')}
+        <button type="button" data-fire="capture">Capture</button>
+        <button type="button" data-fire="drop">Drop</button>
+      </div>
+      <div class="sim">
+        ${[
+          ['speed', 'Ship speed', 0.3],
+          ['height', 'Height in the beam', 0.4],
+          ['stability', 'Stability', 1],
+          ['night', 'Night gone', 0.3],
+        ]
+          .map(([id, label, v]) => `<label>${label} <input type="range" min="0" max="1" step="0.01" value="${v}" data-sim="${id}"><output data-out="${id}">${v}</output></label>`)
+          .join('')}
+        <label><input type="checkbox" data-sim="swing"> Swing the height up and down by itself</label>
+      </div>
+    </section>
+    ${groups
+      .map(
+        (g) => `<section><h2>${g} <button type="button" class="reset" data-reset="${g}">Reset</button></h2>${Object.entries(SOUNDS[g])
+          .map(([k, v]) => {
+            const { min, max, step } = range(v, g);
+            return `<label>${k} <input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-group="${g}" data-key="${k}"><output>${show(v)}</output></label>`;
+          })
+          .join('')}</section>`,
+      )
+      .join('')}
+    <section>
+      <h2>Settings</h2>
+      <button type="button" data-copy>Copy settings</button>
+      <textarea data-text readonly rows="8"></textarea>
+    </section>`;
+
+  const q = <T extends Element>(sel: string): T => root.querySelector<T>(sel)!;
+  const sim = { speed: 0.3, height: 0.4, stability: 1, night: 0.3, swing: false };
+  root.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    const { group, key } = el.dataset;
+    if (group && key) {
+      (tuning[group as keyof typeof tuning] as Record<string, number>)[key] = Number(el.value);
+      el.nextElementSibling!.textContent = show(Number(el.value));
+      engine.applyVolume();
+    }
+    const s = el.dataset['sim'] as keyof typeof sim | undefined;
+    if (s === 'swing') sim.swing = el.checked;
+    else if (s) {
+      sim[s] = Number(el.value);
+      q(`[data-out="${s}"]`).textContent = el.value;
+    }
+  });
+  root.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const ctx = engine.ctx;
+    if (el.dataset['fire'] && ctx && engine.effects) (el.dataset['fire'] === 'capture' ? playCapture : playDrop)(ctx, engine.effects);
+    const reset = el.dataset['reset'] as keyof typeof tuning | undefined;
+    if (reset) {
+      for (const [k, v] of Object.entries(SOUNDS[reset])) {
+        (tuning[reset] as Record<string, number>)[k] = v;
+        const input = q<HTMLInputElement>(`[data-group="${reset}"][data-key="${k}"]`);
+        input.value = String(v);
+        input.nextElementSibling!.textContent = show(v);
+      }
+      engine.applyVolume();
+    }
+    if (el.dataset['copy'] !== undefined) {
+      const text = `export const SOUNDS = ${JSON.stringify(tuning, null, 2).replace(/"(\w+)":/g, '$1:')} as const;`;
+      q<HTMLTextAreaElement>('[data-text]').value = text;
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+    }
+  });
+
+  engine.whenStarted((ctx) => {
+    engine.setPaused(false);
+    const loops = {
+      hum: createHum(ctx, engine.effects!),
+      beam: createBeamDrone(ctx, engine.effects!),
+      lift: createLiftWhistle(ctx, engine.effects!),
+      wind: createWind(ctx, engine.ambience!),
+      crickets: createCrickets(ctx, engine.ambience!),
+    };
+    const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
+    const tick = (now: number): void => {
+      requestAnimationFrame(tick);
+      const height = sim.swing ? 0.5 - 0.5 * Math.cos(now / 900) : sim.height;
+      loops.hum.set(on('hum'), sim.speed);
+      loops.beam.set(on('beam'));
+      loops.lift.set(on('lift'), height, sim.stability);
+      loops.wind.set(on('wind'));
+      loops.crickets.set(on('crickets'), sim.night);
+    };
+    requestAnimationFrame(tick);
+  });
+}

@@ -1249,3 +1249,107 @@ body:has(.alert.show) .beam-meter {
     animation: none;
   }
 }
+
+/* The sound switch at the bottom of the clock panel. */
+.panel .row.sound {
+  width: 100%;
+  margin-top: 4px;
+  padding: 2px 0 0;
+  border: 0;
+  border-top: 1px dashed rgb(141 255 176 / 0.25);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.panel .row.sound[aria-pressed='false'] b {
+  color: var(--amber);
+}
+
+/* The sound test page (`?sounds`). */
+.sound-lab {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  padding: 16px max(16px, env(safe-area-inset-left)) 60px;
+  background: #04120b;
+  color: var(--phosphor);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.sound-lab h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.sound-lab h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.sound-lab section {
+  max-width: 680px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1px solid rgb(141 255 176 / 0.35);
+  border-radius: 8px;
+}
+.sound-lab label {
+  display: grid;
+  grid-template-columns: 11em 1fr 4.5em;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+.sound-lab .toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sound-lab .toggles label,
+.sound-lab .sim label:last-child {
+  display: flex;
+}
+.sound-lab input[type='range'] {
+  width: 100%;
+  accent-color: #5dff9a;
+}
+.sound-lab output {
+  text-align: right;
+}
+.sound-lab button {
+  padding: 6px 12px;
+  border: 1px solid var(--phosphor);
+  border-radius: 6px;
+  background: rgb(93 255 154 / 0.12);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sound-lab .reset {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+.sound-lab textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  background: #020a06;
+  color: inherit;
+  font: 12px var(--mono);
+}
+@media (max-width: 520px) {
+  .sound-lab label {
+    grid-template-columns: 1fr 3.8em;
+  }
+  .sound-lab label input[type='range'] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
