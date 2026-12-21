@@ -1053,14 +1053,14 @@ describe('level outcome', () => {
       land === 'desert'
         ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed)
         : land === 'city'
-          ? new GameSim(nightLevel(CITY_LEVEL, 8), seed, shipStats(trialProgress(8, seed).upgrades))
+          ? new GameSim(nightLevel(CITY_LEVEL, 7), seed, shipStats(trialProgress(7, seed).upgrades))
           : land === 'festival'
-            ? new GameSim(nightLevel(FESTIVAL_LEVEL, 4), seed, shipStats(trialProgress(4, seed).upgrades))
+            ? new GameSim(nightLevel(FESTIVAL_LEVEL, 3), seed, shipStats(trialProgress(3, seed).upgrades))
             : land === 'rodeo'
-              ? new GameSim(nightLevel(RODEO_LEVEL, 7), seed, shipStats(trialProgress(7, seed).upgrades))
+              ? new GameSim(nightLevel(RODEO_LEVEL, 6), seed, shipStats(trialProgress(6, seed).upgrades))
             : land === 'protest'
-              ? new GameSim(nightLevel(PROTEST_LEVEL, 10), seed, shipStats(trialProgress(10, seed).upgrades))
-            : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 5), seed, shipStats(trialProgress(5, seed).upgrades));
+              ? new GameSim(nightLevel(PROTEST_LEVEL, 9), seed, shipStats(trialProgress(9, seed).upgrades))
+            : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 4), seed, shipStats(trialProgress(4, seed).upgrades));
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       // Like a player, it heads home with whatever it has once something doesn't fit.

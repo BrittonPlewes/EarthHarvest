@@ -66,18 +66,16 @@ describe('upgrades', () => {
 
 describe('lands', () => {
   it('start in the desert, then move on to the countryside, and then to the city for good', () => {
-    expect([1, 3, 4].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert', 'desert']);
-    expect(landFor(4).level.festival).toBeDefined();
-    expect(landFor(3).level.festival).toBeUndefined();
-    expect([5, 6, 7].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
-    expect([8, 9, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban']);
-    expect(landFor(7).level.rodeo).toBeDefined();
-    expect(landFor(6).level.rodeo).toBeUndefined();
-    expect(landFor(10).level.city?.protest).toBeDefined();
-    expect([9, 11, 12].map((n) => landFor(n).level.city?.protest)).toEqual([undefined, undefined, undefined]);
+    // Three nights in each land, the last of them a special one.
+    expect([1, 2, 3].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert', 'desert']);
+    expect([1, 2, 3].map((n) => landFor(n).level.festival !== undefined)).toEqual([false, false, true]);
+    expect([4, 5, 6].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
+    expect([4, 5, 6].map((n) => landFor(n).level.rodeo !== undefined)).toEqual([false, false, true]);
+    expect([7, 8, 9, 10, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban', 'urban', 'urban']);
+    expect([7, 8, 9, 10, 11].map((n) => landFor(n).level.city?.protest !== undefined)).toEqual([false, false, true, false, false]);
     // Back to the city after the protest isn't news.
-    expect([1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false, true, false]);
-    expect([8, 9, 10, 11, 12].map((n) => landFor(n).place)).toEqual(['Neon Heights', 'Downtown Glimmer', 'Civic Center', 'Midtown', 'Bright Harbor']);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false, true, false]);
+    expect([7, 8, 9, 10, 11].map((n) => landFor(n).place)).toEqual(['Neon Heights', 'Downtown Glimmer', 'Civic Center', 'Midtown', 'Bright Harbor']);
   });
 });
 
@@ -93,7 +91,7 @@ describe('nights', () => {
       expect(now.response[0]!.heat).toBeLessThanOrEqual(before.response[0]!.heat);
       expect(now.response[0]!.heat).toBeGreaterThan(0);
     }
-    expect(nightLevel(PROTOTYPE_LEVEL, 7).response.length).toBe(5);
+    expect(nightLevel(PROTOTYPE_LEVEL, 7).response.length).toBe(4);
   });
 });
 

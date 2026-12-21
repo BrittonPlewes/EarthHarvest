@@ -8,7 +8,7 @@ import { Terrain } from '../src/world/terrain';
 
 describe('the protest', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('has a stage in a park, a crowd, and a march along the street into it (seed %i)', (seed) => {
-    const level = hideMothership(nightLevel(PROTEST_LEVEL, 10), seed);
+    const level = hideMothership(nightLevel(PROTEST_LEVEL, 9), seed);
     const layout = generateLevel(level, seed);
     const protest = layout.protest!;
     expect(protest).not.toBeNull();

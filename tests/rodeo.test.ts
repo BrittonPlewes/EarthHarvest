@@ -8,7 +8,7 @@ import { Terrain } from '../src/world/terrain';
 
 describe('the rodeo', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('has fans in the stands on a bank, riders in the ring and trucks by the gate (seed %i)', (seed) => {
-    const level = hideMothership(nightLevel(RODEO_LEVEL, 7), seed);
+    const level = hideMothership(nightLevel(RODEO_LEVEL, 6), seed);
     const layout = generateLevel(level, seed);
     const rodeo = layout.rodeo!;
     expect(rodeo).not.toBeNull();

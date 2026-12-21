@@ -7,7 +7,7 @@ import { hideMothership } from '../src/world/journey';
 
 describe('the festival', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])('has a ring of camps around a stage and an effigy, all on the map, on a playa with no rock on it (seed %i)', (seed) => {
-    const level = hideMothership(nightLevel(FESTIVAL_LEVEL, 4), seed);
+    const level = hideMothership(nightLevel(FESTIVAL_LEVEL, 3), seed);
     const layout = generateLevel(level, seed);
     const stage = layout.scenery.find((s) => s.kind === 'stage');
     expect(stage).toBeDefined();

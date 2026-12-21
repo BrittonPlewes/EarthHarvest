@@ -140,7 +140,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     { heat: 0.55, pursuer: 'patrolCar', count: 1 },
     { heat: 0.8, pursuer: 'patrolCar', count: 1 },
   ],
-  reinforcements: { pursuer: 'patrolCar', nights: [2, 3] },
+  reinforcements: { pursuer: 'patrolCar', nights: [2] },
 };
 
 /** Farms and fields around a small town. */
@@ -296,7 +296,7 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     { heat: 0.6, pursuer: 'farmTruck', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 2 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [6] },
+  reinforcements: { pursuer: 'fbiCar', nights: [5] },
 };
 
 /** The last valley night: the county rodeo, with everyone in the stands and riders in the ring. */
@@ -399,7 +399,7 @@ export const CITY_LEVEL: LevelConfig = {
     { heat: 0.7, pursuer: 'patrolCar', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 1 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [9, 11, 13] },
+  reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
 };
 
 /** The last city night before the city goes on: a march against abductions, into a park where someone speaks from a stage. */
@@ -445,12 +445,12 @@ export const LANDS: readonly {
   returns?: boolean;
 }[] = [
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
-  { id: 'festival', fromNight: 4, level: FESTIVAL_LEVEL, places: ['The Playa'] },
-  { fromNight: 5, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
-  { id: 'rodeo', fromNight: 7, level: RODEO_LEVEL, places: ['Bronco County Fairgrounds'] },
-  { fromNight: 8, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer'] },
-  { id: 'protest', fromNight: 10, level: PROTEST_LEVEL, places: ['Civic Center'] },
-  { fromNight: 11, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
+  { id: 'festival', fromNight: 3, level: FESTIVAL_LEVEL, places: ['The Playa'] },
+  { fromNight: 4, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
+  { id: 'rodeo', fromNight: 6, level: RODEO_LEVEL, places: ['Bronco County Fairgrounds'] },
+  { fromNight: 7, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer'] },
+  { id: 'protest', fromNight: 9, level: PROTEST_LEVEL, places: ['Civic Center'] },
+  { fromNight: 10, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */
