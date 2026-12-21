@@ -99,6 +99,7 @@ async function start(): Promise<void> {
   const hud = createHud(byId('hud'));
   const debug = createDebugOverlay(renderer, params.has('debug'));
   const audio = createGameAudio(sound);
+  byId('screen').addEventListener('transmission', () => audio.transmission());
   // The sound switch in the HUD, and M on the keyboard.
   const soundButton = byId('hud').querySelector<HTMLButtonElement>('[data-id="sound"]')!;
   const showSound = (): void => {

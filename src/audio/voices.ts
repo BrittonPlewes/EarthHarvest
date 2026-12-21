@@ -6,53 +6,7 @@ import { tuning } from './engine';
  * Randomness here only changes how things sound, so it uses Math.random and not the game's seeded one.
  */
 
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-
-function osc(ctx: AudioContext, type: OscillatorType, hz: number): OscillatorNode {
-  const o = ctx.createOscillator();
-  o.type = type;
-  o.frequency.value = hz;
-  o.start();
-  return o;
-}
-function gain(ctx: AudioContext, value: number): GainNode {
-  const g = ctx.createGain();
-  g.gain.value = value;
-  return g;
-}
-function filter(ctx: AudioContext, type: BiquadFilterType, hz: number, q = 0.7): BiquadFilterNode {
-  const f = ctx.createBiquadFilter();
-  f.type = type;
-  f.frequency.value = hz;
-  f.Q.value = q;
-  return f;
-}
-/** An LFO driving `param` by ± the returned gain's value. */
-function wobbler(ctx: AudioContext, rate: number, depth: number, param: AudioParam): { lfo: OscillatorNode; depth: GainNode } {
-  const lfo = osc(ctx, 'sine', rate);
-  const g = gain(ctx, depth);
-  lfo.connect(g).connect(param);
-  return { lfo, depth: g };
-}
-
-let noise: AudioBuffer | null = null;
-function noiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (noise && noise.sampleRate === ctx.sampleRate) return noise;
-  noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
-  const data = noise.getChannelData(0);
-  // Brownish noise: softer and windier than plain white noise.
-  let last = 0;
-  for (let i = 0; i < data.length; i++) {
-    last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
-    data[i] = last * 3.5;
-  }
-  return noise;
-}
-
-/** Smoothly moves a setting; `sec` is roughly how long it takes to get most of the way. */
-const glide = (param: AudioParam, value: number, ctx: AudioContext, sec: number): void => {
-  param.setTargetAtTime(value, ctx.currentTime, Math.max(0.005, sec / 3));
-};
+import { filter, gain, glide, lerp, noiseBuffer, osc, wobbler } from './nodes';
 
 export function createHum(ctx: AudioContext, out: AudioNode) {
   const t = tuning.hum;

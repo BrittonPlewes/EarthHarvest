@@ -1,6 +1,28 @@
 import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
+import { playAnimal, playGasp, playScream } from '../audio/creatures';
+import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
+
+/** The one-shot sounds, by the name on their button. */
+const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
+  Capture: playCapture,
+  Drop: playDrop,
+  Scream: (c, o) => playScream(c, o, Math.floor(Math.random() * 1000)),
+  Gasp: (c, o) => playGasp(c, o, Math.floor(Math.random() * 1000)),
+  Moo: (c, o) => playAnimal(c, o, 'cow'),
+  Baa: (c, o) => playAnimal(c, o, 'sheep'),
+  Oink: (c, o) => playAnimal(c, o, 'pig'),
+  Cluck: (c, o) => playAnimal(c, o, 'chicken'),
+  Shot: playShot,
+  Hit: playHit,
+  Thud: (c, o) => playCrash(c, o, false),
+  Wreck: (c, o) => playCrash(c, o, true),
+  Explosion: playExplosion,
+  Splat: playSplat,
+  Crackle: playCrackle,
+  Warning: playChord,
+};
 
 /** What a slider can reach: from 0 to three times the starting value (the mix only up to 1), finer for small numbers. */
 function range(value: number, group: string): { min: number; max: number; step: number } {
@@ -25,8 +47,11 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       <h2>Play</h2>
       <div class="toggles">
         ${['hum', 'beam', 'lift', 'wind', 'crickets'].map((k) => `<label><input type="checkbox" data-loop="${k}" ${k === 'hum' || k === 'wind' || k === 'crickets' ? 'checked' : ''}> ${k}</label>`).join('')}
-        <button type="button" data-fire="capture">Capture</button>
-        <button type="button" data-fire="drop">Drop</button>
+        <label><input type="checkbox" data-loop="siren"> police siren</label>
+        <label><input type="checkbox" data-loop="fbi"> FBI siren</label>
+      </div>
+      <div class="toggles">
+        ${Object.keys(SHOTS).map((k) => `<button type="button" data-fire="${k}">${k}</button>`).join('')}
       </div>
       <div class="sim">
         ${[
@@ -76,7 +101,8 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
   root.addEventListener('click', (e) => {
     const el = e.target as HTMLElement;
     const ctx = engine.ctx;
-    if (el.dataset['fire'] && ctx && engine.effects) (el.dataset['fire'] === 'capture' ? playCapture : playDrop)(ctx, engine.effects);
+    const fire = SHOTS[el.dataset['fire'] ?? ''];
+    if (fire && ctx && engine.effects) fire(ctx, engine.effects);
     const reset = el.dataset['reset'] as keyof typeof tuning | undefined;
     if (reset) {
       for (const [k, v] of Object.entries(SOUNDS[reset])) {
@@ -102,6 +128,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       lift: createLiftWhistle(ctx, engine.effects!),
       wind: createWind(ctx, engine.ambience!),
       crickets: createCrickets(ctx, engine.ambience!),
+      siren: createSiren(ctx, engine.effects!),
     };
     const on = (k: string): boolean => q<HTMLInputElement>(`[data-loop="${k}"]`).checked;
     const tick = (now: number): void => {
@@ -112,6 +139,9 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       loops.lift.set(on('lift'), height, sim.stability);
       loops.wind.set(on('wind'));
       loops.crickets.set(on('crickets'), sim.night);
+      // The siren drives past, from left to right and back, coming close in the middle.
+      const pass = Math.sin(now / 4000);
+      loops.siren.set(on('siren') || on('fbi') ? 1 - Math.abs(pass) * 0.7 : 0, pass, on('fbi'));
     };
     requestAnimationFrame(tick);
   });

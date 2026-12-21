@@ -1,9 +1,16 @@
+import { getArchetype } from '../config/npcs';
+import { getPursuer } from '../config/pursuers';
 import { RACE } from '../config/race';
 import type { SimEvent } from '../core/events';
 import type { GameSim } from '../core/sim';
+import type { AwarenessLevel } from '../systems/npc/awareness';
 import type { RaceSim } from '../systems/race';
-import type { SoundEngine } from './engine';
+import { isActive } from '../systems/vehicles';
+import { alertFor } from '../ui/hud';
+import { playAnimal, playGasp, playScream } from './creatures';
+import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
+import { createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
 type Parts = {
   hum: ReturnType<typeof createHum>;
@@ -11,6 +18,7 @@ type Parts = {
   lift: ReturnType<typeof createLiftWhistle>;
   wind: ReturnType<typeof createWind>;
   crickets: ReturnType<typeof createCrickets>;
+  sirens: Array<ReturnType<typeof createSiren>>;
 };
 
 /** Turns what happens in the game into sound. Only reads the simulation; it never changes it. */
@@ -25,11 +33,73 @@ export function createGameAudio(engine: SoundEngine) {
       lift: createLiftWhistle(ctx, fx),
       wind: createWind(ctx, air),
       crickets: createCrickets(ctx, air),
+      sirens: [],
     };
   });
+  const quietSirens = (p: Parts): void => {
+    for (const s of p.sirens) s.set(0, 0, false);
+  };
   const silence = (p: Parts): void => {
     p.beam.set(false);
     p.lift.set(false, 0, 1);
+    quietSirens(p);
+  };
+
+  // What was heard last frame, so only changes make a sound.
+  let night: GameSim | null = null;
+  const levels = new Map<number, AwarenessLevel>();
+  let held = new Set<number>();
+  let lastGasp = 0;
+  let lastChord = -10;
+
+  /** Screams and gasps from people, noises from animals, sirens from cars. */
+  const listen = (sim: GameSim, ctx: AudioContext, p: Parts): void => {
+    if (sim !== night) {
+      night = sim;
+      levels.clear();
+      held = new Set();
+    }
+    const fx = engine.effects!;
+    const ship = sim.ship.pos;
+    const now = ctx.currentTime;
+    const voice = tuning.voice;
+    // Taken up by the beam.
+    const nowHeld = new Set<number>();
+    for (const item of sim.beam.held) {
+      nowHeld.add(item.id);
+      if (held.has(item.id) || item.kind !== 'person') continue;
+      const species = getArchetype(item.npc.archetype).species;
+      if (species) playAnimal(ctx, fx, species);
+      else playScream(ctx, fx, item.id);
+    }
+    held = nowHeld;
+    // Panicking nearby.
+    for (const item of sim.items) {
+      if (item.kind !== 'person') continue;
+      const was = levels.get(item.id);
+      const level = item.npc.level;
+      levels.set(item.id, level);
+      if (level !== 'aware' || was === undefined || was === 'aware' || held.has(item.id)) continue;
+      if (now - lastGasp < voice.gaspEvery || Math.hypot(item.pos.x - ship.x, item.pos.z - ship.z) > voice.hearing) continue;
+      lastGasp = now;
+      const species = getArchetype(item.npc.archetype).species;
+      if (species) playAnimal(ctx, fx, species);
+      else playGasp(ctx, fx, item.id);
+    }
+    // Sirens, the nearest few.
+    const s = tuning.siren;
+    const near = sim.pursuit.pursuers
+      .filter((v) => isActive(v) && (getPursuer(v.def).force === 'police' || getPursuer(v.def).force === 'fbi'))
+      .map((v) => ({ v, d: Math.hypot(v.pos.x - ship.x, v.pos.z - ship.z) }))
+      .filter((n) => n.d < s.reach)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, Math.round(s.most));
+    while (p.sirens.length < near.length) p.sirens.push(createSiren(ctx, fx));
+    p.sirens.forEach((siren, i) => {
+      const n = near[i];
+      if (!n) return siren.set(0, 0, false);
+      siren.set(1 - n.d / s.reach, (n.v.pos.x - ship.x) / 40, getPursuer(n.v.def).force === 'fbi');
+    });
   };
 
   return {
@@ -44,7 +114,7 @@ export function createGameAudio(engine: SoundEngine) {
     },
     /** A night, `active` while it is being played (not while a card is up). */
     night(sim: GameSim, active: boolean): void {
-      if (!parts) return;
+      if (!parts || !engine.ctx) return;
       engine.setPaused(!active);
       const { ship, beam } = sim;
       const speed = Math.hypot(ship.vel.x, ship.vel.z) / ship.stats.maxSpeed;
@@ -59,6 +129,8 @@ export function createGameAudio(engine: SoundEngine) {
       parts.lift.set(active && beam.phase === 'lifting' && !beam.blocked && t !== null, height, beam.stability);
       parts.wind.set(true);
       parts.crickets.set(sim.level.biome !== 'urban', sim.progress);
+      if (active) listen(sim, engine.ctx, parts);
+      else quietSirens(parts);
     },
     /** The race along the road: full speed, and the sun coming up. */
     race(race: RaceSim): void {
@@ -67,19 +139,61 @@ export function createGameAudio(engine: SoundEngine) {
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));
       parts.beam.set(race.beam.on && !race.done);
       parts.lift.set(false, 0, 1);
+      quietSirens(parts);
       parts.wind.set(true);
       parts.crickets.set(false, 1);
     },
     /** A card is up: the engine sounds stop and the air carries on more quietly. */
     pause(): void {
       engine.setPaused(true);
+      if (parts) quietSirens(parts);
+    },
+    /** The hive's monitor comes on. Plays on the master, since effects are hushed while a card is up. */
+    transmission(): void {
+      if (engine.ctx && engine.master) playCrackle(engine.ctx, engine.master);
     },
     notify(events: readonly SimEvent[]): void {
       const ctx = engine.ctx;
-      if (!ctx || !engine.effects) return;
+      const fx = engine.effects;
+      if (!ctx || !fx) return;
       for (const e of events) {
-        if (e.type === 'captured') playCapture(ctx, engine.effects);
-        else if (e.type === 'dropped') playDrop(ctx, engine.effects);
+        switch (e.type) {
+          case 'captured':
+            playCapture(ctx, fx);
+            break;
+          case 'dropped':
+            playDrop(ctx, fx);
+            break;
+          case 'shot-fired':
+            playShot(ctx, fx);
+            break;
+          case 'ship-hit':
+            playHit(ctx, fx);
+            break;
+          case 'shot-down':
+            playExplosion(ctx, fx);
+            break;
+          case 'vehicle-damaged':
+          case 'structure-damaged':
+            playCrash(ctx, fx, false);
+            break;
+          case 'vehicle-wrecked':
+            playCrash(ctx, fx, true);
+            break;
+          case 'structure-wrecked':
+            if (e.blast) playExplosion(ctx, fx);
+            else playCrash(ctx, fx, true);
+            break;
+          case 'tank-burst':
+            if (e.spill === 'fire') playExplosion(ctx, fx);
+            else playSplat(ctx, fx);
+            break;
+        }
+        // The hive's warnings come with its chord, not too often.
+        if (alertFor(e) && ctx.currentTime - lastChord > 2) {
+          lastChord = ctx.currentTime;
+          playChord(ctx, fx);
+        }
       }
     },
   };

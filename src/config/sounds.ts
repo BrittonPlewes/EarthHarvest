@@ -88,6 +88,94 @@ export const SOUNDS = {
     quietFrom: 0.78,
     quietBy: 0.93,
   },
+  /** People, cartoony. Each gets their own pitch, somewhere between `low` and `high`. */
+  voice: {
+    low: 150,
+    high: 420,
+    screamVolume: 0.13,
+    screamLength: 1.1,
+    /** How far the pitch climbs during a scream, as a multiple. */
+    screamRise: 1.6,
+    gaspVolume: 0.2,
+    gaspLength: 0.32,
+    /** Only people this close are heard gasping, at most one every `gaspEvery` seconds. */
+    hearing: 55,
+    gaspEvery: 0.35,
+  },
+  /** Livestock: heard when lifted, and when they panic nearby. */
+  animals: {
+    volume: 0.1,
+    moo: 105,
+    mooLength: 1.3,
+    baa: 380,
+    baaLength: 0.7,
+    oink: 160,
+    cluck: 950,
+  },
+  /** Police sirens: a rising and falling wail, louder and to one side as they come closer. */
+  siren: {
+    low: 620,
+    high: 1250,
+    /** Seconds for one rise and fall. The FBI's is quicker. */
+    cycle: 1.6,
+    fbiCycle: 0.45,
+    volume: 0.06,
+    /** Heard from this far away, in meters. */
+    reach: 160,
+    /** How many can be heard at once, nearest first. */
+    most: 3,
+  },
+  /** A gunshot: a sharp crack and a thump. */
+  shot: {
+    volume: 0.22,
+    crack: 2400,
+    thump: 140,
+    length: 0.25,
+  },
+  /** A bullet hitting the hull: a metal clang. */
+  hit: {
+    pitch: 330,
+    volume: 0.14,
+    ring: 0.7,
+  },
+  /** Something heavy landing or breaking. */
+  crash: {
+    volume: 0.22,
+    tone: 500,
+    length: 0.45,
+    /** Wrecks rattle on for a while. */
+    rattle: 0.6,
+  },
+  /** Fuel going up: a deep boom that rumbles away. */
+  explosion: {
+    volume: 0.32,
+    tone: 380,
+    length: 2.2,
+    drop: 85,
+  },
+  /** Sewage: a wet splat and a blorp. */
+  splat: {
+    volume: 0.3,
+    tone: 300,
+    blorp: 190,
+  },
+  /** The hive's monitor coming on: radio crackle. */
+  crackle: {
+    volume: 0.09,
+    tone: 2200,
+    length: 0.7,
+    pops: 26,
+  },
+  /** A warning from the hive: a low, uneasy chord. */
+  chord: {
+    root: 110,
+    volume: 0.09,
+    attack: 0.35,
+    length: 2.6,
+    tone: 900,
+    /** How far it sags in pitch as it fades, in cents. */
+    sag: 40,
+  },
 } as const;
 
 export type SoundSettings = { -readonly [G in keyof typeof SOUNDS]: { -readonly [K in keyof (typeof SOUNDS)[G]]: number } };

@@ -22,7 +22,7 @@ export type SimEvent =
   | { type: 'found'; name: string }
   | { type: 'find-secured'; name: string }
   | { type: 'structure-damaged'; name: string }
-  | { type: 'structure-wrecked'; name: string; people: number }
+  | { type: 'structure-wrecked'; name: string; people: number; blast?: boolean }
   | { type: 'hid'; name: string; place: string }
   | { type: 'unloaded'; name: string; value: number; kind: CargoItem['kind'] }
   | { type: 'arrived'; place: string }

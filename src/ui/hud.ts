@@ -51,7 +51,7 @@ const GUARDIANS: Readonly<Record<Force, string>> = {
  * Warnings that matter, said by the hive itself over the middle of the screen.
  * Like the orders, it never uses the earthlings' words for things.
  */
-function alertFor(e: SimEvent): string | null {
+export function alertFor(e: SimEvent): string | null {
   switch (e.type) {
     case 'called':
       return `An earthling has summoned its guardians. They are coming.`;

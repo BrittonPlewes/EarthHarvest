@@ -65,7 +65,7 @@ function wreck(s: Structure, ctx: WreckingContext): void {
       ? addObstacle(ctx.world, { ...shape, halfHeight: shape.halfHeight * def.rubble }, s.pos, item.yaw, item.scale)
       : null;
   addBurst(ctx.town, s, def.blast ? 'explosion' : 'collapse');
-  ctx.emit({ type: 'structure-wrecked', name: def.name, people: throwOut(s, ctx) });
+  ctx.emit({ type: 'structure-wrecked', name: def.name, people: throwOut(s, ctx), blast: def.blast !== undefined });
   ctx.terrain.collapse(item, def.rubble);
   ctx.reveal(item);
   if (def.blast) blast(s.pos, s, def.blast, ctx);
