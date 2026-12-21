@@ -134,7 +134,7 @@ export const PROTOTYPE_LEVEL: LevelConfig = {
     { heat: 0.55, pursuer: 'patrolCar', count: 1 },
     { heat: 0.8, pursuer: 'patrolCar', count: 1 },
   ],
-  reinforcements: { pursuer: 'patrolCar', nights: [3, 5, 7] },
+  reinforcements: { pursuer: 'patrolCar', nights: [2, 3] },
 };
 
 /** Farms and fields around a small town. */
@@ -216,7 +216,7 @@ export const COUNTRYSIDE_LEVEL: LevelConfig = {
     { heat: 0.6, pursuer: 'farmTruck', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 2 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
+  reinforcements: { pursuer: 'fbiCar', nights: [5, 6] },
 };
 
 /** Streets full of people, with towers to hide behind. */
@@ -260,7 +260,7 @@ export const CITY_LEVEL: LevelConfig = {
     { heat: 0.7, pursuer: 'patrolCar', count: 1 },
     { heat: 0.95, pursuer: 'fbiCar', count: 1 },
   ],
-  reinforcements: { pursuer: 'fbiCar', nights: [12, 14, 16] },
+  reinforcements: { pursuer: 'fbiCar', nights: [8, 10, 12] },
 };
 
 /** Which land each night is played in. The last one goes on forever. */
@@ -271,8 +271,8 @@ export const LANDS: readonly {
   places: readonly string[];
 }[] = [
   { fromNight: 1, level: PROTOTYPE_LEVEL, places: ['Dusty Flats', 'Cactus Junction', 'Coyote Gulch', 'Rattlesnake Bend', 'Last Chance Gas'] },
-  { fromNight: 6, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
-  { fromNight: 11, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
+  { fromNight: 4, level: COUNTRYSIDE_LEVEL, places: ['Harvest Valley', 'Butterchurn', 'Pickle Creek', 'Cornwallow', 'Upper Moo', 'Haystack Hollow', 'Lower Moo', 'Turnip Falls'] },
+  { fromNight: 7, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer', 'Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

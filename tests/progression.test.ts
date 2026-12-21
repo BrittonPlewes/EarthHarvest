@@ -66,10 +66,10 @@ describe('upgrades', () => {
 
 describe('lands', () => {
   it('start in the desert, then move on to the countryside, and then to the city for good', () => {
-    expect([1, 5].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert']);
-    expect([6, 7, 10].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
-    expect([11, 12, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban']);
-    expect([1, 5, 6, 7, 10, 11, 12].map((n) => landFor(n).isNew)).toEqual([false, false, true, false, false, true, false]);
+    expect([1, 3].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert']);
+    expect([4, 5, 6].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
+    expect([7, 8, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban']);
+    expect([1, 3, 4, 5, 6, 7, 8].map((n) => landFor(n).isNew)).toEqual([false, false, true, false, false, true, false]);
   });
 });
 
@@ -85,7 +85,7 @@ describe('nights', () => {
       expect(now.response[0]!.heat).toBeLessThanOrEqual(before.response[0]!.heat);
       expect(now.response[0]!.heat).toBeGreaterThan(0);
     }
-    expect(nightLevel(PROTOTYPE_LEVEL, 7).response.length).toBe(6);
+    expect(nightLevel(PROTOTYPE_LEVEL, 7).response.length).toBe(5);
   });
 });
 

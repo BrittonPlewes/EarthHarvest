@@ -18,7 +18,7 @@ beforeAll(initPhysics);
 const STILL = { x: 0, z: 0 };
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
-describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 7)], ['city', nightLevel(CITY_LEVEL, 12)]] as const)('the way through the %s', (_, base) => {
+describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel(COUNTRYSIDE_LEVEL, 5)], ['city', nightLevel(CITY_LEVEL, 8)]] as const)('the way through the %s', (_, base) => {
   it('leads from one end of the road to the other, with the mothership somewhere else each time', () => {
     const places = new Set<string>();
     for (const seed of SEEDS) {
@@ -45,7 +45,7 @@ describe.each([['desert', nightLevel(PROTOTYPE_LEVEL, 3)], ['valley', nightLevel
 
 describe('coming up the road', () => {
   it('ends exactly where the night starts, without jumps, and begins on land outside the map', () => {
-    for (const base of [nightLevel(PROTOTYPE_LEVEL, 3), nightLevel(COUNTRYSIDE_LEVEL, 7)]) {
+    for (const base of [nightLevel(PROTOTYPE_LEVEL, 3), nightLevel(COUNTRYSIDE_LEVEL, 5)]) {
       for (const seed of SEEDS) {
         const level = hideMothership(base, seed);
         const { journey, road } = generateLevel(level, seed);
@@ -173,7 +173,7 @@ describe('a night on the road', () => {
 
 describe('between nights', () => {
   it('the sign names the next place, also across lands', () => {
-    expect(nightLevel(PROTOTYPE_LEVEL, 5).journey).toMatchObject({ place: 'Last Chance Gas', next: 'Harvest Valley' });
+    expect(nightLevel(PROTOTYPE_LEVEL, 3).journey).toMatchObject({ place: 'Coyote Gulch', next: 'Harvest Valley' });
     for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n + 1).place);
   });
   it('extras are only paid for a night that was won', () => {

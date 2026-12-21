@@ -1041,8 +1041,6 @@ describe('level outcome', () => {
     const next = sim.terrain.routeTo(sim.ship.pos, goal, 5);
     return limitLength({ x: (next.x - sim.ship.pos.x) / 8, z: (next.z - sim.ship.pos.z) / 8 }, 1);
   };
-  /** What a player may have bought by the first night in the countryside. */
-  const upgraded = shipStats({ speed: 2, capacity: 2, beamStrength: 2, beamSteadiness: 1, hull: 2, beamGrip: 0 });
   it.each([
     ...[1, 2, 3, 4, 5].map((seed) => ['desert', seed] as const),
     ...[1, 2, 3, 4, 5].map((seed) => ['countryside', seed] as const),
@@ -1052,8 +1050,8 @@ describe('level outcome', () => {
       land === 'desert'
         ? new GameSim(nightLevel(PROTOTYPE_LEVEL, 1), seed)
         : land === 'city'
-          ? new GameSim(nightLevel(CITY_LEVEL, 11), seed, shipStats(trialProgress(11, seed).upgrades))
-          : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 6), seed, upgraded);
+          ? new GameSim(nightLevel(CITY_LEVEL, 7), seed, shipStats(trialProgress(7, seed).upgrades))
+          : new GameSim(nightLevel(COUNTRYSIDE_LEVEL, 4), seed, shipStats(trialProgress(4, seed).upgrades));
     let returning = false;
     while (sim.status === 'playing' && !sim.quotaMet) {
       // Like a player, it heads home with whatever it has once something doesn't fit.

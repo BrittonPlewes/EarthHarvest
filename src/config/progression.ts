@@ -140,11 +140,11 @@ export const NIGHTS = {
   quotaPerNight: 25,
   maxQuota: 350,
   /** Meteorites fall from this night on, until one was found. */
-  meteorites: { fromNight: 3, chance: 0.5 },
+  meteorites: { fromNight: 2, chance: 0.5 },
   /** The mothership has one more special request from each of these nights on. */
-  requests: [2, 5, 9],
+  requests: [2, 4, 7],
   /** One more pair of UFO hunters is around from each of these nights on. */
-  seekers: [4, 7, 10],
+  seekers: [3, 5, 7],
   /** Police heat thresholds are multiplied by this each night, down to a minimum. */
   heatFactor: 0.9,
   minHeatFactor: 0.5,

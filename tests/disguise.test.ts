@@ -169,9 +169,9 @@ describe('between nights', () => {
 
   it('UFO hunters show up in pairs on later nights, and leave the rest of the map alone', () => {
     const hunters = (level: LevelConfig, night: number): number => generateLevel(nightLevel(level, night), 5).people.filter((p) => p.archetype === 'ufoHunter').length;
-    expect([1, 3, 4, 5].map((n) => hunters(PROTOTYPE_LEVEL, n))).toEqual([0, 0, 2, 2]);
-    expect([7, 10].map((n) => hunters(COUNTRYSIDE_LEVEL, n))).toEqual([4, 6]);
-    const [before, after] = [3, 4].map((n) => generateLevel(nightLevel(PROTOTYPE_LEVEL, n), 5));
+    expect([1, 2, 3].map((n) => hunters(PROTOTYPE_LEVEL, n))).toEqual([0, 0, 2]);
+    expect([4, 5, 7].map((n) => hunters(COUNTRYSIDE_LEVEL, n))).toEqual([2, 4, 6]);
+    const [before, after] = [2, 3].map((n) => generateLevel(nightLevel(PROTOTYPE_LEVEL, n), 5));
     expect(after!.scenery).toEqual(before!.scenery);
     expect(after!.people.slice(0, before!.people.length)).toEqual(before!.people);
   });
