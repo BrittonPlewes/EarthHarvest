@@ -374,10 +374,9 @@ export const RACE_PIECE: Piece = {
     // Past halfway: a synth alarm line and a busier snare.
     { instrument: 'synth', layer: 'noticed', pattern: ['2-------3-------', '1-------2-------', '1-------2-------', '2---3---5---3---'], octave: 1, volume: 0.035 },
     { instrument: 'snare', layer: 'noticed', pattern: ['..o...o...o...o.'], volume: 0.1 },
-    // The final stretch: the key goes up a step, the bass drives in eighths, crashes every two bars, an organ, a snare roll.
+    // The final stretch: the key goes up a step, the bass drives in eighths, crashes every two bars, a snare roll.
     { instrument: 'heavyBass', layer: 'chased', pattern: ['0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.0.0.', '0.0.0.0.0.0.0.0.', '0.0.0.0.3.3.4.4.'], octave: -1, volume: 0.12 },
     { instrument: 'crash', layer: 'chased', pattern: ['x...............', '................'], volume: 0.08 },
-    { instrument: 'organ', layer: 'chased', pattern: ['x---------------'], volume: 0.02 },
     { instrument: 'bigSnare', layer: 'chased', pattern: ['................', '................', '................', '................', '................', '................', '................', '........xxxxxxxx'], volume: 0.1 },
   ],
   raise: [0, 0, 2],
