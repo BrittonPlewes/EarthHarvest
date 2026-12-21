@@ -287,3 +287,5 @@ Every prompt from Britton, in order, as a transcript of how Earth Harvest was ma
 > can you make a file called "prompts.md" and update it with each new prompt from me, just to keep a transcript.
 
 > oh, can we also include the prompts that helped generate the claude.md? a lot of the shape of the game was defined there.
+
+> what's the average time to complete the race levels? I'm trying to make a piece of music to fit it.
