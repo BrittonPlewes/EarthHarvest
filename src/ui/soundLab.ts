@@ -6,6 +6,7 @@ import { CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
 import { createCityNight } from '../audio/cityNight';
 import { createMusic, type Intensity } from '../audio/music';
+import { playLose, playQuota, playRaceEnd, playRequest, playWin } from '../audio/stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from '../audio/world';
 
 /** The one-shot sounds, by the name on their button. */
@@ -27,6 +28,11 @@ const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
   Splat: playSplat,
   Crackle: playCrackle,
   Warning: playChord,
+  'Night won': playWin,
+  'Shot down': playLose,
+  'Quota met': playQuota,
+  'Request done': playRequest,
+  'Race end': playRaceEnd,
   Dive: (c, o) => playDive(c, o, 2.6),
 };
 

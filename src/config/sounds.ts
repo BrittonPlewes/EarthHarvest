@@ -216,6 +216,10 @@ export const SOUNDS = {
     tone: 300,
     blorp: 190,
   },
+  /** Short pieces of music for winning, losing, the quota, requests and the end of the race. */
+  stings: {
+    volume: 0.55,
+  },
   /** The dive from space to the Earth. */
   dive: {
     volume: 0.22,

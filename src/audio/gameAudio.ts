@@ -16,6 +16,7 @@ import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createCityNight } from './cityNight';
 import { createMusic, type Intensity } from './music';
+import { playLose, playQuota, playRaceEnd, playRequest, playWin } from './stings';
 import { playDive, createSiren, playChord, playCrackle, playCrash, playExplosion, playHit, playShot, playSplat } from './world';
 
 type Parts = {
@@ -77,6 +78,18 @@ export function createGameAudio(engine: SoundEngine) {
   let personLost = false;
   /** How far the opening's music has grown: 0 the first page, 2 the last. */
   let openingStage: Intensity = 0;
+  /** The night that has ended: its music stays quiet behind the result. */
+  let endedNight: GameSim | null = null;
+  let raceEnded = false;
+  /** The music steps back for a moment while a sting plays. */
+  const duck = (ctx: AudioContext, sec: number, depth: number): void => {
+    if (!engine.music || !engine.musicOn) return;
+    const g = engine.music.gain;
+    const now = ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(tuning.mix.music * depth, now, 0.05);
+    g.setTargetAtTime(tuning.mix.music, now + sec, 0.4);
+  };
   /** When the music last had reason to be as intense as it is. */
   let heldSince = 0;
 
@@ -218,6 +231,10 @@ export function createGameAudio(engine: SoundEngine) {
       parts.crickets.set(land !== 'urban', sim.progress);
       // The land's own music, picking up at the same intensity.
       use(engine.ctx, parts, PIECES[land]);
+      if (sim === endedNight) {
+        parts.music.play(false);
+        return;
+      }
       if (active) listen(sim, engine.ctx, parts);
       else quietSirens(parts);
       parts.music.play(true);
@@ -229,9 +246,19 @@ export function createGameAudio(engine: SoundEngine) {
       if (!parts) return;
       engine.setPaused(false);
       if (engine.ctx) use(engine.ctx, parts, RACE_PIECE);
-      parts.music.setIntensity(race.progress >= RACE_MUSIC.final ? 2 : race.progress >= RACE_MUSIC.building ? 1 : 0);
-      parts.music.play(true);
-      parts.music.update();
+      if (race.done) {
+        // Crossing the line: the music gives way to a final chord.
+        if (!raceEnded && engine.ctx && engine.music) {
+          raceEnded = true;
+          parts.music.play(false);
+          playRaceEnd(engine.ctx, engine.music);
+        }
+      } else {
+        raceEnded = false;
+        parts.music.setIntensity(race.progress >= RACE_MUSIC.final ? 2 : race.progress >= RACE_MUSIC.building ? 1 : 0);
+        parts.music.play(true);
+        parts.music.update();
+      }
       parts.hum.set(true, 0.6 + 0.4 * Math.min(1, race.ship.speed / RACE.speed.end));
       parts.beam.set(race.beam.on && !race.done);
       parts.lift.set(false, 0, 1);
@@ -279,6 +306,21 @@ export function createGameAudio(engine: SoundEngine) {
         switch (e.type) {
           case 'captured':
             playCapture(ctx, fx);
+            break;
+          case 'ended':
+            endedNight = night;
+            if (engine.music) {
+              parts?.music.play(false);
+              (e.won ? playWin : playLose)(ctx, engine.music, ctx.currentTime + (e.won ? 0.2 : 0.8));
+            }
+            break;
+          case 'quota-met':
+            duck(ctx, 1.2, 0.4);
+            if (engine.music) playQuota(ctx, engine.music);
+            break;
+          case 'request-done':
+            duck(ctx, 0.8, 0.5);
+            if (engine.music) playRequest(ctx, engine.music);
             break;
           case 'dropped':
             playDrop(ctx, fx);
