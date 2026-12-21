@@ -33,7 +33,7 @@ export const SOUNDS = {
     pitch: 55,
     /** How far apart its two voices are tuned, in cents: a slow beating between them. */
     spread: 12,
-    volume: 0.08,
+    volume: 0.11,
     /** How bright it gets at the top of each wobble, and at the bottom. */
     tone: 520,
     toneLow: 140,
@@ -179,7 +179,7 @@ export const SOUNDS = {
     /** Seconds for one nee and one naw. The FBI's is quicker. */
     cycle: 1.1,
     fbiCycle: 0.6,
-    volume: 0.08,
+    volume: 0.05,
     /** Heard from this far away, in meters. */
     reach: 110,
     /** How sharply they fade with distance: 1 evenly, higher keeps far sirens very quiet until they come close. */
