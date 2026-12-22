@@ -303,3 +303,5 @@ Every prompt from Britton, in order, as a transcript of how Earth Harvest was ma
 > ok that's great, although the tanks should fail closer together, currently this is a bit too easy
 
 > let's do night 11. Instead of people, the ship is filled with aliens. The mothership wants you to come to the middle of the ship to be paid tribute, but actually it's a trap. Aliens start shooting at you, so you have to pick them up, but your hold can't hold enough to stop all of them. Pick up explosive canisters and drop them on the airlocks to drive the aliens out. Once you've blown up all 4 airlocks, the mothership explodes, and you're free to fly off on your own.
+
+> hah! it's great. Let's push it
