@@ -2,8 +2,9 @@ import { SOUNDS } from '../config/sounds';
 import { tuning, type SoundEngine } from '../audio/engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from '../audio/voices';
 import { playAnimal, playGasp, playScream, playYelp } from '../audio/creatures';
-import { ABOARD, CITY, DESERT, OPENING, RACE_PIECE, VALLEY } from '../config/music';
+import { ABOARD, CITY, DESERT, OPENING, RACE_PIECE, TRIBUTE_PIECE, VALLEY } from '../config/music';
 import { createCountryNight } from '../audio/country';
+import { playDoom, playRay, playWarble } from '../audio/hive';
 import { createAboard, playAirlock, playAirlockWarning, playFieldFails } from '../audio/aboard';
 import { createCityNight } from '../audio/cityNight';
 import { createCrowd, createRally, createStage } from '../audio/festival';
@@ -17,6 +18,9 @@ const SHOTS: Record<string, (ctx: AudioContext, out: AudioNode) => void> = {
   Drop: playDrop,
   'Field fails': (c, o) => playFieldFails(c, o),
   'Airlock warning': (c, o) => playAirlockWarning(c, o),
+  'Ray gun': (c, o) => playRay(c, o),
+  'Guard lifted': (c, o) => playWarble(c, o, Math.floor(Math.random() * 100)),
+  'Mothership explodes': (c, o) => playDoom(c, o),
   Airlock: (c, o) => playAirlock(c, o),
   Scream: (c, o) => playScream(c, o, Math.floor(Math.random() * 1000)),
   Yelp: (c, o) => playYelp(c, o),
@@ -69,6 +73,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
         <label><input type="radio" name="piece" value="valley"> Valley</label>
         <label><input type="radio" name="piece" value="city"> City</label>
         <label><input type="radio" name="piece" value="aboard"> Mothership</label>
+        <label><input type="radio" name="piece" value="tribute"> The tribute</label>
         <label><input type="radio" name="piece" value="opening"> Opening</label>
         <label><input type="radio" name="piece" value="race"> Race</label>
         ${['Calm', 'Noticed', 'Chased'].map((k, i) => `<label><input type="radio" name="intensity" value="${i}" ${i === 0 ? 'checked' : ''}> ${k}</label>`).join('')}
@@ -166,7 +171,7 @@ export function createSoundLab(root: HTMLElement, engine: SoundEngine): void {
       crickets: createCrickets(ctx, engine.ambience!),
       siren: createSiren(ctx, engine.effects!),
     };
-    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY), aboard: createMusic(ctx, engine.music!, ABOARD), opening: createMusic(ctx, engine.music!, OPENING), race: createMusic(ctx, engine.music!, RACE_PIECE) };
+    const pieces = { desert: createMusic(ctx, engine.music!, DESERT), valley: createMusic(ctx, engine.music!, VALLEY), city: createMusic(ctx, engine.music!, CITY), aboard: createMusic(ctx, engine.music!, ABOARD), tribute: createMusic(ctx, engine.music!, TRIBUTE_PIECE), opening: createMusic(ctx, engine.music!, OPENING), race: createMusic(ctx, engine.music!, RACE_PIECE) };
     const breeze = createWind(ctx, engine.ambience!, 'breeze');
     const country = createCountryNight(ctx, engine.ambience!);
     const city = createCityNight(ctx, engine.ambience!);

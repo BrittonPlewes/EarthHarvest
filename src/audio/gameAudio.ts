@@ -10,12 +10,13 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { ABOARD, CITY, DESERT, MUSIC, OPENING, RACE_PIECE, VALLEY, type Piece } from '../config/music';
+import { ABOARD, CITY, DESERT, MUSIC, OPENING, RACE_PIECE, TRIBUTE_PIECE, VALLEY, type Piece } from '../config/music';
 import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
 import { createAboard, playAirlock, playAirlockWarning, playFieldFails } from './aboard';
 import { toSpare } from '../systems/containment';
+import { playDoom, playRay, playWarble } from './hive';
 import { createCityNight } from './cityNight';
 import { createCrowd, createRally, createStage } from './festival';
 import { glide } from './nodes';
@@ -146,6 +147,8 @@ export function createGameAudio(engine: SoundEngine) {
   const intensityOf = (sim: GameSim): Intensity => {
     const ship = sim.ship.pos;
     // On board, what counts is who is loose, and whether an airlock is about to open.
+    const trap = sim.tribute;
+    if (trap) return trap.phase === 'invited' || trap.phase === 'free' ? 0 : trap.phase === 'held' ? 1 : 2;
     const leak = sim.containment;
     if (leak) return leak.airlocks.some((a) => a.cycleSec !== null) || toSpare(leak) <= MUSIC.fewToSpare ? 2 : leak.cells.some((c) => c.open) ? 1 : 0;
     if (sim.pursuit.pursuers.some((p) => isActive(p) && p.sees && getPursuer(p.def).force !== 'nobody')) return 2;
@@ -187,9 +190,10 @@ export function createGameAudio(engine: SoundEngine) {
     for (const item of sim.beam.held) {
       nowHeld.add(item.id);
       if (held.has(item.id) || item.kind !== 'person') continue;
-      const { species, rider } = getArchetype(item.npc.archetype);
+      const { species, rider, hive } = getArchetype(item.npc.archetype);
       if (species) playAnimal(ctx, fx, species);
-      if (!species || rider) playScream(ctx, fx, item.id);
+      if (hive) playWarble(ctx, fx, item.id);
+      else if (!species || rider) playScream(ctx, fx, item.id);
       // The crowd at the festival thinks it's part of the show.
       const stage = stageOf(sim);
       if (stage && now - lastCheer > 4 && Math.hypot(item.pos.x - stage.at.x, item.pos.z - stage.at.z) < tuning.stage.cheerRange) {
@@ -207,12 +211,12 @@ export function createGameAudio(engine: SoundEngine) {
     for (const id of held) {
       if (nowHeld.has(id)) continue;
       const item = sim.items.find((i) => i.id === id);
-      if (item?.kind === 'person' && !getArchetype(item.npc.archetype).species) personLost = true;
+      if (item?.kind === 'person' && !item.npc.guard && !getArchetype(item.npc.archetype).species) personLost = true;
     }
     held = nowHeld;
     // Panicking nearby.
     for (const item of sim.items) {
-      if (item.kind !== 'person') continue;
+      if (item.kind !== 'person' || item.npc.guard) continue;
       const was = levels.get(item.id);
       const level = item.npc.level;
       levels.set(item.id, level);
@@ -279,7 +283,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.breeze.set(land === 'rural');
       parts.country.set(land === 'rural', sim.progress);
       parts.city.set(land === 'urban');
-      parts.aboard.set(land === 'orbit', sim.containment?.cells.some((c) => c.open) ?? false);
+      parts.aboard.set(land === 'orbit' && sim.tribute?.phase !== 'free', sim.tribute ? sim.tribute.phase === 'fight' || sim.tribute.phase === 'doomed' : (sim.containment?.cells.some((c) => c.open) ?? false));
       parts.crickets.set(land !== 'urban' && land !== 'orbit', sim.progress);
       // A festival's stage plays on, and the night's music steps back as the ship comes close.
       const stage = stageOf(sim);
@@ -300,7 +304,7 @@ export function createGameAudio(engine: SoundEngine) {
         parts.crowd.set(true, Math.max(0, 1 - d / tuning.crowd.reach), (rodeo.x - ship.pos.x) / 40);
       }
       // The land's own music, picking up at the same intensity.
-      use(engine.ctx, parts, PIECES[land]);
+      use(engine.ctx, parts, sim.tribute ? TRIBUTE_PIECE : PIECES[land]);
       if (sim === endedNight) {
         parts.music.play(false);
         return;
@@ -410,8 +414,25 @@ export function createGameAudio(engine: SoundEngine) {
               playYelp(ctx, fx, ctx.currentTime + 0.1);
             }
             break;
+          case 'trap-sprung':
+            playFieldFails(ctx, fx);
+            break;
+          case 'airlock-cracked':
+            playAirlockWarning(ctx, fx, ctx.currentTime + 0.5);
+            break;
+          case 'airlock-blown':
+            playExplosion(ctx, fx);
+            playAirlock(ctx, fx, ctx.currentTime + 0.1);
+            break;
+          case 'rumble':
+            playCrash(ctx, fx, false);
+            break;
+          case 'mothership-exploded':
+            duck(ctx, 3, 0.2);
+            playDoom(ctx, fx);
+            break;
           case 'shot-fired':
-            playShot(ctx, fx);
+            (e.ray ? playRay : playShot)(ctx, fx);
             break;
           case 'ship-hit':
             playHit(ctx, fx);

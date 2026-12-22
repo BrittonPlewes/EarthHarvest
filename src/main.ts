@@ -3,7 +3,7 @@ import { SoundEngine } from './audio/engine';
 import { createGameAudio } from './audio/gameAudio';
 import { createSoundLab } from './ui/soundLab';
 import './ui/style.css';
-import { LANDS } from './config/level';
+import { isAboard, LANDS } from './config/level';
 import { DISGUISES, type DisguiseId } from './config/disguises';
 import { EXTRAS } from './config/progression';
 import { RACE_VIEW } from './config/race';
@@ -171,7 +171,7 @@ async function start(): Promise<void> {
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
     const { level, isNew, place } = landOf(progress.night);
-    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave, recalled: level.containment !== undefined }, won ? enterNight : playNight, playRace);
+    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave, recalled: isAboard(level), tribute: level.tribute !== undefined }, won ? enterNight : playNight, playRace);
   };
   /** The road to the night that comes next. Whatever happens there, that night is safe already. */
   const playRace = (): void => {
@@ -215,8 +215,20 @@ async function start(): Promise<void> {
       hud.setVisible(true);
     });
   };
+  /** The trap in the great hall. Those who try again know what is coming, so it is only told once. */
+  let toldTribute = false;
+  const payTribute = (): void => {
+    if (toldTribute) return;
+    toldTribute = true;
+    playing = false;
+    hud.setVisible(false);
+    screens.tribute(() => {
+      playing = true;
+      hud.setVisible(true);
+    });
+  };
   // `?race` goes straight to the race before the night, for trying it out.
-  if (params.has('race') && !landOf(progress.night).level.containment) playRace();
+  if (params.has('race') && !isAboard(landOf(progress.night).level)) playRace();
   else {
     // The opening picture stays behind the first card.
     renderer.setIntro(true);
@@ -224,7 +236,7 @@ async function start(): Promise<void> {
     // Descend sends the saucer down to the Earth first; the night comes when it gets there.
     const descend = (): void => {
       // Nothing to dive to if the night is up here.
-      if (landOf(progress.night).level.containment) return enterNight();
+      if (isAboard(landOf(progress.night).level)) return enterNight();
       audio.dive();
       renderer.descendIntro();
     };
@@ -297,6 +309,7 @@ async function start(): Promise<void> {
     debug.update(sim, dt);
     if (playing && sim.status !== 'playing') finish();
     else if (events.some((e) => e.type === 'orders')) openShop();
+    else if (events.some((e) => e.type === 'tribute-paid')) payTribute();
   };
   requestAnimationFrame(frame);
 

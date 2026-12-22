@@ -31,6 +31,16 @@ export const BODY = {
       painted(ball(0.055, 8), INK, at(-0.12, 0.65, 0.275, 0, 0, 0, 0.85, 1.35, 0.6), CHROME),
       hose([[-0.1, 0.49, 0.27], [0, 0.45, 0.285], [0.1, 0.49, 0.27]], 0.016, 0x7a3030, undefined, 4),
     ]),
+  /** One of the hive's own: a big skull that narrows to the chin, and eyes that take up half the face. */
+  hiveHead: () =>
+    onHead([
+      painted(loft([{ at: 0.32, w: 0.05, d: 0.06, o: 0.08 }, { at: 0.4, w: 0.13, d: 0.13, o: 0.07 }, { at: 0.56, w: 0.26, d: 0.25, o: 0.03 }, { at: 0.76, w: 0.37, d: 0.36, o: -0.02 }, { at: 0.92, w: 0.36, d: 0.36, o: -0.05 }, { at: 1.05, w: 0.24, d: 0.25, o: -0.06 }, { at: 1.11, w: 0.06, d: 0.07, o: -0.06 }], { sides: 18, smooth: 2 }), WHITE),
+      painted(new THREE.CylinderGeometry(0.055, 0.075, 0.26, 8), WHITE, at(0, 0.3, 0)),
+      ...[-1, 1].map((s) => painted(ball(0.12, 12), INK, at(s * 0.155, 0.66, 0.225, 0.25, s * 0.45, s * -0.5, 0.85, 1.45, 0.55), CHROME)),
+      hose([[-0.05, 0.43, 0.2], [0, 0.42, 0.21], [0.05, 0.43, 0.2]], 0.01, 0x2f5a35, undefined, 4),
+      // Two feelers with glowing tips.
+      ...[-1, 1].flatMap((s) => [bar([s * 0.12, 1.02, -0.02], [s * 0.24, 1.34, 0.02], 0.018, WHITE), painted(ball(0.055, 8), 0xffe46b, at(s * 0.245, 1.36, 0.02), NEON)]),
+    ]),
   torso: () =>
     painted(
       loft([
@@ -237,6 +247,25 @@ export const GEAR: Record<Gear, { held: boolean; make: () => Geo }> = {
       merged([
         painted(roundBox(0.05, 0.12, 0.06, 0.02), 0x2a2a36, at(0, -0.28, 0.06), SATIN),
         painted(loft([{ at: 0, w: 0.1, d: 0.1 }, { at: 0.12, w: 0.13, d: 0.13 }, { at: 0.36, w: 0.3, d: 0.3 }, { at: 0.37, w: 0.28, d: 0.28 }], { sides: 14 }), (_x, y) => (y > 0.3 ? 0xd8231f : 0xf4efe6), at(0, -0.26, 0.02, Math.PI), PAINT),
+      ]),
+  },
+  raygun: {
+    held: true,
+    make: () =>
+      merged([
+        painted(roundBox(0.06, 0.12, 0.2, 0.025), 0x4b4370, at(0, -0.27, 0.07), SATIN),
+        painted(loft([{ at: -0.72, w: 0.035, d: 0.035 }, { at: -0.6, w: 0.05, d: 0.05 }, { at: -0.5, w: 0.09, d: 0.09 }, { at: -0.34, w: 0.1, d: 0.1 }, { at: -0.24, w: 0.05, d: 0.05 }], { sides: 12, smooth: 1 }), 0xc9d2f0, at(0, 0, 0.05), CHROME),
+        ...[-0.58, -0.64].map((y) => painted(new THREE.TorusGeometry(0.075, 0.014, 6, 14), 0xff5fd0, at(0, y, 0.05, Math.PI / 2), NEON)),
+        painted(ball(0.05, 8), 0xff5fd0, at(0, -0.74, 0.05), NEON),
+      ]),
+  },
+  breastplate: {
+    held: false,
+    make: () =>
+      merged([
+        painted(loft([{ at: -0.18, w: 0.24, d: 0.185 }, { at: 0.02, w: 0.255, d: 0.2 }, { at: 0.2, w: 0.285, d: 0.2 }, { at: 0.31, w: 0.2, d: 0.15 }], { sides: 14, square: 2.6 }), 0x5a639a, undefined, CHROME),
+        ...[-1, 1].map((s) => painted(ball(0.14, 10), 0x5a639a, at(s * 0.3, 0.29, 0, 0, 0, 0, 1.15, 0.8, 1.1), CHROME)),
+        painted(ball(0.06, 10), 0xff5fd0, at(0, 0.1, 0.2, 0, 0, 0, 1, 1, 0.5), NEON),
       ]),
   },
   flashlight: {

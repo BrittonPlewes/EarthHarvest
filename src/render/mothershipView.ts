@@ -57,7 +57,8 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
       // Taking off: a moment's hum, then it shoots up and out of sight.
       const gone = leftAt < 0 ? 0 : Math.min(1, (time - leftAt) / DEPART.sec);
       hull.visible = !inside && !hidden && gone < 1;
-      ring.visible = column.visible = !hidden && gone < 0.3;
+      // The place of the tribute, until it turns out to be a trap.
+      ring.visible = column.visible = !hidden && gone < 0.3 && (!sim.tribute || sim.tribute.phase === 'invited');
       const climb = gone < 0.25 ? 0 : ((gone - 0.25) / 0.75) ** 2.2 * DEPART.climb;
       const shake = gone > 0 && gone < 0.25 ? Math.sin(time * 60) * 0.15 : 0;
       hull.position.set(x + shake, ground + 17 + Math.sin(time * 0.7) * 0.4 + climb, z);

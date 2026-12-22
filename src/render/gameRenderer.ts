@@ -16,6 +16,9 @@ import { createRodeoView } from './rodeoView';
 import { createProtestView } from './protestView';
 import { isTouchDevice } from './device';
 import { createDeckView } from './deckView';
+import { createTributeView } from './tributeView';
+import { ORBIT } from '../config/orbit';
+import { TRIBUTE } from '../config/tribute';
 import { createDisguiseView } from './disguiseView';
 import { createExitView } from './exitView';
 import { createFollowCamera } from './followCamera';
@@ -77,6 +80,7 @@ export class GameRenderer {
       this.level.markers.dispose();
       this.level.exit.dispose();
       this.level.deck?.dispose();
+      this.level.tribute?.dispose();
       disposeTree(this.level.root);
     }
     this.level = this.buildLevel(sim);
@@ -154,10 +158,12 @@ export class GameRenderer {
       if (!arrival.update(dt)) this.arrival = null;
       this.shipPos.copy(arrival.pos);
     }
-    this.follow.update(this.shipPos, vel, dt, this.snap, arrival?.swoop);
+    const away = this.level?.tribute?.farewell(sim, this.shipPos) ?? null;
+    this.follow.update(this.shipPos, vel, dt, this.snap, arrival?.swoop ?? away);
+    this.level?.tribute?.shake(sim, this.follow.camera, this.time);
     this.snap = false;
-    this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance(), sim.containment !== null);
-    this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight(), arrival ? lerp(0, ARRIVAL.drawDistance, Math.min(1, arrival.swoop.share * 3)) : 0);
+    this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance(), sim.aboard);
+    this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight(), arrival ? lerp(0, ARRIVAL.drawDistance, Math.min(1, arrival.swoop.share * 3)) : away ? ORBIT.end.drawDistance : 0);
     if (this.level) {
       this.level.scenery.update(this.time, this.view);
       this.level.countryside?.update(this.view);
@@ -167,7 +173,7 @@ export class GameRenderer {
       this.level.ship.update(sim, this.shipPos, this.time, dt, this.level.disguise.update(sim, this.shipPos, this.time, dt));
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
       // Those who got away are still to be seen.
-      const everyone = sim.containment ? [...sim.items, ...sim.containment.drifters.map((d) => d.person)] : sim.items;
+      const everyone = sim.aboard ? [...sim.items, ...sim.adrift] : sim.items;
       this.level.deck?.update(sim, this.follow.camera, this.time, dt);
       this.level.people.update(everyone, this.level.pursuers.riders, alpha, this.time, this.view);
       this.level.animals.update(everyone, alpha, this.time, this.view);
@@ -179,6 +185,8 @@ export class GameRenderer {
       this.level.mothership.update(sim, this.time, (arrival?.swoop.share ?? 0) > 0.15);
       this.level.unload.update(sim, this.shipPos, dt, arrival !== null);
       this.level.exit.update(sim, this.time, dt);
+      // Last, because it hides everything else once the mothership is gone.
+      this.level.tribute?.update(sim, this.follow.camera, this.time, dt);
     }
     this.debug.update(sim.world);
     this.redrawShadows();
@@ -210,6 +218,8 @@ export class GameRenderer {
   private buildLevel(sim: GameSim) {
     const root = new THREE.Group();
     this.scene.add(root);
+    // Drawn even when the mothership around it is gone.
+    const outside = new THREE.Group();
     return {
       root,
       scenery: createSceneryView(root, sim.layout, sim.terrain, sim.seed, sim.town.structures, sim.level.biome),
@@ -220,7 +230,7 @@ export class GameRenderer {
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       animals: createAnimalsView(root, sim.items, sim.terrain),
-      props: createPropsView(root, sim.layout.props.length + sim.layout.secrets.length),
+      props: createPropsView(root, sim.layout.props.length + sim.layout.secrets.length + (sim.tribute ? TRIBUTE.airlocks * TRIBUTE.racks.stock * 4 : 0)),
       markers: createMarkersView(root, sim.layout.people.length + sim.layout.indoors.length, sim.shelters.length),
       pursuers: createPursuersView(root),
       lamps: createLampsView(root, sim.town.structures),
@@ -230,9 +240,11 @@ export class GameRenderer {
       spills: createSpillsView(root, sim.terrain, sim.layout.craters),
       exit: createExitView(root, sim),
       disguise: createDisguiseView(root, sim.terrain),
-      ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
-      mothership: createMothershipView(root, sim.level.mothership, sim.terrain, sim.containment !== null),
+      ship: createShipView(outside, sim.terrain, beamRadius(sim.ship)),
+      mothership: createMothershipView(root, sim.level.mothership, sim.terrain, sim.aboard),
       unload: createUnloadView(root, sim, sim.terrain),
+      tribute: sim.tribute ? createTributeView(root, outside, sim.tribute, this.gl) : null,
+      outside: root.add(outside),
     };
   }
 

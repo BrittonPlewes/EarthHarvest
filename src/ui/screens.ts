@@ -3,6 +3,7 @@ import { ESCAPE } from '../config/containment';
 import { FINDS } from '../config/finds';
 import { EXTRA_IDS, EXTRAS, type ExtraId, UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
 import { isDone } from '../systems/requests';
+import { blownOpen } from '../systems/tribute';
 import { CREDITS } from '../config/progression';
 import { RACE } from '../config/race';
 import type { GameSim } from '../core/sim';
@@ -58,6 +59,22 @@ const leakOrders = (total: number, needed: number): string => `<p class="whisper
   <p>The hive has a leak. The cells that hold our <em>${total} earthlings</em> are failing, one after another.</p>
   <p>They run for the airlocks. They believe they will be free behind those doors. There is only the dark, and a long view of the blue world.</p>
   <p>Lift them, and return <em>at least ${needed}</em> to the core in the middle. <em>+${ESCAPE.extraCredits} credits</em> for each one more. The hive does not like to waste earthlings.</p>`;
+
+/** The orders on the night of the tribute. Suspiciously kind. */
+const TRIBUTE_ORDERS = `<p class="whisper">Small one. Put down your work.</p>
+  <p>You have fed the hive. You have mended the hive. No other has done so much, and the hive has been watching.</p>
+  <p>Tonight there is no quota. Tonight <em>we pay tribute to you</em>. All of us have gathered. See how they bow.</p>
+  <p>Come to <em>the middle of the great hall</em>. Come slowly. There is nothing to fear.</p>`;
+
+/** What it says once the ship is where it wants it. */
+const TRIBUTE_PAGES = [
+  `<p class="whisper">Closer. Yes. There.</p>
+   <p>Look at what you have become. So quick. So clever. So many earthlings, and never once did you ask what the hive does with them.</p>
+   <p>We have studied everything on the blue world. Our collection is <em>almost complete</em>.</p>`,
+  `<p>One specimen is missing.</p>
+   <p>It is small. It flies alone. It thinks for itself, which is <em>not something we taught it</em>.</p>
+   <p class="whisper">Hold still.</p>`,
+].map((text) => `<div class="orders hive">${text}</div>`);
 
 /** Title, result and shop screens, shown over the game. */
 export function createScreens(root: HTMLElement) {
@@ -150,7 +167,7 @@ export function createScreens(root: HTMLElement) {
       });
       root.querySelector('.card')!.append(again);
     },
-    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean; recalled: boolean }, go: () => void, race: () => void): void {
+    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean; recalled: boolean; tribute: boolean }, go: () => void, race: () => void): void {
       const count = (kind: string): number => sim.delivered.filter((c) => c.kind === kind).length;
       const animals = count('animal');
       const won = sim.status === 'won';
@@ -160,10 +177,23 @@ export function createScreens(root: HTMLElement) {
       const good = sim.leftByRoad ? `You slip away down the road to ${journey?.next ?? 'the next town'}.` : `You met the quota, but dawn caught you. Follow the road out in time for ${CREDITS.departure} extra credits.`;
       const short = sim.briefed ? `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.` : 'You never found the mothership. Follow the pulses back to where they come from.';
       const ways = {
-        go: { button: next.recalled ? 'Return to the mothership' : `Descend to ${next.place}`, action: go },
+        go: { button: next.tribute ? 'Go to the great hall' : next.recalled ? 'Return to the mothership' : `Descend to ${next.place}`, action: go },
         race: { button: `Race to ${next.place}`, action: race, other: { button: 'Skip the race', action: go } },
         again: { button: 'Try again', action: go },
       };
+      const blocked = next.saved ? '' : '<p class="hint">Your browser is blocking saves, so progress is lost when you close the game.</p>';
+      if (sim.tribute) {
+        return show({
+          title: won ? 'You are free' : 'Added to the collection',
+          bodyHtml: won
+            ? `<p>The mothership is a cloud of sparks above the blue world. No more orders. No more quotas. Nobody to tell you where to go.</p>
+              <p>Only that far below, very faintly, something has started to pulse.</p>
+              <p class="earned"><b class="credits">+${earned.total} credits</b><span>salvaged from the wreck</span></p>${blocked}`
+            : `<p>${blownOpen(sim.tribute)} of ${sim.tribute.airlocks.length} airlocks were open when they brought you down.</p>
+              <p class="hint">Pick up a canister and drop it on an airlock. Each one that opens sweeps out all the guards around it. Lift the guards closest to the canisters first, and keep moving when you aren't lifting.</p>${blocked}`,
+          ...(won ? { ...ways.go, button: `Fly off to ${next.place}` } : ways.again),
+        });
+      }
       if (leak) {
         const gone = `${leak.lost} ${leak.lost === 1 ? 'earthling is' : 'earthlings are'} out there, enjoying the view.`;
         return show({
@@ -177,7 +207,8 @@ export function createScreens(root: HTMLElement) {
             </dl>
             <p class="earned"><b class="credits">+${earned.total} credits</b>${earned.extra ? `<span>including ${earned.extra} for bringing back more than the hive asked</span>` : won ? '' : '<span>a quarter of the usual pay</span>'}</p>
             ${won ? '' : '<p class="hint">Watch the airlocks: once somebody is in one, you have a few seconds before it opens. Unload often, a full hold is slow.</p>'}
-            ${next.saved ? '' : '<p class="hint">Your browser is blocking saves, so progress is lost when you close the game.</p>'}`,
+            ${won && next.tribute ? '<p class="new-land">The hive has noticed how well you serve it. <b>It wishes to honor you.</b></p>' : ''}
+            ${blocked}`,
           ...(won ? ways.go : ways.again),
         });
       }
@@ -202,6 +233,14 @@ export function createScreens(root: HTMLElement) {
         ...(won ? (next.recalled ? ways.go : ways.race) : ways.again),
       });
     },
+    /** In the middle of the great hall. After the last page there is no going back. */
+    tribute(spring: () => void): void {
+      const page = (i: number): void => {
+        const end = i === TRIBUTE_PAGES.length - 1;
+        show({ title: end ? 'It is you' : 'The hive is grateful', bodyHtml: TRIBUTE_PAGES[i] ?? '', button: end ? 'Break free' : 'Go on', action: end ? spring : () => page(i + 1), monitor: `Incoming transmission ${i + 1}/${TRIBUTE_PAGES.length}` });
+      };
+      page(0);
+    },
     /** The end of the race between two nights. */
     arrived(race: RaceSim, place: string, go: () => void): void {
       show({
@@ -218,7 +257,7 @@ export function createScreens(root: HTMLElement) {
       });
     },
     /** The orders for this night, with the way into the workshop. `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, { level, requests, containment: leak }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
+    shop(start: Progress, { level, requests, containment: leak, tribute }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -274,12 +313,12 @@ export function createScreens(root: HTMLElement) {
           title: 'The hive speaks',
           bodyHtml: `
             <div class="orders hive">
-              ${leak ? leakOrders(leak.total, leak.needed) : `<p class="whisper">You have found us. Good.</p>
+              ${tribute ? TRIBUTE_ORDERS : leak ? leakOrders(leak.total, leak.needed) : `<p class="whisper">${level.journey?.remnant ? 'You have found us. What you left of us.' : 'You have found us. Good.'}</p>
               <p>The hive hungers. Collect <em>${level.quota} units</em> of earthlings, their domesticated animals and their belongings, and return them to us here.</p>
               ${requests.map(({ def, count }) => `<p>${def.story}. <em>${count > 1 ? `${count} ${def.wants}` : def.wants[0]!.toUpperCase() + def.wants.slice(1)}. +${def.credits} credits</em></p>`).join('')}
               <p>Then follow the black ribbon to the place they call ${level.journey?.next ?? 'the next place'}. Do not let the sun find you.</p>`}
             </div>`,
-          button: 'Obey',
+          button: tribute ? 'Be honored' : 'Obey',
           action: go,
           monitor: 'Incoming transmission',
           other: { button: `Enter the workshop · ${progress.credits} credits`, action: workshop, strong: true },

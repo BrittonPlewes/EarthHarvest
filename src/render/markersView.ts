@@ -177,7 +177,7 @@ export function createMarkersView(scene: THREE.Object3D, people: number, shelter
         counts.set(mesh, n + 1);
       };
       for (const p of sim.items) {
-        if (p.kind !== 'person' || p.npc.mode !== 'walking') continue;
+        if (p.kind !== 'person' || p.npc.mode !== 'walking' || p.npc.guard) continue;
         const sick = p.npc.sickSec > 0;
         const archetype = getArchetype(p.npc.archetype);
         const doubts = archetype.skeptic && sim.disguisedAs !== null && dist2d(p.pos, sim.ship.pos) < sim.disguisedAs.notice;

@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { DECK, DRIFT, ESCAPE, type ContainmentConfig } from '../config/containment';
 import { getArchetype } from '../config/npcs';
 import type { SimEvent } from '../core/events';
-import { clamp01, dist2d, lerp, type Vec2, type Vec3 } from '../core/math';
+import { clamp01, dist2d, lerp, type Quat, type Vec2, type Vec3 } from '../core/math';
 import type { Rng } from '../core/rng';
 import type { Liftable, PersonEntity } from '../entities/liftable';
 import type { Ship } from '../entities/ship';
@@ -54,8 +54,8 @@ export interface ContainmentContext {
 
 /** A cow is no earthling, but somebody riding one is. */
 export const isEarthling = (archetype: string): boolean => {
-  const { species, rider } = getArchetype(archetype);
-  return !species || rider === true;
+  const { species, rider, hive } = getArchetype(archetype);
+  return !hive && (!species || rider === true);
 };
 
 export function createContainment(layout: ContainmentLayout, config: ContainmentConfig, people: readonly { person: PersonEntity; cell: number }[]): Containment {
@@ -91,7 +91,8 @@ function openCell(cell: Cell, rng: Rng): void {
   }
 }
 
-function blowOut(person: PersonEntity, lock: Airlock, rng: Rng): Drifter {
+/** Sends somebody off into space from an airlock. */
+export function blowOut(person: PersonEntity, lock: { angle: number }, rng: Rng): Drifter {
   const aside = lock.angle + rng.range(-0.05, 0.05);
   // Whatever way they tumble, slowly.
   const [a, b] = [rng.range(0, Math.PI * 2), rng.range(-0.6, 0.6)];
@@ -116,11 +117,13 @@ export function stepDrifter(d: Drifter, dt: number): void {
   p.prevPos = p.pos;
   p.prevRot = p.rot;
   p.pos = { x: p.pos.x + d.dir.x * speed * dt, y: p.pos.y - DRIFT.sink * sinking * dt, z: p.pos.z + d.dir.z * speed * dt };
-  // Turn a little further about the same axis.
-  const half = (d.spin * dt) / 2;
-  const [s, w] = [Math.sin(half), Math.cos(half)];
-  const [ax, ay, az] = [d.axis.x * s, d.axis.y * s, d.axis.z * s];
-  const q = p.rot;
+  p.rot = tumble(p.rot, d.axis, d.spin * dt);
+}
+
+/** Turned a little further about an axis. */
+export function tumble(q: Quat, axis: Vec3, angle: number): Quat {
+  const [s, w] = [Math.sin(angle / 2), Math.cos(angle / 2)];
+  const [ax, ay, az] = [axis.x * s, axis.y * s, axis.z * s];
   const r = {
     x: w * q.x + ax * q.w + ay * q.z - az * q.y,
     y: w * q.y - ax * q.z + ay * q.w + az * q.x,
@@ -128,7 +131,7 @@ export function stepDrifter(d: Drifter, dt: number): void {
     w: w * q.w - ax * q.x - ay * q.y - az * q.z,
   };
   const length = Math.hypot(r.x, r.y, r.z, r.w) || 1;
-  p.rot = { x: r.x / length, y: r.y / length, z: r.z / length, w: r.w / length };
+  return { x: r.x / length, y: r.y / length, z: r.z / length, w: r.w / length };
 }
 
 /** Cells giving way, airlocks opening, and those who went through them. */

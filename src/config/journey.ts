@@ -6,6 +6,8 @@ export interface JourneyConfig {
   miles: number;
   /** The mothership takes the ship back on board after this night. The road sign doesn't know about that. */
   recalled: boolean;
+  /** The mothership blew up some nights ago. What calls the ship now is what is left of the hive. */
+  remnant: boolean;
   /** How many special requests the mothership has. */
   requests: number;
 }

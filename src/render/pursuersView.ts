@@ -16,7 +16,7 @@ const MAX_CARS = 40;
 const PUFFS = 4;
 /** Cars start smoking below this health. */
 const SMOKE_HEALTH = 70;
-const MAX_BULLETS = 40;
+const MAX_BULLETS = 60;
 const RED = 0xff3b4e;
 const BLUE = 0x3f7bff;
 
@@ -38,7 +38,7 @@ export function createPursuersView(scene: THREE.Object3D) {
   const searchlights = lightBeams(0xffe9b0, 0.3, MAX_CARS);
   const bullets = instanced(
     new THREE.SphereGeometry(0.2, 6, 5).scale(1, 1, 4),
-    new THREE.MeshBasicMaterial({ color: 0xfff08a }),
+    new THREE.MeshBasicMaterial(),
     MAX_BULLETS,
   );
   const flat = [beacons, searchlights, bullets];
@@ -150,7 +150,8 @@ export function createPursuersView(scene: THREE.Object3D) {
         const s = shots[i]!;
         pos.set(lerp(s.prevPos.x, s.pos.x, alpha), lerp(s.prevPos.y, s.pos.y, alpha), lerp(s.prevPos.z, s.pos.z, alpha));
         rot.setFromUnitVectors(forward, aim.set(s.vel.x, s.vel.y, s.vel.z).normalize());
-        bullets.setMatrixAt(i, m.compose(pos, rot, one));
+        bullets.setMatrixAt(i, m.compose(pos, rot, s.ray ? size.set(1.3, 1.3, 1.9) : one));
+        bullets.setColorAt(i, color.set(s.ray ? 0xff5fd0 : 0xfff08a));
       }
       bullets.count = b;
       for (const mesh of all) {

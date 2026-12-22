@@ -1,4 +1,4 @@
-export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed' | 'sick' | 'film' | 'shout';
+export type PoseId = 'idle' | 'dance' | 'wave' | 'aim' | 'walk' | 'run' | 'panic' | 'dazed' | 'sick' | 'film' | 'shout' | 'bow';
 
 /**
  * Angles in radians. Negative swings an arm or leg forward. Elbows bend forward (negative),
@@ -81,6 +81,14 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
       shoulder = i === 0 ? -1.2 - pump * 1.6 : -1.75;
       spread = i === 0 ? 0.25 : -0.25;
       elbow = i === 0 ? -1.2 + pump * 0.8 : -0.5;
+    } else if (id === 'bow') {
+      // Arms up toward the honored one, then all the way down.
+      const down = 0.5 - 0.5 * cos(phase * 0.28);
+      shoulder = -2.9 + down * 1.5;
+      spread = 0.25;
+      elbow = -0.1;
+      hip = -down * 0.9;
+      knee = down * 0.5;
     } else if (id === 'dazed') {
       shoulder = -0.5 * side;
       spread = 1.1;
@@ -102,6 +110,12 @@ export function strike(pose: Pose, id: PoseId, phase: number): void {
     pose.rise = abs(sin(phase * 0.5)) * 0.1 - 0.03;
     pose.twist = sin(phase * 0.25) * 0.8;
     pose.nod = sin(phase * 0.5) * 0.2;
+  }
+  if (id === 'bow') {
+    const down = 0.5 - 0.5 * cos(phase * 0.28);
+    pose.lean = down * 0.95;
+    pose.rise = -down * 0.05;
+    pose.nod = -0.25 + down * 0.4;
   }
   if (id === 'sick') {
     pose.lean = 0.65 + max(0, sin(phase * 0.6)) * 0.3;

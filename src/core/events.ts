@@ -25,7 +25,7 @@ export type SimEvent =
   | { type: 'structure-wrecked'; name: string; people: number; blast?: boolean }
   | { type: 'hid'; name: string; place: string }
   | { type: 'unloaded'; name: string; value: number; kind: CargoItem['kind'] }
-  | { type: 'arrived'; place: string }
+  | { type: 'arrived'; place: string; remnant: boolean }
   | { type: 'orders' }
   | { type: 'request-done'; label: string; credits: number }
   | { type: 'exit-closed'; briefed: boolean }
@@ -35,6 +35,15 @@ export type SimEvent =
   | { type: 'cell-failed'; left: number }
   | { type: 'airlock-cycling' }
   | { type: 'escaped'; people: number; animals: number; first: boolean }
+  /** On board once more: the tribute, the trap, and what becomes of the mothership. */
+  | { type: 'tribute-paid' }
+  | { type: 'trap-sprung'; early: boolean }
+  | { type: 'airlock-cracked' }
+  | { type: 'airlock-blown'; left: number; people: number }
+  | { type: 'core-failing' }
+  | { type: 'rumble' }
+  | { type: 'got-out' }
+  | { type: 'mothership-exploded' }
   | { type: 'called'; name: string }
   | { type: 'filmed'; name: string }
   | { type: 'disguise-on'; name: string }
@@ -47,7 +56,7 @@ export type SimEvent =
   | { type: 'militia-foiled' }
   | { type: 'militia-formed' }
   | { type: 'lost-them' }
-  | { type: 'shot-fired' }
+  | { type: 'shot-fired'; ray?: boolean }
   | { type: 'ship-hit'; damage: number }
   | { type: 'shot-down' }
   | { type: 'ended'; won: boolean };

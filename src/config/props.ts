@@ -21,6 +21,8 @@ export const PROPS = {
   dumpster: { name: 'Dumpster', massKg: 220, value: 5, half: 0.95 },
   fuelTank: { name: 'Fuel tank', massKg: 140, value: 6, half: 0.8, spills: 'fire' },
   septicTank: { name: 'Septic tank', massKg: 180, value: 2, half: 0.85, spills: 'slime' },
+  /** On board the mothership: whatever its engines run on. */
+  canister: { name: 'Canister', massKg: 110, value: 0, half: 0.85, spills: 'fire' },
   meteorite: { name: 'Meteorite', massKg: 260, value: 40, half: 1.15, find: 'meteorite' },
   cube: { name: 'Humming cube', massKg: 90, value: 25, half: 0.8, find: 'cube' },
   orb: { name: 'Whispering orb', massKg: 70, value: 25, half: 0.8, find: 'orb' },

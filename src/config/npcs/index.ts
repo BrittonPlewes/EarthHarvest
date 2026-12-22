@@ -7,7 +7,7 @@ import type { StimulusId } from '../../systems/npc/stimuli';
 export type Headwear = 'policeCap' | 'truckerCap' | 'huntingCap' | 'headband' | 'sunHat' | 'shades' | 'hardHat' | 'beanie' | 'cowboyHat';
 export type HairStyle = 'short' | 'ponytail' | 'long' | 'beard';
 /** Worn on the body, or held in the right hand. */
-export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase' | 'megaphone';
+export type Gear = 'backpack' | 'dutyBelt' | 'vest' | 'pistol' | 'rifle' | 'shotgun' | 'flashlight' | 'camera' | 'suit' | 'briefcase' | 'megaphone' | 'raygun' | 'breastplate';
 
 /** Colors that people are born with. Each person gets one of each. */
 export const SKIN_TONES = [0xf6cba6, 0xeab68c, 0xd09a6c, 0xa8714a, 0x7d4f34] as const;
@@ -52,6 +52,8 @@ export interface NpcArchetype {
   camera?: { range: number; needSec: number; restSec: number };
   /** How fast they turn around, in radians per second. Instantly, if not given. */
   turnRate?: number;
+  /** One of the hive's own, on board the mothership: big eyes, no hair, and no fear. */
+  hive?: { skins: readonly number[] };
   /** Set for animals. */
   species?: SpeciesId;
   /** An animal with somebody on its back. They come along when it is lifted. */
@@ -160,7 +162,62 @@ const ON_DUTY: NpcArchetype['behaviors'] = {
   aware: ['followOrders'],
 };
 
+/** The hive's own, who do what `npc.guard` says: bow, take aim, or shoot. */
+const LOYAL: NpcArchetype['behaviors'] = {
+  relaxed: ['honor'],
+  curious: ['honor'],
+  suspicious: ['present'],
+  alarmed: ['present'],
+  aware: ['assail'],
+};
+
 export const NPC_ARCHETYPES: Readonly<Record<string, NpcArchetype>> = {
+  // On board the mothership, until it is no more.
+  drone: {
+    name: 'Drone',
+    massKg: 90,
+    value: 0,
+    walkSpeed: 2,
+    runSpeed: 4.6,
+    senses: { ship: 0, beam: 0, witness: 0, crash: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [1, 2],
+    hive: { skins: [0x86e06c, 0x9be37a, 0x6fd08a] },
+    gun: { range: 19, everySec: 3.2, damage: 4, bulletSpeed: 27, spread: 2.2, lead: 0.4, pellets: 1, aimSec: 0, guardRadius: 0, ray: true },
+    behaviors: LOYAL,
+    look: { shirts: [0x8d7bff, 0x6c5fc7, 0xa9b2dc], pants: [0x4b4370, 0x3a4064], scale: 0.95, build: 0.72, hair: [[]], gear: ['raygun'] },
+  },
+  // Came to bow and to watch. Nobody gave them a gun, and nobody told them about the plan either.
+  acolyte: {
+    name: 'Acolyte',
+    massKg: 60,
+    value: 0,
+    walkSpeed: 2,
+    runSpeed: 4.4,
+    senses: { ship: 0, beam: 0, witness: 0, crash: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [1, 2],
+    hive: { skins: [0x86e06c, 0x9be37a, 0x6fd08a, 0x7fd6b0] },
+    behaviors: { ...LOYAL, suspicious: ['stare'], alarmed: ['stare'], aware: ['scatter'] },
+    look: { shirts: [0xf0e6ff, 0xd9c8ff, 0xffe9b8], pants: [0xb9a6e8, 0xd9c8ff], scale: 0.88, build: 0.7, hair: [[]] },
+  },
+  enforcer: {
+    name: 'Enforcer',
+    massKg: 160,
+    value: 0,
+    walkSpeed: 1.6,
+    runSpeed: 3.6,
+    senses: { ship: 0, beam: 0, witness: 0, crash: 0, crowd: 0 },
+    shelterRange: 0,
+    wanderRadius: 0,
+    pauseSec: [1, 2],
+    hive: { skins: [0xb7a8e8, 0xa392dc] },
+    gun: { range: 23, everySec: 3.4, damage: 6, bulletSpeed: 32, spread: 1.7, lead: 0.6, pellets: 1, aimSec: 0, guardRadius: 0, ray: true },
+    behaviors: LOYAL,
+    look: { shirts: [0x2a2f4e], pants: [0x20243c], scale: 1.35, build: 1, hair: [[]], gear: ['raygun', 'breastplate'] },
+  },
   camper: {
     name: 'Camper',
     massKg: 70,

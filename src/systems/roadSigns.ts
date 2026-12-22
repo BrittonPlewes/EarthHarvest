@@ -2,6 +2,7 @@ import { milesAfter } from '../config/journey';
 import { RACE, ROAD_SIGNS } from '../config/race';
 import { createRng } from '../core/rng';
 import type { RaceObstacle } from '../world/raceRoad';
+import { isAboard } from '../config/level';
 import { landFor, roadPlaceFor } from './progression';
 
 export type RoadSign =
@@ -27,7 +28,7 @@ export function planSigns(obstacles: readonly RaceObstacle[], night: number, see
     let miles = Math.max(1, Math.round(milesAfter(Math.max(1, night - 1)) * (1 - s / RACE.length)));
     // Nights on board the mothership aren't stops along the road.
     const ahead3: number[] = [];
-    for (let n = night; ahead3.length < 3; n++) if (!landFor(n).level.containment) ahead3.push(n);
+    for (let n = night; ahead3.length < 3; n++) if (!isAboard(landFor(n).level)) ahead3.push(n);
     return {
       style: 'towns',
       towns: ahead3.map((stop, ahead) => {

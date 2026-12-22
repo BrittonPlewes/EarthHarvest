@@ -36,6 +36,20 @@ export function fuelTank(): Geo {
   ]);
 }
 
+/** What the mothership runs on: a glowing core behind bars, between two heavy caps. */
+export function canister(): Geo {
+  const METAL = 0x59618a;
+  return merged([
+    painted(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 20), 0xff8a2c, undefined, NEON),
+    painted(new THREE.CylinderGeometry(0.53, 0.53, 0.2, 20), 0xfff0a0, undefined, NEON),
+    ...BOTH.flatMap((s) => [
+      painted(loft([{ at: 0, w: 0.7, d: 0.7 }, { at: 0.22, w: 0.74, d: 0.74 }, { at: 0.36, w: 0.5, d: 0.5 }], { sides: 20, smooth: 1 }), METAL, at(0, s * 0.62, 0, s < 0 ? PI : 0), PAINT),
+      painted(new THREE.TorusGeometry(0.73, 0.05, 6, 24), 0xffc928, at(0, s * 0.74, 0, PI / 2), SATIN),
+    ]),
+    ...[0, 1, 2, 3, 4].map((i) => bar([sin((i / 5) * 2 * PI) * 0.64, -0.66, cos((i / 5) * 2 * PI) * 0.64], [sin((i / 5) * 2 * PI) * 0.64, 0.66, cos((i / 5) * 2 * PI) * 0.64], 0.06, METAL, CHROME)),
+  ]);
+}
+
 /** A ribbed plastic tank that has seen better days, dripping from its lid. */
 export function septicTank(): Geo {
   const HULL = 0x6f7a3a;

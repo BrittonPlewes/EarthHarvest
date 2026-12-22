@@ -1,16 +1,19 @@
 import { LIT_UP } from '../config/lights';
+import { getArchetype } from '../config/npcs';
 import { isDone } from '../systems/requests';
 import { STRUCTURES } from '../config/structures';
 import { getPursuer, type Force } from '../config/pursuers';
 import { DISGUISE, DISGUISES } from '../config/disguises';
 import type { DisguiseBreak, DisguiseRefusal, SimEvent } from '../core/events';
-import type { Vec3 } from '../core/math';
+import { dist2d, type Vec3 } from '../core/math';
 import type { GameSim } from '../core/sim';
 import type { Bearing } from '../render/bearing';
 import { brightness, clockLabel } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
 import { toSpare } from '../systems/containment';
-import { cargoMass, nextCrate } from '../systems/payload';
+import { blownOpen, isFighting } from '../systems/tribute';
+import { TRIBUTE } from '../config/tribute';
+import { cargoMass } from '../systems/payload';
 
 const TOAST_MS = 2200;
 /** How long a word from the hive stays up. */
@@ -25,7 +28,7 @@ const ARROW_MARGIN_TOP = 176;
 /** Keeps it above the messages at the bottom, and above the thumb controls on an upright phone. */
 const ARROW_MARGIN_BOTTOM = { normal: 150, uprightPhone: 300 };
 /** Events that are bad news for the player. */
-const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'filmed', 'disguise-refused', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down', 'cell-failed', 'airlock-cycling', 'escaped']);
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'filmed', 'disguise-refused', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down', 'cell-failed', 'airlock-cycling', 'escaped', 'trap-sprung', 'core-failing']);
 
 /** What gave the ship away. */
 const GAVE_AWAY: Readonly<Record<Exclude<DisguiseBreak, 'skeptic'>, string | null>> = {
@@ -79,6 +82,12 @@ export function alertFor(e: SimEvent): string | null {
       return e.left === 0 ? 'The last cell has failed. All of them are loose.' : `A cell has failed. ${e.left === 1 ? 'One more still holds.' : `${e.left} more still hold.`}`;
     case 'escaped':
       return e.first ? 'They opened the door. There is no air behind it. Bring us the others.' : null;
+    case 'trap-sprung':
+      return e.early ? 'You bite the hand that made you. Take it apart.' : 'It breaks the cage. Shoot it. Keep the pieces.';
+    case 'airlock-blown':
+      return e.left === 0 ? null : e.left === 1 ? 'One door left. Small one. We can talk about this.' : e.left === 2 ? 'Our own drift in the dark. You will pay for each of them.' : 'It opens our halls to the dark. Stop it!';
+    case 'core-failing':
+      return 'We made you. We fed you. We';
     case 'quota-met':
       return e.aboard ? 'Enough of them are back. The hive will reward you for the rest.' : null;
     default:
@@ -130,6 +139,19 @@ function messageFor(e: SimEvent): string | null {
       return "They're in an airlock! Get them before it opens";
     case 'escaped':
       return e.people > 0 ? `${e.people} drifted off into space` : 'An animal drifted off into space';
+    case 'trap-sprung':
+      return "It's a trap!";
+    case 'airlock-cracked':
+      return 'The airlock is cracking. Hit it again!';
+    case 'airlock-blown':
+      return `Airlock blown! ${e.people} swept out into space`;
+    case 'core-failing':
+      return 'The mothership is breaking up. Get out!';
+    case 'tribute-paid':
+    case 'rumble':
+    case 'got-out':
+    case 'mothership-exploded':
+      return null;
     case 'called':
       return `${e.name} called the police`;
     case 'filmed':
@@ -178,15 +200,15 @@ export function createHud(root: HTMLElement) {
       <div class="row" data-id="crates" hidden><span>Drop <kbd>X</kbd></span><b data-id="crateCount"></b></div>
       <div data-id="disguise" hidden><div class="row"><span><span data-id="disguiseName"></span> <kbd>C</kbd></span><b data-id="disguiseState"></b></div>
       <div class="bar disguise"><i data-id="disguiseBar"></i></div></div>
-      <div class="row on-ground"><span>Hull</span><b data-id="hull"></b></div>
-      <div class="bar hull on-ground"><i data-id="hullBar"></i></div>
+      <div class="row on-ground has-hull"><span>Hull</span><b data-id="hull"></b></div>
+      <div class="bar hull on-ground has-hull"><i data-id="hullBar"></i></div>
       <ul class="requests" data-id="requests" hidden></ul>
     </div>
     <div class="panel clock">
       <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
-      <div class="row on-board"><span>On board</span><b data-id="aboard"></b></div>
-      <div class="row on-board"><span>Lost</span><b data-id="lost"></b></div>
-      <div class="bar hull on-board"><i data-id="spareBar"></i></div>
+      <div class="row on-board"><span data-id="aboardLabel">On board</span><b data-id="aboard"></b></div>
+      <div class="row on-board leaking"><span>Lost</span><b data-id="lost"></b></div>
+      <div class="bar hull on-board leaking"><i data-id="spareBar"></i></div>
       <div class="night on-ground"><i data-id="sun"></i></div>
       <div class="row heat on-ground"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
       <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots" data-id="militiaDots" role="img"></span></div>
@@ -210,6 +232,7 @@ export function createHud(root: HTMLElement) {
   const ui = {
     goal: el('goal'),
     aboard: el('aboard'),
+    aboardLabel: el('aboardLabel'),
     lost: el('lost'),
     spareBar: el('spareBar'),
     quota: el('quota'),
@@ -270,6 +293,8 @@ export function createHud(root: HTMLElement) {
     arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k + lower}px)`;
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
+  /** Set while the hive is after the ship: there is nowhere to unload then. */
+  let trapped = false;
   let toastTimer = 0;
   let alertTimer = 0;
   let titleTimer = 0;
@@ -284,7 +309,12 @@ export function createHud(root: HTMLElement) {
 
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
-        if (e.type === 'arrived') showTitle(e.place);
+        if (e.type === 'arrived' && e.remnant) showTitle(e.place, 'You broke us. A piece of us lives. Come.');
+        else if (e.type === 'arrived') showTitle(e.place);
+        if (e.type === 'trap-sprung') showTitle('It was a trap', 'Blow the airlocks open', 'Drop canisters on all four');
+        if (e.type === 'core-failing') showTitle('The mothership is breaking up', 'Get out!', 'Fly through one of the open airlocks');
+        if (e.type === 'got-out') ui.arrival.classList.remove('show');
+        if (e.type === 'mothership-exploded') ui.alert.classList.remove('show');
         if (e.type === 'mothership-left' && e.recalled) showTitle('Come back to us', 'Something is loose in our halls. We need you.', 'Follow the pulse beyond the road');
         else if (e.type === 'mothership-left') showTitle(e.next ? `Onward to ${e.next}` : 'Onward', 'We are fed. Go. We will find you.', 'Follow the pulse beyond the road');
         if (e.type === 'orders') ui.arrival.classList.remove('show');
@@ -301,7 +331,7 @@ export function createHud(root: HTMLElement) {
           alertTimer = window.setTimeout(() => ui.alert.classList.remove('show'), ALERT_MS);
           continue;
         }
-        const message = messageFor(e);
+        const message = trapped && e.type === 'hold-full' ? 'No room aboard. Throw something out first' : messageFor(e);
         if (!message) continue;
         ui.toast.textContent = message;
         ui.toast.classList.toggle('bad', BAD.has(e.type));
@@ -318,8 +348,14 @@ export function createHud(root: HTMLElement) {
 
     update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {
       const leak = sim.containment;
-      root.classList.toggle('aboard', leak !== null);
-      text(ui.goal, leak ? 'Returned' : 'Quota');
+      const trap = sim.tribute;
+      trapped = trap !== null;
+      root.classList.toggle('aboard', sim.aboard);
+      root.classList.toggle('trapped', trapped);
+      // Nobody is there to read it once the ship is away.
+      root.classList.toggle('away', trap?.phase === 'free');
+      text(ui.goal, trap ? (trap.phase === 'invited' || trap.phase === 'held' ? 'Tribute' : 'Airlocks') : leak ? 'Returned' : 'Quota');
+      text(ui.aboardLabel, trap ? 'Guards' : 'On board');
       if (leak) {
         const spare = Math.max(0, toSpare(leak));
         text(ui.quota, `${leak.returned} / ${leak.needed}`);
@@ -327,16 +363,20 @@ export function createHud(root: HTMLElement) {
         text(ui.lost, `${leak.lost} / ${leak.total - leak.needed}`);
         fill(ui.spareBar, spare / (leak.total - leak.needed));
         ui.spareBar.classList.toggle('low', spare <= LOW_SPARE);
+      } else if (trap) {
+        text(ui.quota, isFighting(trap) ? `${blownOpen(trap)} / ${trap.airlocks.length}` : '? ? ?');
+        text(ui.aboard, `${sim.items.filter((i) => i.kind === 'person' && getArchetype(i.npc.archetype).gun).length}`);
       } else text(ui.quota, sim.briefed ? `${sim.deliveredValue} / ${sim.level.quota}` : '? ? ?');
       ui.requests.hidden = !sim.briefed || sim.requests.length === 0;
       if (!ui.requests.hidden) {
         const list = sim.requests.map((r) => `<li${isDone(r) ? ' class="done"' : ''}><span>${r.def.label}</span><b>${isDone(r) ? '✓' : `${r.have}/${r.count}`}</b></li>`).join('');
         if (list !== requestList) ui.requests.innerHTML = requestList = list;
       }
-      fill(ui.quotaBar, leak ? leak.returned / leak.needed : sim.deliveredValue / sim.level.quota);
+      // Each crack counts for something.
+      fill(ui.quotaBar, trap ? trap.airlocks.reduce((sum, a) => sum + Math.min(1, a.hits / trap.hits), 0) / trap.airlocks.length : leak ? leak.returned / leak.needed : sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
-      const next = sim.cargo[nextCrate(sim.cargo)];
+      const next = sim.cargo[sim.nextDrop];
       ui.crates.hidden = !next;
       text(ui.crateCount, next?.name ?? '');
       document.body.classList.toggle('has-crates', next !== undefined);
@@ -374,11 +414,13 @@ export function createHud(root: HTMLElement) {
       fill(ui.seenBar, exposure);
       ui.seenBar.classList.toggle('lit', exposure - brightness(sim.progress) > LIT_UP);
       text(ui.nightName, sim.level.name);
-      text(ui.clock, leak ? 'In orbit' : clockLabel(sim.progress));
+      text(ui.clock, sim.aboard ? 'In orbit' : clockLabel(sim.progress));
       ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;
 
       const { beam } = sim;
       ui.meter.hidden = beam.phase === 'idle';
+      // Both have the same place.
+      if (beam.target) ui.arrival.classList.remove('show');
       if (beam.phase !== 'idle') {
         text(ui.meterLabel, sim.hauling && beam.blocked ? 'Let go to drop' : beam.blocked ? 'No room aboard' : 'Stability');
         fill(ui.meterBar, beam.stability);
@@ -387,16 +429,21 @@ export function createHud(root: HTMLElement) {
 
       const { x, z } = sim.level.mothership;
       // Until it is found there is only a glow to go by, and once the quota is met it matters less than the way out.
-      const wanted = sim.briefed && !sim.departed && (!sim.quotaMet || sim.cargo.length > 0 || !sim.layout.journey);
+      const wanted = (!trap || trap.phase === 'invited') && sim.briefed && !sim.departed && (!sim.quotaMet || sim.cargo.length > 0 || !sim.layout.journey);
       if (wanted) pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
       else ui.arrow.hidden = true;
       const exit = sim.layout.journey?.exit;
       // On board, it shows the way to the airlock that opens first, if that is out of view.
       const urgent = leak?.airlocks.reduce<{ x: number; z: number; cycleSec: number } | null>((first, { x: ax, z: az, cycleSec }) => (cycleSec !== null && cycleSec < (first?.cycleSec ?? Infinity) ? { x: ax, z: az, cycleSec } : first), null);
-      ui.exit.classList.toggle('alarm', leak !== null);
-      text(exitText, urgent ? `Airlock ${Math.ceil(urgent.cycleSec)}` : 'Way out');
-      text(arrowText, leak ? 'Core' : 'Mothership');
-      if (urgent) {
+      // Under fire, it shows where the next thing to do is: a canister, an airlock to drop it on, or a way out.
+      const armed = sim.cargo.some((c) => c.prop) || sim.beam.held.some((h) => h.kind === 'prop');
+      const spots = !trap || !isFighting(trap) ? [] : trap.phase === 'doomed' ? trap.airlocks : armed ? trap.airlocks.filter((a) => a.openSec === null) : trap.racks.filter((r) => sim.items.some((i) => i.kind === 'prop' && dist2d(i.pos, r) < TRIBUTE.racks.clear));
+      const nextSpot = spots.length === 0 ? null : spots.reduce((a, b) => (dist2d(b, sim.ship.pos) < dist2d(a, sim.ship.pos) ? b : a));
+      ui.exit.classList.toggle('alarm', sim.aboard);
+      text(exitText, nextSpot ? (trap?.phase === 'doomed' ? 'Way out' : armed ? 'Airlock' : 'Canister') : urgent ? `Airlock ${Math.ceil(urgent.cycleSec)}` : 'Way out');
+      text(arrowText, sim.aboard ? 'Core' : 'Mothership');
+      if (nextSpot) pointAt(ui.exit, bearingTo({ x: nextSpot.x, y: 0, z: nextSpot.z }));
+      else if (urgent) {
         const way = bearingTo({ x: urgent.x, y: 0, z: urgent.z });
         // Below the other arrow if both point about the same way.
         const same = !ui.arrow.hidden && Math.cos(way.angle - bearingTo({ x, y: 0, z }).angle) > 0.85;

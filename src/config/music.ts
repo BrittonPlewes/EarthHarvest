@@ -347,6 +347,49 @@ export const ABOARD: Piece = {
   leadOctave: 1,
 };
 
+/** The tribute: a solemn procession with an organ, a little too sweet. Then the drums come in, and it was never about honor. */
+export const TRIBUTE_PIECE: Piece = {
+  tempo: 144,
+  key: 48,
+  // Cm, A flat, F minor, G: a hymn, until it isn't.
+  chords: [
+    { root: 0, minor: true },
+    { root: -4, minor: false },
+    { root: 5, minor: true },
+    { root: 7, minor: false },
+  ],
+  parts: [
+    { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], volume: 0.05 },
+    { instrument: 'organ', layer: 'calm', pattern: ['x-------x---x---', 'x-------x-------'], volume: 0.045 },
+    { instrument: 'bass', layer: 'calm', until: 'noticed', pattern: ['0-------2-------'], octave: -1, volume: 0.18 },
+    { instrument: 'star', layer: 'calm', until: 'noticed', pattern: ['....3.......2...', '....1.......3...'], octave: 1, volume: 0.035 },
+    // The cage shuts: a heartbeat, and nothing sweet any more.
+    { instrument: 'kick', layer: 'noticed', until: 'chased', pattern: ['x..x....x..x....'], volume: 0.36 },
+    { instrument: 'arp', layer: 'noticed', pattern: ['0.0.2.0.3.0.2.0.', '0.0.2.0.3.0.1.2.'], octave: -1, volume: 0.12 },
+    // The fight.
+    { instrument: 'heavyBass', layer: 'chased', pattern: ['0-0-0-..0-0-0-0-', '0-0-0-..0-0-2-1-'], octave: -1, volume: 0.17 },
+    { instrument: 'bigKick', layer: 'chased', pattern: ['x..x..x.x..x..x.'], volume: 0.34 },
+    { instrument: 'bigSnare', layer: 'chased', pattern: ['....x.......x...', '....x.......x.oo'], volume: 0.16 },
+    { instrument: 'hat', layer: 'chased', pattern: ['x.x.x.x.x.x.x.x.'], volume: 0.04 },
+    { instrument: 'stab', layer: 'chased', pattern: ['x.....x...x.....', 'x.....x...x.x.x.'], volume: 0.06 },
+    { instrument: 'tom', layer: 'chased', pattern: ['................', '........0.1.2.33'], volume: 0.26 },
+    { instrument: 'crash', layer: 'chased', pattern: ['x...............', '................', '................', '................'], volume: 0.07 },
+  ],
+  // The main theme's first steps, upside down.
+  lead: [
+    [0, 12, 12],
+    [12, 11, 4],
+    [16, 8, 12],
+    [28, 7, 4],
+    [32, 5, 8],
+    [40, 8, 8],
+    [48, 7, 16],
+  ],
+  leadEvery: 2,
+  leadVolume: 0.05,
+  leadOctave: 0,
+};
+
 /** The desert's theremin tune at half speed: the game's main theme, which the opening plays. */
 const THEME_SLOW = DESERT.lead.map(([start, semis, length]) => [start * 2, semis, length * 2] as const);
 

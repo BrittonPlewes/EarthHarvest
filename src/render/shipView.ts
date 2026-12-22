@@ -145,6 +145,8 @@ export function createShipView(scene: THREE.Object3D, terrain: Terrain, radius: 
       saucer.update(time);
 
       const ground = terrain.skinAt(x, z);
+      // Out in space there is no ground to aim at.
+      reticle.visible = blob.visible = sim.tribute?.phase !== 'free';
       cone.visible = rings.visible = beam.on;
       spot.intensity = beam.on ? 700 : 0;
       spot.position.set(x, y - 0.8, z);

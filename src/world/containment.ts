@@ -66,12 +66,28 @@ export function escapeRoute(from: Vec2, airlock: number): Vec2[] {
   return way;
 }
 
-/** Furnishes the deck, and fills the cells. */
-export function placeContainment({ layout, rng }: { layout: LevelLayout; rng: Rng }, config: ContainmentConfig): ContainmentLayout {
-  const { cells, wall, hull } = DECK;
+/** The low wall with its doorways, and the hull with an airlock in the middle of each sector. Pylons stand in the wall, at these angles from the airlocks. */
+export function placeHull(layout: LevelLayout, sectors: number, pylons: readonly number[]): void {
+  const { wall, hull } = DECK;
+  const sector = TURN / sectors;
   const add = (kind: SceneryItem['kind'], angle: number, r: number): void =>
     void layout.scenery.push({ ...onCircle(angle, r), kind, yaw: angle, scale: 1 });
+  for (let s = 0; s < sectors; s++) {
+    // The wall runs from one doorway to the next.
+    const length = sector - wall.doorway / wall.at;
+    const n = Math.round((length * wall.at) / 6.9);
+    for (let i = 0; i < n; i++) add('bulkhead', s * sector + ((i + 0.5) / n - 0.5) * length, wall.at);
+    for (const aside of pylons) add('pylon', s * sector + aside, wall.at);
+    add('airlock', s * sector, hull);
+    const rest = sector - 9.6 / hull;
+    const plates = Math.round((rest * hull) / 10.15);
+    for (let i = 0; i < plates; i++) add('hullPlate', (s + 0.5) * sector + ((i + 0.5) / plates - 0.5) * rest, hull);
+  }
+}
 
+/** Furnishes the deck, and fills the cells. */
+export function placeContainment({ layout, rng }: { layout: LevelLayout; rng: Rng }, config: ContainmentConfig): ContainmentLayout {
+  const { cells } = DECK;
   // The order in which they give way.
   const order = config.cells.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
@@ -92,21 +108,6 @@ export function placeContainment({ layout, rng }: { layout: LevelLayout; rng: Rn
     });
   });
 
-  for (let s = 0; s < SECTORS; s++) {
-    // The wall between two doorways, with a pylon in the middle.
-    const open = wall.doorway / wall.at;
-    const length = SECTOR - open;
-    const n = 6;
-    for (let i = 0; i < n; i++) {
-      const a = s * SECTOR + ((i + 0.5) / n - 0.5) * length;
-      add('bulkhead', a, wall.at);
-    }
-    add('pylon', s * SECTOR, wall.at);
-    // The hull, with an airlock in each sector.
-    add('airlock', s * SECTOR, hull);
-    const plates = 7;
-    const gate = 9.6 / hull;
-    for (let i = 0; i < plates; i++) add('hullPlate', (s + 0.5) * SECTOR + ((i + 0.5) / plates - 0.5) * (SECTOR - gate), hull);
-  }
+  placeHull(layout, SECTORS, [0]);
   return { cells: spots, airlocks: Array.from({ length: SECTORS }, (_, i) => ({ ...onCircle(i * SECTOR, DECK.airlock.at), angle: i * SECTOR })) };
 }

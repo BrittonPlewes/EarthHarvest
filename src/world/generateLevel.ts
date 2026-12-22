@@ -16,6 +16,7 @@ import { placeFestival } from './festival';
 import { placeRodeo, type RodeoLayout } from './rodeo';
 import type { ProtestLayout } from './protest';
 import { placeContainment, type ContainmentLayout } from './containment';
+import { placeTribute, type TributeLayout } from './tribute';
 import { planStreets, streetGap, type Streets } from './streets';
 import type { Flat, FormationSpot, MesaSpot } from './terrain';
 
@@ -70,6 +71,7 @@ export interface LevelLayout {
   protest: ProtestLayout | null;
   /** The deck of the mothership. */
   containment: ContainmentLayout | null;
+  tribute: TributeLayout | null;
 }
 
 const EDGE = 6;
@@ -216,6 +218,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     rodeo: null,
     protest: null,
     containment: null,
+    tribute: null,
   };
   /** Whether a spot of `r` would stand on the lakebed. */
   const onPlaya = (p: Vec2, r: number): boolean => layout.playa !== null && dist2d(layout.playa, p) < layout.playa.radius + r;
@@ -256,6 +259,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
   if (config.festival) placeFestival({ layout, rng, limit, findSpot, claim }, config.festival);
   if (config.rodeo) placeRodeo({ layout, rng, limit, findSpot, claim }, config.rodeo);
   if (config.containment) layout.containment = placeContainment({ layout, rng }, config.containment);
+  if (config.tribute) layout.tribute = placeTribute({ layout, rng }, config.tribute);
   /** Everything up to here keeps its place. */
   const settled = taken.length;
   // Place whole camps first, so they keep their distance from each other...

@@ -99,6 +99,9 @@ function slowTumble(p: PersonEntity, { terrain }: NpcWorld, dt: number): void {
   p.body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
 }
 
+/** The hive's own don't get nervous. What they do follows from what they were told. */
+const STANCES = { honor: 'relaxed', aim: 'alarmed', fight: 'aware' } as const;
+
 const ESCAPING = ['escape'] as const;
 /** On board, nobody is surprised to see the ship. In a cell they are resigned to it, and once out most of them panic. */
 function settleNerves({ npc }: PersonEntity): void {
@@ -117,7 +120,8 @@ function settleNerves({ npc }: PersonEntity): void {
 export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number): void {
   const { npc, body } = p;
   const archetype = getArchetype(npc.archetype);
-  if (npc.contained || npc.escape) settleNerves(p);
+  if (npc.guard) npc.level = STANCES[npc.guard];
+  else if (npc.contained || npc.escape) settleNerves(p);
   else stepAwareness(p, archetype, world, dt);
   npc.shining = false;
   switch (npc.mode) {

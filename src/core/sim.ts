@@ -1,5 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import type { LevelConfig } from '../config/level';
+import { isAboard, type LevelConfig } from '../config/level';
 import { FLASHLIGHT_EXPOSES, lightOf, SPOTLIGHT_EXPOSES } from '../config/lights';
 import { LOOP } from '../config/loop';
 import { METEORITE_LIGHT, REVEAL, type FindId } from '../config/finds';
@@ -36,8 +36,11 @@ import { stepWrecking } from '../systems/wrecking';
 import { stepSpills } from '../systems/spills';
 import { createContainment, isEarthling, stayOnDeck, stepContainment, type Containment } from '../systems/containment';
 import { ESCAPE } from '../config/containment';
+import { TRIBUTE } from '../config/tribute';
+import { adrift, createTribute, furyOf, holdShip, isFighting, stepTribute, type Tribute } from '../systems/tribute';
+import { onNpcReleased } from '../systems/npc/npcSystem';
 import { loseOfficer } from '../systems/vehicles';
-import { cargoMass, fitsAboard, nextCrate, type CargoItem } from '../systems/payload';
+import { cargoMass, fitsAboard, nextCrate, nextOut, type CargoItem } from '../systems/payload';
 import { isDone, pickRequests, updateRequests, type Request } from '../systems/requests';
 import { hideMothership } from '../world/journey';
 import { generateLevel, type LevelLayout, type SceneryItem } from '../world/generateLevel';
@@ -73,6 +76,8 @@ export class GameSim {
   readonly level: LevelConfig;
   /** On board the mothership: its cells and airlocks, and who got away. */
   readonly containment: Containment | null;
+  /** On board the mothership: the night the hive turns on the ship. */
+  readonly tribute: Tribute | null;
   /** What else the mothership would like. */
   readonly requests: Request[];
   /** Whether the mothership was found, which is when it tells what it wants. */
@@ -97,7 +102,7 @@ export class GameSim {
 
   constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = [], disguise: DisguiseId | null = null) {
     this.level = level = hideMothership(level, seed);
-    this.disguise = createDisguise(level.containment ? null : disguise);
+    this.disguise = createDisguise(isAboard(level) ? null : disguise);
     this.seed = seed;
     this.layout = generateLevel(level, seed, found);
     const { flats, mesas, rim, road } = this.layout;
@@ -105,15 +110,16 @@ export class GameSim {
     this.world = createWorld(this.terrain);
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
     const { journey } = this.layout;
-    this.ship = createShip(this.onGround(journey?.start ?? level.mothership), stats);
+    this.ship = createShip(this.onGround(journey?.start ?? this.layout.tribute?.start ?? level.mothership), stats);
     const kept = this.spawn();
     this.containment = level.containment && this.layout.containment ? createContainment(this.layout.containment, level.containment, kept) : null;
-    this.briefed = !journey && !this.containment;
+    this.tribute = level.tribute && this.layout.tribute ? createTribute(this.layout.tribute, level.tribute) : null;
+    this.briefed = !journey && !this.aboard;
     this.requests = pickRequests(level.journey?.requests ?? 0, this.items, this.town.structures, createRng(seed ^ 0x2545f491));
     if (!journey) return;
     const { dir } = journey.start;
     this.ship.vel = { x: dir.x * JOURNEY.startSpeed, z: dir.z * JOURNEY.startSpeed };
-    this.emit({ type: 'arrived', place: level.journey!.place });
+    this.emit({ type: 'arrived', place: level.journey!.place, remnant: level.journey!.remnant });
     for (const side of [-1, 1]) {
       const aside = side * JOURNEY.sign.postGap;
       const { x, z } = journey.sign;
@@ -122,6 +128,18 @@ export class GameSim {
     }
   }
 
+  /** On board the mothership: no road, no police and no sky. */
+  get aboard(): boolean {
+    return this.containment !== null || this.tribute !== null;
+  }
+  /** Those who are floating around outside, or on their way there. Only to be looked at. */
+  get adrift(): PersonEntity[] {
+    return this.tribute ? adrift(this.tribute) : (this.containment?.drifters.map((d) => d.person) ?? []);
+  }
+  /** Which piece of cargo the drop button lets go of, or -1. */
+  get nextDrop(): number {
+    return this.tribute && isFighting(this.tribute) ? nextOut(this.cargo) : nextCrate(this.cargo);
+  }
   /** Level progress: 0 = sunset, 1 = dawn. */
   get progress(): number {
     return Math.min(1, this.elapsedSec / this.level.durationSec);
@@ -152,6 +170,7 @@ export class GameSim {
     return [...this.items, ...this.pursuit.pursuers];
   }
   get quotaMet(): boolean {
+    if (this.tribute) return this.tribute.phase === 'free';
     if (this.containment) return this.containment.returned >= this.containment.needed;
     return this.deliveredValue >= this.level.quota;
   }
@@ -159,10 +178,11 @@ export class GameSim {
   refit(stats: ShipStats, disguise: DisguiseId | null): void {
     this.ship.hull += Math.max(0, stats.hull - this.ship.stats.hull);
     this.ship.stats = stats;
-    if (!this.containment && disguise !== this.disguise.id) Object.assign(this.disguise, createDisguise(disguise));
+    if (!this.aboard && disguise !== this.disguise.id) Object.assign(this.disguise, createDisguise(disguise));
   }
   /** Credits for special requests and for leaving in time. */
   get extraCredits(): number {
+    if (this.tribute) return TRIBUTE.credits;
     if (this.containment) return Math.max(0, this.containment.returned - this.containment.needed) * ESCAPE.extraCredits;
     return this.requests.filter(isDone).reduce((sum, r) => sum + r.def.credits, this.leftByRoad ? CREDITS.departure : 0);
   }
@@ -170,7 +190,7 @@ export class GameSim {
     return this.ship.hull <= 0;
   }
   get docked(): boolean {
-    return !this.departed && dist2d(this.ship.pos, this.level.mothership) <= this.level.mothership.dockRadius;
+    return !this.departed && !this.tribute && dist2d(this.ship.pos, this.level.mothership) <= this.level.mothership.dockRadius;
   }
 
   /** `input.move` must already be a world-space direction. */
@@ -180,10 +200,14 @@ export class GameSim {
     const move = this.shotDown ? { x: 0, z: 0 } : input.move;
     const { hauling } = this;
     const limit = hauling ? SHIP.haulSpeed : this.disguisedAs?.drifts ? this.disguisedAs.maxSpeed : undefined;
-    stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, limit);
-    avoidRock(this.ship, this.terrain);
-    if (this.containment) stayOnDeck(this.ship);
-    if (!this.shotDown) followGround(this.ship, this.terrain, dt);
+    const away = this.tribute?.phase === 'free';
+    if (!away) {
+      stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, limit);
+      avoidRock(this.ship, this.terrain);
+      if (this.containment) stayOnDeck(this.ship);
+      if (!this.shotDown) followGround(this.ship, this.terrain, dt);
+    }
+    if (this.tribute) holdShip(this.tribute, this.ship, dt);
 
     if (input.drop && !this.dropHeld && !this.shotDown) this.dropCrate();
     this.dropHeld = input.drop ?? false;
@@ -195,12 +219,14 @@ export class GameSim {
     }
 
     const fits = (item: Liftable): boolean => item.kind !== 'vehicle' && fitsAboard(this.cargo, item.massKg, this.ship.stats.capacityKg);
-    for (const caught of stepBeam(this.beam, input.beam && !this.shotDown, this.ship, this.liftables, fits, this.emit, dt)) this.takeAboard(caught);
+    for (const caught of stepBeam(this.beam, input.beam && !this.shotDown && !away, this.ship, this.liftables, fits, this.emit, dt)) this.takeAboard(caught);
 
     const world = this.npcWorld();
     for (const p of world.people) stepNpc(p, world, this.rng, dt);
     const pursuit = this.pursuitContext(dt);
     stepMilitia(this.pursuit, this.shelters, pursuit);
+    // Nobody hits a ship that has made it out.
+    if (away) this.pursuit.bullets.length = 0;
     this.takeFire(pursuit);
     this.world.step();
     for (const item of this.items) syncTransform(item);
@@ -218,7 +244,7 @@ export class GameSim {
     this.sinceHitSec += dt;
     const { hull, selfRepair } = this.ship.stats;
     if (this.sinceHitSec > SHIP.selfRepairDelaySec) this.ship.hull = Math.min(hull, this.ship.hull + selfRepair * dt);
-    if (this.docked && !this.briefed) {
+    if ((this.docked || this.tribute) && !this.briefed) {
       this.briefed = true;
       this.emit({ type: 'orders' });
     }
@@ -231,6 +257,11 @@ export class GameSim {
       const { world: physics, items, rng, emit, elapsedSec } = this;
       stepContainment(this.containment, { world: physics, items, held: this.beam.held, rng, emit, elapsedSec, dt });
       if (this.containment.outroSec !== null && this.containment.outroSec <= 0) return this.end();
+    }
+    if (this.tribute) {
+      const { world: physics, items, town, ship, rng, emit } = this;
+      stepTribute(this.tribute, { world: physics, items, held: this.beam.held, town, ship, rng, emit, dt, dropGuard: this.dropGuard, addCanister: (at) => void this.addProp(DROPPED_ID_BASE + this.nextId++, 'canister', this.onGround(at), 0) });
+      if (this.tribute.phase === 'free' && this.tribute.phaseSec >= TRIBUTE.away.sec) return this.end();
     }
     if (!this.departed && this.layout.journey && this.quotaMet && !(this.docked && this.cargo.length > 0)) {
       this.departed = true;
@@ -277,6 +308,7 @@ export class GameSim {
       terrain: this.terrain,
       halfSize: this.level.halfSize,
       callTime: this.ship.stats.callTime,
+      fury: furyOf(this.tribute) * (victim?.npc.guard ? TRIBUTE.hostage : 1) / (1 + TRIBUTE.aboard * this.cargo.filter((c) => c.guard).length),
       reportCall: (at) => reportCall(this.pursuit, at),
       shoot: (from, gun) => {
         if (this.shotDown) return;
@@ -284,7 +316,7 @@ export class GameSim {
         for (let i = 0; i < gun.pellets; i++) {
           this.pursuit.bullets.push(fireBullet(this.pursuit.nextId++, muzzle, this.ship.pos, this.ship.vel, gun, this.rng));
         }
-        this.emit({ type: 'shot-fired' });
+        this.emit({ type: 'shot-fired', ...(gun.ray && { ray: true }) });
       },
       emit: this.emit,
     };
@@ -414,17 +446,31 @@ export class GameSim {
     }
   };
 
+  /** One of the hive's guards falls to the deck, gets up again and goes on shooting. */
+  private readonly dropGuard = (archetype: string, at: Vec3): void => {
+    const person = createPerson(this.world, DROPPED_ID_BASE + this.nextId++, archetype, at, this.rng);
+    person.npc.guard = 'fight';
+    person.body.setEnabledRotations(true, true, true, true);
+    onNpcReleased(person);
+    this.items.push(person);
+  };
+
   /** Lets a crate fall out of the hold, straight down. */
   private dropCrate(): void {
-    const i = nextCrate(this.cargo);
+    const i = this.nextDrop;
     const crate = this.cargo[i];
-    if (!crate?.prop || this.docked || this.beam.phase !== 'idle') return;
+    if (!crate || (!crate.prop && !crate.guard) || this.docked || this.beam.phase !== 'idle') return;
     this.cargo.splice(i, 1);
     breakDisguise(this.disguise, 'drop', this.emit);
     const { x, y, z } = this.ship.pos;
+    this.beam.needsRelease = true; // a beam that is still on would catch it right away
+    if (!crate.prop) {
+      this.dropGuard(crate.guard!, { x, y: y - SHIP.hatchDrop - 2, z });
+      this.emit({ type: 'crate-dropped', name: crate.name });
+      return;
+    }
     const { half, name } = propDef(crate.prop);
     this.addProp(DROPPED_ID_BASE + this.nextId++, crate.prop, { x, y: y - SHIP.hatchDrop - half * 2, z }, 0);
-    this.beam.needsRelease = true; // a beam that is still on would catch it right away
     this.emit({ type: 'crate-dropped', name });
   }
 
@@ -434,7 +480,7 @@ export class GameSim {
     if (item.kind === 'person') loseOfficer(this.pursuit, item);
     this.world.removeRigidBody(item.body);
     const kind = item.kind === 'person' && getArchetype(item.npc.archetype).species ? 'animal' : item.kind;
-    this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'person' && isEarthling(item.npc.archetype) && { earthling: true }), ...(item.kind === 'prop' && { prop: item.prop }) });
+    this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'person' && isEarthling(item.npc.archetype) && { earthling: true }), ...(item.kind === 'person' && item.npc.guard && { guard: item.npc.archetype }), ...(item.kind === 'prop' && { prop: item.prop }) });
     this.emit({ type: 'captured', name: item.name });
     if (item.kind === 'prop' && item.prop === 'meteorite') this.emit({ type: 'found', name: item.name });
   }

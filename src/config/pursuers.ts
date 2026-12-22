@@ -8,6 +8,8 @@ export interface GunDef {
   spread: number;
   /** How well they aim ahead of a moving ship: 0 = not at all, 1 = perfectly. */
   lead: number;
+  /** Shoots bolts of light instead of bullets. */
+  ray?: true;
 }
 
 /** Who they belong to. */

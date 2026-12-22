@@ -17,7 +17,7 @@ export function fireBullet(id: number, from: Vec3, ship: Vec3, shipVel: Vec2, gu
   };
   const k = gun.bulletSpeed / Math.hypot(dir.x, dir.y, dir.z);
   const vel = { x: dir.x * k, y: dir.y * k, z: dir.z * k };
-  return { id, pos: { ...from }, prevPos: { ...from }, vel, damage: gun.damage, lifeSec: LIFE_SEC };
+  return { id, pos: { ...from }, prevPos: { ...from }, vel, damage: gun.damage, lifeSec: LIFE_SEC, ray: gun.ray === true };
 }
 
 /** Moves bullets, removes spent ones, and returns the total damage done to the ship. */

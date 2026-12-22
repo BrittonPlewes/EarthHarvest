@@ -288,6 +288,21 @@ button {
 #hud:not(.aboard) .on-board {
   display: none;
 }
+/* When the hive is after the ship, the hull matters again, and nobody is counted as lost. */
+#hud.trapped .has-hull {
+  display: flex;
+}
+#hud.trapped .bar.has-hull {
+  display: block;
+}
+#hud.trapped .leaking {
+  display: none;
+}
+#hud.away .panel,
+#hud.away .home-arrow,
+body:has(#hud.away) #touch {
+  visibility: hidden;
+}
 #hud .on-board b {
   font-size: 15px;
 }

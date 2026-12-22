@@ -301,3 +301,5 @@ Every prompt from Britton, in order, as a transcript of how Earth Harvest was ma
 > The mothership will be a semi-glass bottom structure, so that we can see that we're in orbit above earth. Level 10 will be a containment leak, as you say. We've been called back to the mothership to clean up the mess. Earthlings all run for airlocks and try to escape (but in actuality can be seen just drifting off to space. All the same, in this case the time factor is about getting a certain percentage of humans back before they escape. We can work on the next level after.
 
 > ok that's great, although the tanks should fail closer together, currently this is a bit too easy
+
+> let's do night 11. Instead of people, the ship is filled with aliens. The mothership wants you to come to the middle of the ship to be paid tribute, but actually it's a trap. Aliens start shooting at you, so you have to pick them up, but your hold can't hold enough to stop all of them. Pick up explosive canisters and drop them on the airlocks to drive the aliens out. Once you've blown up all 4 airlocks, the mothership explodes, and you're free to fly off on your own.

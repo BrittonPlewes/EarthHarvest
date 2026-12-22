@@ -3,6 +3,7 @@ import type { CityConfig } from './city';
 import type { FestivalConfig } from './festival';
 import type { RodeoConfig } from './rodeo';
 import type { ContainmentConfig } from './containment';
+import type { TributeConfig } from './tribute';
 import type { ResponseTier } from './heat';
 import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
@@ -48,6 +49,8 @@ export interface LevelConfig {
   rodeo?: RodeoConfig;
   /** On board the mothership, with its cells giving way. Such a night has no road, quota, clock or police. */
   containment?: ContainmentConfig;
+  /** On board as well, but this time the hive is after the ship. */
+  tribute?: TributeConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
   specials: {
@@ -474,6 +477,19 @@ export const CONTAINMENT_LEVEL: LevelConfig = {
   reinforcements: { pursuer: 'patrolCar', nights: [] },
 };
 
+/** The night after: the hive wants to honor its best pilot. It doesn't. */
+export const TRIBUTE_LEVEL: LevelConfig = {
+  ...CONTAINMENT_LEVEL,
+  name: 'The tribute',
+  containment: undefined,
+  // Only a safeguard: it ends when the ship is out, or shot down.
+  durationSec: 1800,
+  tribute: { guards: [{ archetype: 'enforcer', count: 1 }, { archetype: 'drone', count: 4 }, { archetype: 'acolyte', count: 6 }], hits: 2 },
+};
+
+/** Nights on board the mothership, which aren't on any road. */
+export const isAboard = (l: LevelConfig): boolean => l.containment !== undefined || l.tribute !== undefined;
+
 /** Which land each night is played in. The last one goes on forever. */
 export const LANDS: readonly {
   /** For `?land=`, when it isn't the biome. */
@@ -492,7 +508,8 @@ export const LANDS: readonly {
   { fromNight: 7, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer'] },
   { id: 'protest', fromNight: 9, level: PROTEST_LEVEL, places: ['Civic Center'] },
   { id: 'mothership', fromNight: 10, level: CONTAINMENT_LEVEL, places: ['The mothership'] },
-  { fromNight: 11, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
+  { id: 'tribute', fromNight: 11, level: TRIBUTE_LEVEL, places: ['The mothership'] },
+  { fromNight: 12, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */

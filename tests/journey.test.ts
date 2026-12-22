@@ -81,7 +81,7 @@ describe('a night on the road', () => {
     sim = new GameSim(nightLevel(PROTOTYPE_LEVEL, 2), 4);
     const { start, exit } = sim.layout.journey!;
     expect(dist2d(sim.ship.pos, start)).toBe(0);
-    expect(run(0.5)).toContainEqual({ type: 'arrived', place: 'Cactus Junction' });
+    expect(run(0.5)).toContainEqual({ type: 'arrived', place: 'Cactus Junction', remnant: false });
     expect(dist2d(sim.ship.pos, start)).toBeGreaterThan(2); // still rolling in
     expect(sim.briefed).toBe(false);
 
@@ -175,9 +175,11 @@ describe('between nights', () => {
   it('the sign names the next place, also across lands', () => {
     expect(nightLevel(PROTOTYPE_LEVEL, 2).journey).toMatchObject({ place: 'Cactus Junction', next: 'The Playa' });
     expect(nightLevel(PROTOTYPE_LEVEL, 3).journey).toMatchObject({ place: 'The Playa', next: 'Harvest Valley' });
-    for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n === 9 ? 11 : n + 1).place);
+    for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n === 9 || n === 10 ? 12 : n + 1).place);
     // The mothership is on no road sign.
-    expect(nightLevel(PROTEST_LEVEL, 9).journey).toMatchObject({ next: 'Midtown', recalled: true });
+    expect(nightLevel(PROTEST_LEVEL, 9).journey).toMatchObject({ next: landFor(12).place, recalled: true, remnant: false });
+    // What is left of the hive calls from there.
+    expect(nightLevel(PROTOTYPE_LEVEL, 12).journey).toMatchObject({ remnant: true });
   });
   it('extras are only paid for a night that was won', () => {
     expect(earnings(100, 100, true, 65).total).toBe(165);

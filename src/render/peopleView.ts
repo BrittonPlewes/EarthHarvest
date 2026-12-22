@@ -73,6 +73,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     Object.fromEntries(Object.entries<V>(made).map(([k, v]) => [k, mesh(geometry(v))])) as Record<K, THREE.InstancedMesh>;
   const part = {
     head: mesh(BODY.head()),
+    hiveHead: mesh(BODY.hiveHead()),
     torso: mesh(BODY.torso()),
     pelvis: mesh(BODY.pelvis()),
     upperArm: mesh(BODY.upperArm(), 2),
@@ -135,9 +136,10 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
   const walker: Figure = { id: 0, archetype: '', shirt: 0, pose: 'idle', worried: false, pos, rot };
 
   const draw = (p: Figure, time: number): void => {
-    if (part.head.count >= capacity) return;
-    const { look } = getArchetype(p.archetype);
-    strike(pose, p.pose, time * 9 + p.id * 1.7);
+    if (part.torso.count >= capacity) return;
+    const { look, hive } = getArchetype(p.archetype);
+    // Bows run around the hall in waves, so those next to each other bow almost together.
+    strike(pose, p.pose, time * 9 + (p.pose === 'bow' ? Math.atan2(p.pos.x, p.pos.z) * 12 : p.id * 1.7));
     // Anyone with a sign holds it up, unless they are running for their life.
     const signed = look.sign === true && (p.pose === 'idle' || p.pose === 'walk' || p.pose === 'dance' || p.pose === 'wave');
     if (signed) {
@@ -160,7 +162,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     body.compose(pos, rot, scale.setScalar(look.scale));
     wide.copy(body).scale(scale.set(look.build, 1, 1 + (look.build - 1) * 1.6));
 
-    skin.set(pick(SKIN_TONES, p.id, 0));
+    skin.set(pick(hive?.skins ?? SKIN_TONES, p.id, 0));
     locks.set(pick(HAIR_COLORS, p.id, 1));
     pants.set(pick(look.pants, p.id, 2));
     shirt.set(look.shirts[p.shirt] ?? 0xffffff);
@@ -171,7 +173,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
     // Worried people look up at the sky.
     const up = p.worried ? -0.35 : 0;
     joint(head, body, 0, JOINTS.neck, pose.nod + up);
-    add(part.head, head, skin);
+    add(hive ? part.hiveHead : part.head, head, skin);
     for (const style of pick(look.hair, p.id, 3)) add(hair[style], head, locks);
     if (look.headwear) add(headwear[look.headwear], head);
 

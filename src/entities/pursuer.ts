@@ -61,4 +61,5 @@ export interface Bullet {
   vel: Vec3;
   damage: number;
   lifeSec: number;
+  ray: boolean;
 }

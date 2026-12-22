@@ -5,7 +5,7 @@ import { at, drawn, instanced, merged, painted } from './geometry';
 import { modelMaterial } from './modelMaterial';
 import { dumpster } from './models/city';
 import { hayBale } from './models/farm';
-import { cube, fuelTank, idol, meteorite, orb, septicTank } from './models/specials';
+import { canister, cube, fuelTank, idol, meteorite, orb, septicTank } from './models/specials';
 import { interpolate } from './interpolate';
 
 /** A box of half-size 1 with chunky edges. Instances scale it to their real size. */
@@ -29,6 +29,7 @@ const MODELS: Record<PropId, () => THREE.BufferGeometry> = {
   dumpster,
   fuelTank,
   septicTank,
+  canister,
   meteorite,
   cube,
   orb,

@@ -248,6 +248,11 @@ export const SOUNDS = {
     thump: 140,
     length: 0.25,
   },
+  /** The hive's guards: a zap that falls, and what they say when the beam takes them. */
+  ray: { volume: 0.07, pitch: 1900, pitchBottom: 240, length: 0.17 },
+  hive: { volume: 0.13, pitch: 520, length: 0.6 },
+  /** The mothership's end. */
+  doom: { volume: 0.5, length: 5.5 },
   /** A bullet hitting the hull: a metal clang. */
   hit: {
     pitch: 330,

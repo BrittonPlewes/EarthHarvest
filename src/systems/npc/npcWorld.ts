@@ -40,6 +40,8 @@ export interface NpcWorld {
   callTime: number;
   /** Someone got through to the authorities from this spot. */
   reportCall: (at: Vec2) => void;
+  /** How fast the hive's guards shoot, 1 = as usual. */
+  fury: number;
   /** Someone standing here fires at the ship. */
   shoot: (from: Vec3, gun: NonNullable<NpcArchetype['gun']>) => void;
   emit: (e: SimEvent) => void;
