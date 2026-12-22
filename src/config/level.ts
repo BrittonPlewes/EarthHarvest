@@ -459,7 +459,7 @@ export const CONTAINMENT_LEVEL: LevelConfig = {
       { people: [6, 6], roster: [{ archetype: 'townsperson', weight: 2 }, { archetype: 'nightWorker', weight: 1 }], animals: { archetype: 'cow', count: 2 } },
     ],
     firstSec: 3,
-    everySec: 20,
+    everySec: 13,
     share: 0.5,
   },
   strays: 0,
