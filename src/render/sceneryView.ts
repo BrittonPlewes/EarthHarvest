@@ -21,6 +21,7 @@ import { camperVan, flowerVan, truck } from './models/vehicles';
 import { effigy, stage, trailer } from './models/festival';
 import { floodlight } from './models/rodeo';
 import { rallyStage } from './models/protest';
+import { airlock, bulkhead, hullPlate, pylon } from './models/deck';
 import { rockMaterial } from './surfaces';
 import type { ViewArea } from './viewArea';
 
@@ -31,6 +32,7 @@ export const GEOMETRY: Record<SceneryKind, () => THREE.BufferGeometry> = {
   cactus, rock, tent, tepee, camperVan, flowerVan, truck, diner, fuelPump, donutSign, lampPost, campfire, trailer, stage, effigy, floodlight, rallyStage,
   oak: () => oak(), pine, barn, silo, farmhouse, fence, townhouse, store, church, waterTower, streetLamp,
   brownstone, cornerShop, warehouse, cinema, apartments, hotel, officeTower, glassTower, trafficLight, hydrant, bench, foodCart,
+  bulkhead, hullPlate, airlock, pylon,
 };
 /** Kinds that come in several colors. */
 export const TINTS: Partial<Record<SceneryKind, readonly number[]>> = {
@@ -94,7 +96,8 @@ const firelight = (color = 0xff8a2e): THREE.ShaderMaterial =>
 
 /** Everything that never moves, unless it gets wrecked. */
 export function createSceneryView(scene: THREE.Object3D, layout: LevelLayout, terrain: Terrain, seed: number, structures: readonly Structure[], biome: Biome) {
-  scene.add(createGround(terrain, layout, seed, biome));
+  // The mothership has a floor of its own.
+  if (biome !== 'orbit') scene.add(createGround(terrain, layout, seed, biome));
   if (layout.road && !layout.streets) scene.add(createRoadMesh(layout.road, terrain));
   const material = modelMaterial();
   const stone = rockMaterial();

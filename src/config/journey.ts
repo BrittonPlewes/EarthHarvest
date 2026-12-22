@@ -4,6 +4,8 @@ export interface JourneyConfig {
   place: string;
   next: string;
   miles: number;
+  /** The mothership takes the ship back on board after this night. The road sign doesn't know about that. */
+  recalled: boolean;
   /** How many special requests the mothership has. */
   requests: number;
 }

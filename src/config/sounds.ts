@@ -169,6 +169,18 @@ export const SOUNDS = {
     trainVolume: 0.06,
     trainGap: 70,
   },
+  /** On board the mothership. */
+  aboard: {
+    drone: 0.09,
+    vents: 0.02,
+    alarmVolume: 0.03,
+    alarmGap: 5,
+    groanVolume: 0.12,
+    groanGap: 14,
+    fieldVolume: 0.13,
+    warningVolume: 0.05,
+    airlockVolume: 0.2,
+  },
   /** Crickets, each chirping on its own, quieter as dawn comes. */
   crickets: {
     count: 4,

@@ -15,6 +15,7 @@ import { createCountrysideView } from './countrysideView';
 import { createRodeoView } from './rodeoView';
 import { createProtestView } from './protestView';
 import { isTouchDevice } from './device';
+import { createDeckView } from './deckView';
 import { createDisguiseView } from './disguiseView';
 import { createExitView } from './exitView';
 import { createFollowCamera } from './followCamera';
@@ -75,6 +76,7 @@ export class GameRenderer {
     if (this.level) {
       this.level.markers.dispose();
       this.level.exit.dispose();
+      this.level.deck?.dispose();
       disposeTree(this.level.root);
     }
     this.level = this.buildLevel(sim);
@@ -154,7 +156,7 @@ export class GameRenderer {
     }
     this.follow.update(this.shipPos, vel, dt, this.snap, arrival?.swoop);
     this.snap = false;
-    this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance());
+    this.lighting.update(sim.progress, this.shipPos, this.follow.extraDistance(), sim.containment !== null);
     this.view.update(this.follow.camera, this.shipPos, this.lighting.toLight(), arrival ? lerp(0, ARRIVAL.drawDistance, Math.min(1, arrival.swoop.share * 3)) : 0);
     if (this.level) {
       this.level.scenery.update(this.time, this.view);
@@ -164,8 +166,11 @@ export class GameRenderer {
       this.level.markers.update(sim, alpha, this.time);
       this.level.ship.update(sim, this.shipPos, this.time, dt, this.level.disguise.update(sim, this.shipPos, this.time, dt));
       this.level.pursuers.update(sim, this.shipPos, alpha, this.time);
-      this.level.people.update(sim.items, this.level.pursuers.riders, alpha, this.time, this.view);
-      this.level.animals.update(sim.items, alpha, this.time, this.view);
+      // Those who got away are still to be seen.
+      const everyone = sim.containment ? [...sim.items, ...sim.containment.drifters.map((d) => d.person)] : sim.items;
+      this.level.deck?.update(sim, this.follow.camera, this.time, dt);
+      this.level.people.update(everyone, this.level.pursuers.riders, alpha, this.time, this.view);
+      this.level.animals.update(everyone, alpha, this.time, this.view);
       this.level.lamps.update(brightness(sim.progress), this.shipPos, sim.town.puddles, this.time);
       this.level.glows.update(sim, this.follow.camera, this.time);
       this.level.sonar.update(sim, this.shipPos.y, this.time, dt, 1 - (arrival?.swoop.share ?? 0));
@@ -211,6 +216,7 @@ export class GameRenderer {
       countryside: sim.level.biome === 'rural' ? createCountrysideView(root, sim.layout, sim.terrain, sim.level.halfSize, sim.seed) : null,
       rodeo: sim.layout.rodeo ? createRodeoView(root, sim.layout.rodeo, sim.terrain) : null,
       protest: sim.layout.protest ? createProtestView(root, sim.layout.protest, sim.terrain) : null,
+      deck: sim.containment ? createDeckView(root, sim.containment, this.gl) : null,
       mesas: createMesasView(root, sim.terrain),
       people: createPeopleView(root, sim.layout.people.length + sim.layout.indoors.length + MAX_OFFICERS),
       animals: createAnimalsView(root, sim.items, sim.terrain),
@@ -225,7 +231,7 @@ export class GameRenderer {
       exit: createExitView(root, sim),
       disguise: createDisguiseView(root, sim.terrain),
       ship: createShipView(root, sim.terrain, beamRadius(sim.ship)),
-      mothership: createMothershipView(root, sim.level.mothership, sim.terrain),
+      mothership: createMothershipView(root, sim.level.mothership, sim.terrain, sim.containment !== null),
       unload: createUnloadView(root, sim, sim.terrain),
     };
   }

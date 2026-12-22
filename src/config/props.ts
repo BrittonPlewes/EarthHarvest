@@ -78,12 +78,17 @@ export const OBSTACLES = {
   hydrant: { radius: 0.3, halfHeight: 0.45 },
   bench: { halfWidth: 1, halfHeight: 0.45, halfLength: 0.35 },
   foodCart: { halfWidth: 1.1, halfHeight: 1.1, halfLength: 0.7 },
+  // On board the mothership. The ship flies over all but the pylons.
+  bulkhead: { halfWidth: 3.6, halfHeight: 1.3, halfLength: 0.4 },
+  hullPlate: { halfWidth: 5.1, halfHeight: 2.3, halfLength: 0.6 },
+  airlock: { halfWidth: 4.8, halfHeight: 2.7, halfLength: 0.8 },
+  pylon: { halfWidth: 1.9, halfHeight: 9, halfLength: 1.9 },
 } as const satisfies Record<string, ObstacleShape>;
 
 export type SceneryKind = keyof typeof OBSTACLES;
 
-/** Buildings of a city: people can't look through them, and the ship can't fly through them. */
-export const SOLID: readonly SceneryKind[] = ['brownstone', 'cornerShop', 'warehouse', 'cinema', 'apartments', 'hotel', 'officeTower', 'glassTower'];
+/** Buildings of a city, and the mothership's pylons: people can't look through them, and the ship can't fly through them. */
+export const SOLID: readonly SceneryKind[] = ['brownstone', 'cornerShop', 'warehouse', 'cinema', 'apartments', 'hotel', 'officeTower', 'glassTower', 'pylon'];
 
 export interface ShelterDef {
   name: string;

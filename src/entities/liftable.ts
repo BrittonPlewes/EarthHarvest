@@ -9,6 +9,20 @@ import type { Structure } from './structure';
 /** walking → lifted → falling → dazed → walking, or walking → hidden → walking */
 export type NpcMode = 'walking' | 'hidden' | 'lifted' | 'falling' | 'dazed';
 
+/** How somebody on board the mothership gets to an airlock. */
+export interface Escape {
+  /** Until they notice that their cell is open. */
+  delaySec: number;
+  airlock: number;
+  /** The way there. Worked out again after they have been moved. */
+  stops: readonly Vec2[] | null;
+  next: number;
+  /** Until the next dance, for those who can't help it. Below zero while dancing. */
+  danceSec: number;
+  /** In the airlock, waiting for the door to open. */
+  waiting: boolean;
+}
+
 export interface NpcState {
   archetype: string;
   mode: NpcMode;
@@ -51,6 +65,10 @@ export interface NpcState {
   reloadSec: number;
   /** Seconds of the ship on tape. Below zero while they are busy sending it. */
   filmSec: number;
+  /** Locked in a cell of the mothership, behind a field that the beam can't get through. */
+  contained: boolean;
+  /** On the run on board the mothership. */
+  escape: Escape | null;
   /** Steering around obstacles. */
   detour: { blockedSec: number; sec: number; angle: number };
 }
@@ -89,8 +107,8 @@ export interface PropEntity extends LiftableBase {
 /** Anything the tractor beam can pick up. */
 export type Liftable = PersonEntity | PropEntity | Pursuer;
 
-/** People in hiding are out of reach. */
-export const isReachable = (e: Liftable): boolean => e.kind !== 'person' || e.npc.mode !== 'hidden';
+/** People in hiding are out of reach, and so are those behind a containment field. */
+export const isReachable = (e: Liftable): boolean => e.kind !== 'person' || (e.npc.mode !== 'hidden' && !e.npc.contained);
 
 export function initialTransform(body: RAPIER.RigidBody): Pick<LiftableBase, 'pos' | 'prevPos' | 'rot' | 'prevRot' | 'fallSpeed' | 'landing'> {
   const pos = body.translation();

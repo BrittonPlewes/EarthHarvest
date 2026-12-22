@@ -1,5 +1,6 @@
 import { dance } from './dance';
 import { defend, takeAim } from './defend';
+import { escape } from './escape';
 import { fleeShip } from './fleeShip';
 import { followOrders } from './followOrders';
 import { glance } from './glance';
@@ -15,5 +16,5 @@ import type { Behavior } from './types';
 import { wander } from './wander';
 
 /** Register new behaviors here, and archetypes can use them by name. */
-export const BEHAVIORS = { wander, patrol, rally, graze, takeAim, defend, dance, greet, glance, stare, investigate, film, retreat, hideInShelter, fleeShip, followOrders } satisfies Record<string, Behavior>;
+export const BEHAVIORS = { wander, patrol, rally, graze, takeAim, defend, dance, greet, glance, stare, investigate, film, retreat, hideInShelter, fleeShip, followOrders, escape } satisfies Record<string, Behavior>;
 export type BehaviorId = keyof typeof BEHAVIORS;

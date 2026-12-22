@@ -112,7 +112,7 @@ describe('a night on the road', () => {
     const events = run(sim.level.mothership.secPerUnload * 1.5);
     expect(sim.quotaMet).toBe(true);
     expect(events.some((e) => e.type === 'mothership-left')).toBe(false);
-    expect(run(sim.level.mothership.secPerUnload * 1.5).filter((e) => e.type === 'mothership-left')).toEqual([{ type: 'mothership-left', next: sim.level.journey!.next }]);
+    expect(run(sim.level.mothership.secPerUnload * 1.5).filter((e) => e.type === 'mothership-left')).toEqual([{ type: 'mothership-left', next: sim.level.journey!.next, recalled: false }]);
     expect([sim.cargo.length, sim.departed, sim.docked]).toEqual([0, true, false]);
   });
 
@@ -175,7 +175,9 @@ describe('between nights', () => {
   it('the sign names the next place, also across lands', () => {
     expect(nightLevel(PROTOTYPE_LEVEL, 2).journey).toMatchObject({ place: 'Cactus Junction', next: 'The Playa' });
     expect(nightLevel(PROTOTYPE_LEVEL, 3).journey).toMatchObject({ place: 'The Playa', next: 'Harvest Valley' });
-    for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n + 1).place);
+    for (let n = 1; n < 30; n++) expect(nightLevel(PROTOTYPE_LEVEL, n).journey!.next).toBe(landFor(n === 9 ? 11 : n + 1).place);
+    // The mothership is on no road sign.
+    expect(nightLevel(PROTEST_LEVEL, 9).journey).toMatchObject({ next: 'Midtown', recalled: true });
   });
   it('extras are only paid for a night that was won', () => {
     expect(earnings(100, 100, true, 65).total).toBe(165);

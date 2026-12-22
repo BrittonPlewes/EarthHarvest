@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ORBIT } from '../config/orbit';
 import { SKY_BODIES, SKY_KEYS, VIEW } from '../config/view';
 import { clamp01, lerp } from '../core/math';
 import { hazeAmount, isTouchDevice } from './device';
@@ -43,15 +44,44 @@ export function createLighting(scene: THREE.Scene, glowShare = 1) {
   const glow = new THREE.Color();
   const a = new THREE.Color();
   const b = new THREE.Color();
+  const inSpace = new THREE.Vector3(...ORBIT.sunlight.from).normalize();
   const blend = (out: THREE.Color, from: number, to: number, f: number): THREE.Color =>
     out.copy(a.set(from)).lerp(b.set(to), f);
+
+  /** Puts the shadow area around what the camera looks at. */
+  const castShadows = (focus: THREE.Vector3): void => {
+    // Move the shadow area by whole shadow pixels, so shadow edges don't shimmer while flying.
+    right.crossVectors(THREE.Object3D.DEFAULT_UP, toLight).normalize();
+    up.crossVectors(toLight, right);
+    const pixel = (VIEW.shadowExtent * 2) / light.shadow.mapSize.x;
+    for (const axis of [right, up]) {
+      const gap = offset.subVectors(focus, anchor).dot(axis);
+      anchor.addScaledVector(axis, Math.round(gap / pixel) * pixel);
+    }
+    anchor.addScaledVector(toLight, offset.subVectors(focus, anchor).dot(toLight));
+    light.target.position.copy(anchor);
+    light.position.copy(anchor).addScaledVector(toLight, VIEW.shadowReach);
+  };
 
   return {
     /** The direction of whatever casts shadows right now, if anything does. */
     toLight: (): THREE.Vector3 | null => (light.intensity > 0 ? toLight : null),
-    /** `extraDistance` is how far the camera was moved back, which shouldn't add any haze. */
-    update(progress: number, ship: THREE.Vector3, extraDistance: number): void {
+    /** `extraDistance` is how far the camera was moved back, which shouldn't add any haze. In orbit there is no night and no air. */
+    update(progress: number, ship: THREE.Vector3, extraDistance: number, orbit = false): void {
       const focus = middle.copy(ship).add(ahead);
+      haze.mesh.visible = !orbit;
+      if (orbit) {
+        sky.set(ORBIT.space);
+        fog.near = 5000;
+        fog.far = 6000;
+        ambient.color.set(ORBIT.ambient.above);
+        ambient.groundColor.set(ORBIT.ambient.below);
+        ambient.intensity = ORBIT.ambient.intensity;
+        light.color.set(ORBIT.sunlight.color);
+        light.intensity = ORBIT.sunlight.intensity;
+        toLight.copy(inSpace);
+        return castShadows(focus);
+      }
       let i = 0;
       while (i < SKY_KEYS.length - 2 && progress > SKY_KEYS[i + 1]!.t) i++;
       const from = SKY_KEYS[i]!;
@@ -75,19 +105,7 @@ export function createLighting(scene: THREE.Scene, glowShare = 1) {
         blend(light.color, body.color[0], body.color[1], shine.high);
         toLight.copy(toward);
       });
-      if (light.intensity === 0) return; // twilight: nothing casts a shadow
-
-      // Move the shadow area by whole shadow pixels, so shadow edges don't shimmer while flying.
-      right.crossVectors(THREE.Object3D.DEFAULT_UP, toLight).normalize();
-      up.crossVectors(toLight, right);
-      const pixel = (VIEW.shadowExtent * 2) / light.shadow.mapSize.x;
-      for (const axis of [right, up]) {
-        const gap = offset.subVectors(focus, anchor).dot(axis);
-        anchor.addScaledVector(axis, Math.round(gap / pixel) * pixel);
-      }
-      anchor.addScaledVector(toLight, offset.subVectors(focus, anchor).dot(toLight));
-      light.target.position.copy(anchor);
-      light.position.copy(anchor).addScaledVector(toLight, VIEW.shadowReach);
+      if (light.intensity > 0) castShadows(focus); // at twilight, nothing casts a shadow
     },
   };
 }

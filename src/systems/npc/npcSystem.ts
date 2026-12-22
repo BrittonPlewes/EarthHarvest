@@ -1,6 +1,8 @@
 import { setGroundPhysics } from '../../physics/physics';
 import { bodyOf, getArchetype, NPC_BODY, type NpcArchetype } from '../../config/npcs';
 import { clamp, yawQuat, type Vec3 } from '../../core/math';
+import { AWARENESS } from '../../config/awareness';
+import { ESCAPE } from '../../config/containment';
 import type { Rng } from '../../core/rng';
 import type { NpcMode, PersonEntity } from '../../entities/liftable';
 import { stepAwareness } from './awareness';
@@ -23,6 +25,7 @@ function setMode(p: PersonEntity, mode: NpcMode): void {
 
 export function onNpcLifted(p: PersonEntity): void {
   setMode(p, 'lifted');
+  if (p.npc.escape) Object.assign(p.npc.escape, { stops: null, waiting: false });
   p.body.setEnabledRotations(true, true, true, true);
 }
 
@@ -96,10 +99,26 @@ function slowTumble(p: PersonEntity, { terrain }: NpcWorld, dt: number): void {
   p.body.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
 }
 
+const ESCAPING = ['escape'] as const;
+/** On board, nobody is surprised to see the ship. In a cell they are resigned to it, and once out most of them panic. */
+function settleNerves({ npc }: PersonEntity): void {
+  if (npc.contained) {
+    npc.awareness = 0;
+    npc.level = 'relaxed';
+  } else if (npc.awareness >= 1 || ESCAPE.calm[npc.archetype] === undefined) {
+    npc.awareness = 1;
+    npc.level = 'aware';
+  } else {
+    npc.awareness = AWARENESS.stages.curious;
+    npc.level = 'curious';
+  }
+}
+
 export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number): void {
   const { npc, body } = p;
   const archetype = getArchetype(npc.archetype);
-  stepAwareness(p, archetype, world, dt);
+  if (npc.contained || npc.escape) settleNerves(p);
+  else stepAwareness(p, archetype, world, dt);
   npc.shining = false;
   switch (npc.mode) {
     case 'lifted':
@@ -130,7 +149,7 @@ export function stepNpc(p: PersonEntity, world: NpcWorld, rng: Rng, dt: number):
         // Once they can breathe again, they want to get out of there.
         if (npc.sickSec === 0 && !npc.orders) npc.awareness = 1;
       } else {
-        for (const id of archetype.behaviors[npc.level]) {
+        for (const id of npc.escape && !npc.contained ? ESCAPING : archetype.behaviors[npc.level]) {
           if (BEHAVIORS[id]({ person: p, archetype, world, rng, dt })) break;
         }
       }

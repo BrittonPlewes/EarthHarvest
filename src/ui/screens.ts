@@ -1,4 +1,5 @@
 import { DISGUISE_IDS, DISGUISES, type DisguiseId } from '../config/disguises';
+import { ESCAPE } from '../config/containment';
 import { FINDS } from '../config/finds';
 import { EXTRA_IDS, EXTRAS, type ExtraId, UPGRADE_IDS, UPGRADES, type UpgradeId } from '../config/progression';
 import { isDone } from '../systems/requests';
@@ -51,6 +52,12 @@ const CONTROLS = `
   </ul>`;
 const HOW_TO_PLAY = `${CONTROLS}
   <p class="hint">Stay still while lifting, or you'll drop them. People who panic will hide and call the police. Stay out of the light: you're much harder to spot in the dark.</p>`;
+
+/** The orders when the cells on board are giving way. */
+const leakOrders = (total: number, needed: number): string => `<p class="whisper">You came back. Good. Hurry.</p>
+  <p>The hive has a leak. The cells that hold our <em>${total} earthlings</em> are failing, one after another.</p>
+  <p>They run for the airlocks. They believe they will be free behind those doors. There is only the dark, and a long view of the blue world.</p>
+  <p>Lift them, and return <em>at least ${needed}</em> to the core in the middle. <em>+${ESCAPE.extraCredits} credits</em> for each one more. The hive does not like to waste earthlings.</p>`;
 
 /** Title, result and shop screens, shown over the game. */
 export function createScreens(root: HTMLElement) {
@@ -143,14 +150,37 @@ export function createScreens(root: HTMLElement) {
       });
       root.querySelector('.card')!.append(again);
     },
-    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean }, go: () => void, race: () => void): void {
+    result(sim: GameSim, earned: Earnings, next: { place: string; newLand: string | null; saved: boolean; recalled: boolean }, go: () => void, race: () => void): void {
       const count = (kind: string): number => sim.delivered.filter((c) => c.kind === kind).length;
       const animals = count('animal');
       const won = sim.status === 'won';
       const lostAboard = sim.cargo.length;
       const { journey } = sim.level;
+      const leak = sim.containment;
       const good = sim.leftByRoad ? `You slip away down the road to ${journey?.next ?? 'the next town'}.` : `You met the quota, but dawn caught you. Follow the road out in time for ${CREDITS.departure} extra credits.`;
       const short = sim.briefed ? `You were ${sim.level.quota - sim.deliveredValue} points short of the quota.` : 'You never found the mothership. Follow the pulses back to where they come from.';
+      const ways = {
+        go: { button: next.recalled ? 'Return to the mothership' : `Descend to ${next.place}`, action: go },
+        race: { button: `Race to ${next.place}`, action: race, other: { button: 'Skip the race', action: go } },
+        again: { button: 'Try again', action: go },
+      };
+      if (leak) {
+        const gone = `${leak.lost} ${leak.lost === 1 ? 'earthling is' : 'earthlings are'} out there, enjoying the view.`;
+        return show({
+          title: won ? 'The leak is sealed' : 'They got away',
+          bodyHtml: `
+            <p>${won ? `${leak.returned} of ${leak.total} are back where they belong. ${leak.lost ? gone : 'Not one got away. The hive is impressed.'}` : `The hive wanted ${leak.needed} of them back. ${gone}`}</p>
+            <dl>
+              <div><dt>Returned</dt><dd>${leak.returned} / ${leak.needed}</dd></div>
+              ${animals ? `<div><dt>Animals</dt><dd>${animals}</dd></div>` : ''}
+              <div><dt>Lost in space</dt><dd>${leak.lost}</dd></div>
+            </dl>
+            <p class="earned"><b class="credits">+${earned.total} credits</b>${earned.extra ? `<span>including ${earned.extra} for bringing back more than the hive asked</span>` : won ? '' : '<span>a quarter of the usual pay</span>'}</p>
+            ${won ? '' : '<p class="hint">Watch the airlocks: once somebody is in one, you have a few seconds before it opens. Unload often, a full hold is slow.</p>'}
+            ${next.saved ? '' : '<p class="hint">Your browser is blocking saves, so progress is lost when you close the game.</p>'}`,
+          ...(won ? ways.go : ways.again),
+        });
+      }
       show({
         title: won ? `${sim.level.name} survived` : sim.shotDown ? 'Shot down' : 'The sun is up',
         bodyHtml: `
@@ -167,9 +197,9 @@ export function createScreens(root: HTMLElement) {
           }</p>
           ${sim.finds.map((id) => `<p class="new-land">You brought home a ${FINDS[id].name.toLowerCase()}. The workshop can use that.</p>`).join('')}
           ${lostAboard ? `<p class="hint">${lostAboard} still in your hold didn't count.${won || sim.shotDown ? '' : ' Unload before dawn.'}</p>` : ''}
-          ${next.newLand ? `<p class="new-land">New hunting ground: <b>${next.newLand}</b></p>` : ''}
+          ${won && next.recalled ? '<p class="new-land">The hive calls you back on board. <b>Something is loose.</b></p>' : next.newLand ? `<p class="new-land">New hunting ground: <b>${next.newLand}</b></p>` : ''}
           <p class="hint">${earned.total > 0 ? 'Spend your credits in the workshop on the mothership.' : ''}${next.saved ? '' : ' Your browser is blocking saves, so progress is lost when you close the game.'}</p>`,
-        ...(won ? { button: `Race to ${next.place}`, action: race, other: { button: 'Skip the race', action: go } } : { button: 'Try again', action: go }),
+        ...(won ? (next.recalled ? ways.go : ways.race) : ways.again),
       });
     },
     /** The end of the race between two nights. */
@@ -188,7 +218,7 @@ export function createScreens(root: HTMLElement) {
       });
     },
     /** The orders for this night, with the way into the workshop. `purchase` returns the progress after buying, or null if that wasn't possible. */
-    shop(start: Progress, { level, requests }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
+    shop(start: Progress, { level, requests, containment: leak }: GameSim, purchase: (id: ItemId) => Progress | null, go: () => void): void {
       let progress = start;
       const row = (id: UpgradeId): string => {
         const u = UPGRADES[id];
@@ -244,10 +274,10 @@ export function createScreens(root: HTMLElement) {
           title: 'The hive speaks',
           bodyHtml: `
             <div class="orders hive">
-              <p class="whisper">You have found us. Good.</p>
+              ${leak ? leakOrders(leak.total, leak.needed) : `<p class="whisper">You have found us. Good.</p>
               <p>The hive hungers. Collect <em>${level.quota} units</em> of earthlings, their domesticated animals and their belongings, and return them to us here.</p>
               ${requests.map(({ def, count }) => `<p>${def.story}. <em>${count > 1 ? `${count} ${def.wants}` : def.wants[0]!.toUpperCase() + def.wants.slice(1)}. +${def.credits} credits</em></p>`).join('')}
-              <p>Then follow the black ribbon to the place they call ${level.journey?.next ?? 'the next place'}. Do not let the sun find you.</p>
+              <p>Then follow the black ribbon to the place they call ${level.journey?.next ?? 'the next place'}. Do not let the sun find you.</p>`}
             </div>`,
           button: 'Obey',
           action: go,

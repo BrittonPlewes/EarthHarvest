@@ -11,8 +11,8 @@ import { DEPART } from '../config/view';
 const CYAN = 0x6be3ff;
 const LIGHTS = 18;
 
-/** The mothership, parked behind its drop-off circle so it never hides the player. */
-export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['mothership'], terrain: Terrain) {
+/** The mothership, parked behind its drop-off circle so it never hides the player. On board there is only the circle. */
+export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['mothership'], terrain: Terrain, inside = false) {
   const ground = terrain.heightAt(dock.x, dock.z);
   const hull = new THREE.Group();
   const body = new THREE.Mesh(
@@ -56,7 +56,7 @@ export function createMothershipView(scene: THREE.Object3D, dock: LevelConfig['m
       if (sim.departed && leftAt < 0) leftAt = time;
       // Taking off: a moment's hum, then it shoots up and out of sight.
       const gone = leftAt < 0 ? 0 : Math.min(1, (time - leftAt) / DEPART.sec);
-      hull.visible = !hidden && gone < 1;
+      hull.visible = !inside && !hidden && gone < 1;
       ring.visible = column.visible = !hidden && gone < 0.3;
       const climb = gone < 0.25 ? 0 : ((gone - 0.25) / 0.75) ** 2.2 * DEPART.climb;
       const shake = gone > 0 && gone < 0.25 ? Math.sin(time * 60) * 0.15 : 0;

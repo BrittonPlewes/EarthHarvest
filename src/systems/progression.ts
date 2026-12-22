@@ -109,8 +109,16 @@ export function landFor(night: number): { level: LevelConfig; isNew: boolean; pl
   return { level, isNew: night > 1 && night === fromNight && !returns, place: places[(night - fromNight) % places.length]! };
 }
 
+/** The place where the road leads by the given night. Nights on board the mothership aren't on any map. */
+export function roadPlaceFor(night: number): string {
+  let n = night;
+  while (landFor(n).level.containment) n++;
+  return landFor(n).place;
+}
+
 /** The level for a given night: a higher quota, and police that respond sooner and in greater numbers. */
 export function nightLevel(base: LevelConfig, night: number): LevelConfig {
+  if (base.containment) return { ...base, name: `Night ${night}` };
   const n = night - 1;
   const factor = Math.max(NIGHTS.minHeatFactor, NIGHTS.heatFactor ** n);
   const { fromNight, chance } = NIGHTS.meteorites;
@@ -119,7 +127,7 @@ export function nightLevel(base: LevelConfig, night: number): LevelConfig {
   return {
     ...base,
     name: `Night ${night}`,
-    journey: { place: landFor(night).place, next: landFor(night + 1).place, miles: milesAfter(night), requests: NIGHTS.requests.filter((from) => night >= from).length },
+    journey: { place: landFor(night).place, next: roadPlaceFor(night + 1), recalled: landFor(night + 1).level.containment !== undefined, miles: milesAfter(night), requests: NIGHTS.requests.filter((from) => night >= from).length },
     specials: {
       ...base.specials,
       ...(night >= fromNight && { meteoriteChance: chance }),

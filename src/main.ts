@@ -157,7 +157,8 @@ async function start(): Promise<void> {
     document.body.classList.remove('in-intro');
     playNight();
     renderer.arrive(sim);
-    if (!renderer.arriving) return;
+    // On board the mothership there is no road to come in by.
+    if (!renderer.arriving) return fadeIn(INTRO.space);
     playing = canHurry = false;
     arriving = true;
     hud.setVisible(false);
@@ -166,11 +167,11 @@ async function start(): Promise<void> {
     playing = false;
     hud.setVisible(false);
     const won = sim.status === 'won';
-    const earned = earnings(sim.deliveredValue, sim.level.quota, won, won ? sim.extraCredits : 0);
+    const earned = earnings(sim.deliveredValue, sim.containment ? sim.deliveredValue : sim.level.quota, won, won ? sim.extraCredits : 0);
     // Saved right away, so closing the game on the result screen loses nothing.
     keep(afterNight(progress, earned, won, sim.finds));
     const { level, isNew, place } = landOf(progress.night);
-    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave }, won ? enterNight : playNight, playRace);
+    screens.result(sim, earned, { place, newLand: won && isNew ? level.name : null, saved: canSave, recalled: level.containment !== undefined }, won ? enterNight : playNight, playRace);
   };
   /** The road to the night that comes next. Whatever happens there, that night is safe already. */
   const playRace = (): void => {
@@ -215,13 +216,15 @@ async function start(): Promise<void> {
     });
   };
   // `?race` goes straight to the race before the night, for trying it out.
-  if (params.has('race')) playRace();
+  if (params.has('race') && !landOf(progress.night).level.containment) playRace();
   else {
     // The opening picture stays behind the first card.
     renderer.setIntro(true);
     document.body.classList.add('in-intro');
     // Descend sends the saucer down to the Earth first; the night comes when it gets there.
     const descend = (): void => {
+      // Nothing to dive to if the night is up here.
+      if (landOf(progress.night).level.containment) return enterNight();
       audio.dive();
       renderer.descendIntro();
     };

@@ -9,19 +9,23 @@ import type { GameSim } from '../core/sim';
 import type { Bearing } from '../render/bearing';
 import { brightness, clockLabel } from '../systems/dayClock';
 import { isActive } from '../systems/vehicles';
+import { toSpare } from '../systems/containment';
 import { cargoMass, nextCrate } from '../systems/payload';
 
 const TOAST_MS = 2200;
 /** How long a word from the hive stays up. */
 const ALERT_MS = 3400;
 const TITLE_MS = 4500;
+/** Turns the bar red once only this many more may get away on board. */
+const LOW_SPARE = 5;
+const ARROW_GAP = 48;
 const ARROW_MARGIN = 56;
 /** Keeps the arrow below the panels along the top. */
 const ARROW_MARGIN_TOP = 176;
 /** Keeps it above the messages at the bottom, and above the thumb controls on an upright phone. */
 const ARROW_MARGIN_BOTTOM = { normal: 150, uprightPhone: 300 };
 /** Events that are bad news for the player. */
-const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'filmed', 'disguise-refused', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down']);
+const BAD: ReadonlySet<SimEvent['type']> = new Set(['dropped', 'hold-full', 'too-heavy', 'hid', 'called', 'fbi-called', 'filmed', 'disguise-refused', 'pursuer-arrived', 'spotted', 'militia-rallying', 'militia-formed', 'shot-down', 'cell-failed', 'airlock-cycling', 'escaped']);
 
 /** What gave the ship away. */
 const GAVE_AWAY: Readonly<Record<Exclude<DisguiseBreak, 'skeptic'>, string | null>> = {
@@ -71,6 +75,12 @@ export function alertFor(e: SimEvent): string | null {
       return 'No machine, no hunters. The hive approves.';
     case 'lost-them':
       return 'They have lost you. Good.';
+    case 'cell-failed':
+      return e.left === 0 ? 'The last cell has failed. All of them are loose.' : `A cell has failed. ${e.left === 1 ? 'One more still holds.' : `${e.left} more still hold.`}`;
+    case 'escaped':
+      return e.first ? 'They opened the door. There is no air behind it. Bring us the others.' : null;
+    case 'quota-met':
+      return e.aboard ? 'Enough of them are back. The hive will reward you for the rest.' : null;
     default:
       return null;
   }
@@ -83,7 +93,7 @@ function messageFor(e: SimEvent): string | null {
     case 'captured':
       return `${e.name} aboard`;
     case 'hold-full':
-      return 'No room aboard. Unload at the mothership';
+      return 'No room aboard. Unload first';
     case 'too-heavy':
       return `${e.name} is too heavy to keep. Let go to drop it`;
     case 'tank-burst':
@@ -114,6 +124,12 @@ function messageFor(e: SimEvent): string | null {
       return `Request done: ${e.label.toLowerCase()}, +${e.credits} credits`;
     case 'exit-closed':
       return e.briefed ? 'The road is closed until you meet the quota' : 'The road is closed. Find the mothership first';
+    case 'cell-failed':
+      return 'Another cell has failed';
+    case 'airlock-cycling':
+      return "They're in an airlock! Get them before it opens";
+    case 'escaped':
+      return e.people > 0 ? `${e.people} drifted off into space` : 'An animal drifted off into space';
     case 'called':
       return `${e.name} called the police`;
     case 'filmed':
@@ -155,24 +171,27 @@ function messageFor(e: SimEvent): string | null {
 export function createHud(root: HTMLElement) {
   root.innerHTML = `
     <div class="panel stats">
-      <div class="row"><span>Quota</span><b data-id="quota"></b></div>
+      <div class="row"><span data-id="goal">Quota</span><b data-id="quota"></b></div>
       <div class="bar"><i data-id="quotaBar"></i></div>
       <div class="row"><span>Hold</span><b data-id="hold"></b></div>
       <div class="bar hold"><i data-id="holdBar"></i></div>
       <div class="row" data-id="crates" hidden><span>Drop <kbd>X</kbd></span><b data-id="crateCount"></b></div>
       <div data-id="disguise" hidden><div class="row"><span><span data-id="disguiseName"></span> <kbd>C</kbd></span><b data-id="disguiseState"></b></div>
       <div class="bar disguise"><i data-id="disguiseBar"></i></div></div>
-      <div class="row"><span>Hull</span><b data-id="hull"></b></div>
-      <div class="bar hull"><i data-id="hullBar"></i></div>
+      <div class="row on-ground"><span>Hull</span><b data-id="hull"></b></div>
+      <div class="bar hull on-ground"><i data-id="hullBar"></i></div>
       <ul class="requests" data-id="requests" hidden></ul>
     </div>
     <div class="panel clock">
       <div class="row"><span data-id="nightName"></span><b data-id="clock"></b></div>
-      <div class="night"><i data-id="sun"></i></div>
-      <div class="row heat"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
+      <div class="row on-board"><span>On board</span><b data-id="aboard"></b></div>
+      <div class="row on-board"><span>Lost</span><b data-id="lost"></b></div>
+      <div class="bar hull on-board"><i data-id="spareBar"></i></div>
+      <div class="night on-ground"><i data-id="sun"></i></div>
+      <div class="row heat on-ground"><span>Police</span><span class="dots" data-id="dots" role="img"></span></div>
       <div class="row heat militia" data-id="militia" hidden><span>Militia</span><span class="dots" data-id="militiaDots" role="img"></span></div>
       <div class="row heat fbi" data-id="fbi" hidden><span>FBI</span><span class="dots" data-id="fbiDots" role="img"></span></div>
-      <div class="row heat"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
+      <div class="row heat on-ground"><span>Visibility</span><div class="bar seen"><i data-id="seenBar"></i></div></div>
       <button type="button" class="row sound" data-id="sound"><span>Sound <kbd class="keys-only">M</kbd></span><b>On</b></button>
       <button type="button" class="row sound" data-id="music"><span>Music <kbd class="keys-only">N</kbd></span><b>On</b></button>
     </div>
@@ -189,6 +208,10 @@ export function createHud(root: HTMLElement) {
     return found;
   };
   const ui = {
+    goal: el('goal'),
+    aboard: el('aboard'),
+    lost: el('lost'),
+    spareBar: el('spareBar'),
     quota: el('quota'),
     quotaBar: el('quotaBar'),
     hold: el('hold'),
@@ -224,6 +247,7 @@ export function createHud(root: HTMLElement) {
   };
   let requestList = '';
   const arrowText = ui.arrow.querySelector<HTMLElement>('span')!;
+  const exitText = ui.exit.querySelector<HTMLElement>('span')!;
 
   // Touching the page only when text changes keeps the HUD cheap.
   const text = (node: HTMLElement, value: string): void => {
@@ -233,7 +257,7 @@ export function createHud(root: HTMLElement) {
     node.style.transform = `scaleX(${Math.min(1, amount).toFixed(3)})`;
   };
   /** Places the arrow at the edge of the screen, pointing at something out of view. */
-  const pointAt = (arrow: HTMLElement, { visible, angle }: Bearing): void => {
+  const pointAt = (arrow: HTMLElement, { visible, angle }: Bearing, lower = 0): void => {
     arrow.hidden = visible;
     if (visible) return;
     const cx = window.innerWidth / 2;
@@ -243,7 +267,7 @@ export function createHud(root: HTMLElement) {
     const upright = document.body.classList.contains('touch') && window.innerWidth < 640;
     const marginY = dy < 0 ? ARROW_MARGIN_TOP : ARROW_MARGIN_BOTTOM[upright ? 'uprightPhone' : 'normal'];
     const k = Math.min((cx - ARROW_MARGIN) / Math.max(Math.abs(dx), 1e-6), (cy - marginY) / Math.max(Math.abs(dy), 1e-6));
-    arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px)`;
+    arrow.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k + lower}px)`;
     arrow.querySelector<HTMLElement>('i')!.style.transform = `rotate(${angle}rad)`;
   };
   let toastTimer = 0;
@@ -261,7 +285,8 @@ export function createHud(root: HTMLElement) {
     notify(events: readonly SimEvent[]): void {
       for (const e of events) {
         if (e.type === 'arrived') showTitle(e.place);
-        if (e.type === 'mothership-left') showTitle(e.next ? `Onward to ${e.next}` : 'Onward', 'We are fed. Go. We will find you.', 'Follow the pulse beyond the road');
+        if (e.type === 'mothership-left' && e.recalled) showTitle('Come back to us', 'Something is loose in our halls. We need you.', 'Follow the pulse beyond the road');
+        else if (e.type === 'mothership-left') showTitle(e.next ? `Onward to ${e.next}` : 'Onward', 'We are fed. Go. We will find you.', 'Follow the pulse beyond the road');
         if (e.type === 'orders') ui.arrival.classList.remove('show');
         if (e.type === 'ship-hit') {
           ui.hurt.animate([{ opacity: 0.9 }, { opacity: 0 }], 350);
@@ -292,13 +317,23 @@ export function createHud(root: HTMLElement) {
     },
 
     update(sim: GameSim, bearingTo: (p: Vec3) => Bearing): void {
-      text(ui.quota, sim.briefed ? `${sim.deliveredValue} / ${sim.level.quota}` : '? ? ?');
+      const leak = sim.containment;
+      root.classList.toggle('aboard', leak !== null);
+      text(ui.goal, leak ? 'Returned' : 'Quota');
+      if (leak) {
+        const spare = Math.max(0, toSpare(leak));
+        text(ui.quota, `${leak.returned} / ${leak.needed}`);
+        text(ui.aboard, `${leak.total - leak.returned - leak.lost - sim.cargo.filter((c) => c.earthling).length}`);
+        text(ui.lost, `${leak.lost} / ${leak.total - leak.needed}`);
+        fill(ui.spareBar, spare / (leak.total - leak.needed));
+        ui.spareBar.classList.toggle('low', spare <= LOW_SPARE);
+      } else text(ui.quota, sim.briefed ? `${sim.deliveredValue} / ${sim.level.quota}` : '? ? ?');
       ui.requests.hidden = !sim.briefed || sim.requests.length === 0;
       if (!ui.requests.hidden) {
         const list = sim.requests.map((r) => `<li${isDone(r) ? ' class="done"' : ''}><span>${r.def.label}</span><b>${isDone(r) ? '✓' : `${r.have}/${r.count}`}</b></li>`).join('');
         if (list !== requestList) ui.requests.innerHTML = requestList = list;
       }
-      fill(ui.quotaBar, sim.deliveredValue / sim.level.quota);
+      fill(ui.quotaBar, leak ? leak.returned / leak.needed : sim.deliveredValue / sim.level.quota);
       text(ui.hold, `${cargoMass(sim.cargo)} / ${sim.ship.stats.capacityKg} kg`);
       fill(ui.holdBar, sim.load);
       const next = sim.cargo[nextCrate(sim.cargo)];
@@ -339,7 +374,7 @@ export function createHud(root: HTMLElement) {
       fill(ui.seenBar, exposure);
       ui.seenBar.classList.toggle('lit', exposure - brightness(sim.progress) > LIT_UP);
       text(ui.nightName, sim.level.name);
-      text(ui.clock, clockLabel(sim.progress));
+      text(ui.clock, leak ? 'In orbit' : clockLabel(sim.progress));
       ui.sun.style.left = `${(sim.progress * 100).toFixed(1)}%`;
 
       const { beam } = sim;
@@ -356,7 +391,18 @@ export function createHud(root: HTMLElement) {
       if (wanted) pointAt(ui.arrow, bearingTo({ x, y: sim.terrain.heightAt(x, z), z }));
       else ui.arrow.hidden = true;
       const exit = sim.layout.journey?.exit;
-      if (exit && sim.quotaMet) pointAt(ui.exit, bearingTo({ x: exit.x, y: sim.terrain.heightAt(exit.x, exit.z), z: exit.z }));
+      // On board, it shows the way to the airlock that opens first, if that is out of view.
+      const urgent = leak?.airlocks.reduce<{ x: number; z: number; cycleSec: number } | null>((first, { x: ax, z: az, cycleSec }) => (cycleSec !== null && cycleSec < (first?.cycleSec ?? Infinity) ? { x: ax, z: az, cycleSec } : first), null);
+      ui.exit.classList.toggle('alarm', leak !== null);
+      text(exitText, urgent ? `Airlock ${Math.ceil(urgent.cycleSec)}` : 'Way out');
+      text(arrowText, leak ? 'Core' : 'Mothership');
+      if (urgent) {
+        const way = bearingTo({ x: urgent.x, y: 0, z: urgent.z });
+        // Below the other arrow if both point about the same way.
+        const same = !ui.arrow.hidden && Math.cos(way.angle - bearingTo({ x, y: 0, z }).angle) > 0.85;
+        pointAt(ui.exit, way, same ? ARROW_GAP : 0);
+      }
+      else if (exit && sim.quotaMet) pointAt(ui.exit, bearingTo({ x: exit.x, y: sim.terrain.heightAt(exit.x, exit.z), z: exit.z }));
       else ui.exit.hidden = true;
       arrowText.style.opacity = sim.load > 0.6 ? '1' : '0.75';
       ui.arrow.classList.toggle('urgent', sim.load > 0.6);

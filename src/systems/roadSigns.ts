@@ -2,7 +2,7 @@ import { milesAfter } from '../config/journey';
 import { RACE, ROAD_SIGNS } from '../config/race';
 import { createRng } from '../core/rng';
 import type { RaceObstacle } from '../world/raceRoad';
-import { landFor } from './progression';
+import { landFor, roadPlaceFor } from './progression';
 
 export type RoadSign =
   /** Places ahead, nearest first. */
@@ -25,11 +25,14 @@ export function planSigns(obstacles: readonly RaceObstacle[], night: number, see
     towns = !towns;
     if (!asTowns && services.length > 0) return { style: 'service', lines: services.splice(rng.int(0, services.length - 1), 1)[0]! };
     let miles = Math.max(1, Math.round(milesAfter(Math.max(1, night - 1)) * (1 - s / RACE.length)));
+    // Nights on board the mothership aren't stops along the road.
+    const ahead3: number[] = [];
+    for (let n = night; ahead3.length < 3; n++) if (!landFor(n).level.containment) ahead3.push(n);
     return {
       style: 'towns',
-      towns: [0, 1, 2].map((ahead) => {
-        if (ahead > 0) miles += milesAfter(night + ahead - 1);
-        return { name: landFor(night + ahead).place, miles };
+      towns: ahead3.map((stop, ahead) => {
+        if (ahead > 0) miles += milesAfter(stop - 1);
+        return { name: roadPlaceFor(stop), miles };
       }),
     };
   });

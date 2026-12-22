@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getArchetype, HAIR_COLORS, SKIN_TONES, type Gear, type HairStyle, type Headwear } from '../config/npcs';
 import { dist2d } from '../core/math';
-import { isReachable, type Liftable, type PersonEntity } from '../entities/liftable';
+import { type Liftable, type PersonEntity } from '../entities/liftable';
 import { drawn, instanced } from './geometry';
 import { interpolate } from './interpolate';
 import { glares, lightBeams } from './lightBeams';
@@ -212,7 +212,7 @@ export function createPeopleView(scene: THREE.Object3D, capacity: number) {
       for (const m of all) m.count = 0;
       beams.count = aimed.count = glare.count = 0;
       for (const p of items) {
-        if (p.kind !== 'person' || !isReachable(p) || !view.sees(p.pos, p.npc.shining ? SHINE_REACH : 1.5, 2)) continue;
+        if (p.kind !== 'person' || p.npc.mode === 'hidden' || !view.sees(p.pos, p.npc.shining ? SHINE_REACH : 1.5, 2)) continue;
         const { species, watch } = getArchetype(p.npc.archetype);
         if (species) continue; // drawn by the animals view
         interpolate(p, alpha, pos, rot);

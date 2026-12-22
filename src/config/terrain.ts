@@ -28,6 +28,9 @@ export const VALLEY_LAND: LandForm = {
 /** Nearly flat, as cities are. */
 export const CITY_LAND: LandForm = { hills: { height: 2.6, spacing: 120 }, bumps: { height: 0, spacing: 26 } };
 
+/** The floor of the mothership: perfectly level. */
+export const DECK_LAND: LandForm = { hills: { height: 0, spacing: 120 }, bumps: { height: 0, spacing: 26 } };
+
 /** How one piece of rock is shaped. Shares are of the radius, which is the widest reach of the foot. */
 export interface RockForm {
   /** Width across, as a share of the length. */

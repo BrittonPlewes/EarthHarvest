@@ -39,7 +39,8 @@ interface Rising {
 export function createUnloadView(scene: THREE.Object3D, sim: GameSim, terrain: Terrain) {
   const dock = sim.level.mothership;
   const hull = hullSpot(dock);
-  const belly = new THREE.Vector3(hull.x, terrain.heightAt(dock.x, dock.z) + 17 - UNLOAD.belly, hull.z);
+  // On board they go down into the core instead.
+  const belly = sim.containment ? new THREE.Vector3(dock.x, 0.2, dock.z) : new THREE.Vector3(hull.x, terrain.heightAt(dock.x, dock.z) + 17 - UNLOAD.belly, hull.z);
 
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: UNLOAD.glow, emissiveIntensity: 0.7, transparent: true });
   const meshes = Object.fromEntries(

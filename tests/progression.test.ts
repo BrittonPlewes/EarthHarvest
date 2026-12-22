@@ -65,17 +65,17 @@ describe('upgrades', () => {
 });
 
 describe('lands', () => {
-  it('start in the desert, then move on to the countryside, and then to the city for good', () => {
+  it('start in the desert, then move on to the countryside, then to the city, and then back on board', () => {
     // Three nights in each land, the last of them a special one.
     expect([1, 2, 3].map((n) => landFor(n).level.biome)).toEqual(['desert', 'desert', 'desert']);
     expect([1, 2, 3].map((n) => landFor(n).level.festival !== undefined)).toEqual([false, false, true]);
     expect([4, 5, 6].map((n) => landFor(n).level.biome)).toEqual(['rural', 'rural', 'rural']);
     expect([4, 5, 6].map((n) => landFor(n).level.rodeo !== undefined)).toEqual([false, false, true]);
-    expect([7, 8, 9, 10, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban', 'urban', 'urban']);
+    expect([7, 8, 9, 10, 11, 40].map((n) => landFor(n).level.biome)).toEqual(['urban', 'urban', 'urban', 'orbit', 'urban', 'urban']);
     expect([7, 8, 9, 10, 11].map((n) => landFor(n).level.city?.protest !== undefined)).toEqual([false, false, true, false, false]);
-    // Back to the city after the protest isn't news.
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false, true, false]);
-    expect([7, 8, 9, 10, 11].map((n) => landFor(n).place)).toEqual(['Neon Heights', 'Downtown Glimmer', 'Civic Center', 'Midtown', 'Bright Harbor']);
+    // Back to the city after the leak isn't news.
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => landFor(n).isNew)).toEqual([false, false, true, true, false, true, true, false, true, true, false]);
+    expect([7, 8, 9, 10, 11, 12].map((n) => landFor(n).place)).toEqual(['Neon Heights', 'Downtown Glimmer', 'Civic Center', 'The mothership', 'Midtown', 'Bright Harbor']);
   });
 });
 

@@ -29,8 +29,12 @@ export type SimEvent =
   | { type: 'orders' }
   | { type: 'request-done'; label: string; credits: number }
   | { type: 'exit-closed'; briefed: boolean }
-  | { type: 'quota-met' }
-  | { type: 'mothership-left'; next: string }
+  | { type: 'quota-met'; aboard: boolean }
+  | { type: 'mothership-left'; next: string; recalled: boolean }
+  /** On board: a cell's field gave way, somebody got into an airlock, and it opened. */
+  | { type: 'cell-failed'; left: number }
+  | { type: 'airlock-cycling' }
+  | { type: 'escaped'; people: number; animals: number; first: boolean }
   | { type: 'called'; name: string }
   | { type: 'filmed'; name: string }
   | { type: 'disguise-on'; name: string }

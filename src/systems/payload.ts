@@ -7,6 +7,8 @@ export interface CargoItem {
   kind: 'person' | 'animal' | 'prop';
   massKg: number;
   value: number;
+  /** A person, or an animal with a person on its back. */
+  earthling?: boolean;
   /** Set for crates, which can be dropped again. */
   prop?: PropId;
 }

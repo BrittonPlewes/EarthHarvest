@@ -10,10 +10,12 @@ import { alertFor } from '../ui/hud';
 import { playAnimal, playGasp, playScream, playYelp } from './creatures';
 import { tuning, type SoundEngine } from './engine';
 import { createBeamDrone, createCrickets, createHum, createLiftWhistle, createWind, playCapture, playDrop } from './voices';
-import { CITY, DESERT, MUSIC, OPENING, RACE_PIECE, VALLEY, type Piece } from '../config/music';
+import { ABOARD, CITY, DESERT, MUSIC, OPENING, RACE_PIECE, VALLEY, type Piece } from '../config/music';
 import { INTRO } from '../config/intro';
 import type { Biome } from '../config/level';
 import { createCountryNight } from './country';
+import { createAboard, playAirlock, playAirlockWarning, playFieldFails } from './aboard';
+import { toSpare } from '../systems/containment';
 import { createCityNight } from './cityNight';
 import { createCrowd, createRally, createStage } from './festival';
 import { glide } from './nodes';
@@ -30,6 +32,7 @@ type Parts = {
   breeze: ReturnType<typeof createWind>;
   country: ReturnType<typeof createCountryNight>;
   city: ReturnType<typeof createCityNight>;
+  aboard: ReturnType<typeof createAboard>;
   sirens: Array<ReturnType<typeof createSiren>>;
   /** The festival's stage, and how far the night's music steps back for it. */
   stage: ReturnType<typeof createStage>;
@@ -44,7 +47,7 @@ type Parts = {
 };
 
 /** Each land's music. */
-const PIECES: Record<Biome, Piece> = { desert: DESERT, rural: VALLEY, urban: CITY };
+const PIECES: Record<Biome, Piece> = { desert: DESERT, rural: VALLEY, urban: CITY, orbit: ABOARD };
 
 /** Turns what happens in the game into sound. Only reads the simulation; it never changes it. */
 export function createGameAudio(engine: SoundEngine) {
@@ -63,6 +66,7 @@ export function createGameAudio(engine: SoundEngine) {
       breeze: createWind(ctx, air, 'breeze'),
       country: createCountryNight(ctx, air),
       city: createCityNight(ctx, air),
+      aboard: createAboard(ctx, air),
       sirens: [],
       stage: createStage(ctx, engine.music!),
       crowd: createCrowd(ctx, air),
@@ -141,6 +145,9 @@ export function createGameAudio(engine: SoundEngine) {
   /** Chased while pursuers can see the ship; noticed while heat is up or people nearby are suspicious. */
   const intensityOf = (sim: GameSim): Intensity => {
     const ship = sim.ship.pos;
+    // On board, what counts is who is loose, and whether an airlock is about to open.
+    const leak = sim.containment;
+    if (leak) return leak.airlocks.some((a) => a.cycleSec !== null) || toSpare(leak) <= MUSIC.fewToSpare ? 2 : leak.cells.some((c) => c.open) ? 1 : 0;
     if (sim.pursuit.pursuers.some((p) => isActive(p) && p.sees && getPursuer(p.def).force !== 'nobody')) return 2;
     if (sim.pursuit.heat >= MUSIC.noticedHeat) return 1;
     const watched = sim.items.some(
@@ -250,6 +257,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.breeze.set(false);
       parts.country.set(false, 0);
       parts.city.set(false);
+      parts.aboard.set(false);
     },
     /** A night, `active` while it is being played (not while a card is up). */
     night(sim: GameSim, active: boolean): void {
@@ -267,11 +275,12 @@ export function createGameAudio(engine: SoundEngine) {
       }
       parts.lift.set(active && beam.phase === 'lifting' && !beam.blocked && t !== null, height, beam.stability);
       const land = sim.level.biome;
-      parts.wind.set(land !== 'rural');
+      parts.wind.set(land === 'desert' || land === 'urban');
       parts.breeze.set(land === 'rural');
       parts.country.set(land === 'rural', sim.progress);
       parts.city.set(land === 'urban');
-      parts.crickets.set(land !== 'urban', sim.progress);
+      parts.aboard.set(land === 'orbit', sim.containment?.cells.some((c) => c.open) ?? false);
+      parts.crickets.set(land !== 'urban' && land !== 'orbit', sim.progress);
       // A festival's stage plays on, and the night's music steps back as the ship comes close.
       const stage = stageOf(sim);
       if (stage) {
@@ -330,6 +339,7 @@ export function createGameAudio(engine: SoundEngine) {
       parts.breeze.set(false);
       parts.country.set(false, 1);
       parts.city.set(false);
+      parts.aboard.set(false);
     },
     /** A card is up: the engine sounds stop and the air carries on more quietly. */
     pause(): void {
@@ -379,6 +389,15 @@ export function createGameAudio(engine: SoundEngine) {
           case 'quota-met':
             duck(ctx, 1.2, 0.4);
             if (engine.music) playQuota(ctx, engine.music);
+            break;
+          case 'cell-failed':
+            playFieldFails(ctx, fx);
+            break;
+          case 'airlock-cycling':
+            playAirlockWarning(ctx, fx);
+            break;
+          case 'escaped':
+            playAirlock(ctx, fx);
             break;
           case 'request-done':
             duck(ctx, 0.8, 0.5);

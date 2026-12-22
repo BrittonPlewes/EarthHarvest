@@ -280,6 +280,18 @@ button {
   color: var(--yellow);
 }
 
+.home-arrow.exit.alarm {
+  color: var(--red);
+}
+/* On board the mothership, the HUD counts earthlings instead of watching the sky and the police. */
+#hud.aboard .on-ground,
+#hud:not(.aboard) .on-board {
+  display: none;
+}
+#hud .on-board b {
+  font-size: 15px;
+}
+
 /* Touch controls */
 #touch {
   position: fixed;

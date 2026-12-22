@@ -34,6 +34,8 @@ import { settleInside } from '../systems/npc/hiding';
 import { stepImpacts } from '../systems/impacts';
 import { stepWrecking } from '../systems/wrecking';
 import { stepSpills } from '../systems/spills';
+import { createContainment, isEarthling, stayOnDeck, stepContainment, type Containment } from '../systems/containment';
+import { ESCAPE } from '../config/containment';
 import { loseOfficer } from '../systems/vehicles';
 import { cargoMass, fitsAboard, nextCrate, type CargoItem } from '../systems/payload';
 import { isDone, pickRequests, updateRequests, type Request } from '../systems/requests';
@@ -69,6 +71,8 @@ export class GameSim {
   /** Rare things that made it home tonight. */
   readonly finds: FindId[] = [];
   readonly level: LevelConfig;
+  /** On board the mothership: its cells and airlocks, and who got away. */
+  readonly containment: Containment | null;
   /** What else the mothership would like. */
   readonly requests: Request[];
   /** Whether the mothership was found, which is when it tells what it wants. */
@@ -93,7 +97,7 @@ export class GameSim {
 
   constructor(level: LevelConfig, seed: number, stats?: ShipStats, found: readonly FindId[] = [], disguise: DisguiseId | null = null) {
     this.level = level = hideMothership(level, seed);
-    this.disguise = createDisguise(disguise);
+    this.disguise = createDisguise(level.containment ? null : disguise);
     this.seed = seed;
     this.layout = generateLevel(level, seed, found);
     const { flats, mesas, rim, road } = this.layout;
@@ -102,8 +106,9 @@ export class GameSim {
     this.rng = createRng(seed ^ 0x9e3779b9); // separate stream from the layout
     const { journey } = this.layout;
     this.ship = createShip(this.onGround(journey?.start ?? level.mothership), stats);
-    this.spawn();
-    this.briefed = !journey;
+    const kept = this.spawn();
+    this.containment = level.containment && this.layout.containment ? createContainment(this.layout.containment, level.containment, kept) : null;
+    this.briefed = !journey && !this.containment;
     this.requests = pickRequests(level.journey?.requests ?? 0, this.items, this.town.structures, createRng(seed ^ 0x2545f491));
     if (!journey) return;
     const { dir } = journey.start;
@@ -147,16 +152,18 @@ export class GameSim {
     return [...this.items, ...this.pursuit.pursuers];
   }
   get quotaMet(): boolean {
+    if (this.containment) return this.containment.returned >= this.containment.needed;
     return this.deliveredValue >= this.level.quota;
   }
   /** Fits what was bought in the workshop. Thicker plating comes undamaged. */
   refit(stats: ShipStats, disguise: DisguiseId | null): void {
     this.ship.hull += Math.max(0, stats.hull - this.ship.stats.hull);
     this.ship.stats = stats;
-    if (disguise !== this.disguise.id) Object.assign(this.disguise, createDisguise(disguise));
+    if (!this.containment && disguise !== this.disguise.id) Object.assign(this.disguise, createDisguise(disguise));
   }
   /** Credits for special requests and for leaving in time. */
   get extraCredits(): number {
+    if (this.containment) return Math.max(0, this.containment.returned - this.containment.needed) * ESCAPE.extraCredits;
     return this.requests.filter(isDone).reduce((sum, r) => sum + r.def.credits, this.leftByRoad ? CREDITS.departure : 0);
   }
   get shotDown(): boolean {
@@ -175,6 +182,7 @@ export class GameSim {
     const limit = hauling ? SHIP.haulSpeed : this.disguisedAs?.drifts ? this.disguisedAs.maxSpeed : undefined;
     stepShip(this.ship, move, hauling ? 1 : this.load, this.level.halfSize, dt, limit);
     avoidRock(this.ship, this.terrain);
+    if (this.containment) stayOnDeck(this.ship);
     if (!this.shotDown) followGround(this.ship, this.terrain, dt);
 
     if (input.drop && !this.dropHeld && !this.shotDown) this.dropCrate();
@@ -219,9 +227,14 @@ export class GameSim {
       if (this.briefed) this.emit({ type: 'request-done', label: def.label, credits: def.credits });
     }
     this.elapsedSec += dt;
+    if (this.containment) {
+      const { world: physics, items, rng, emit, elapsedSec } = this;
+      stepContainment(this.containment, { world: physics, items, held: this.beam.held, rng, emit, elapsedSec, dt });
+      if (this.containment.outroSec !== null && this.containment.outroSec <= 0) return this.end();
+    }
     if (!this.departed && this.layout.journey && this.quotaMet && !(this.docked && this.cargo.length > 0)) {
       this.departed = true;
-      this.emit({ type: 'mothership-left', next: this.level.journey?.next ?? '' });
+      this.emit({ type: 'mothership-left', next: this.level.journey?.next ?? '', recalled: this.level.journey?.recalled ?? false });
     }
     this.tryToLeave();
     if (this.status === 'playing' && this.elapsedSec >= this.level.durationSec) this.end();
@@ -328,13 +341,16 @@ export class GameSim {
     return { x, y: this.terrain.heightAt(x, z), z };
   }
 
-  private spawn(): void {
+  /** Returns those who are kept in a cell. */
+  private spawn(): { person: PersonEntity; cell: number }[] {
     let id = 0;
+    const kept: { person: PersonEntity; cell: number }[] = [];
     for (const p of this.layout.people) {
       const person = createPerson(this.world, id++, p.archetype, this.onGround(p), this.rng);
       if (p.pen) Object.assign(person.npc, { home: { x: p.pen.x, z: p.pen.z }, roam: p.pen.roam });
       if (p.route) person.npc.route = { ...p.route };
       if (p.faces) person.npc.faces = p.faces;
+      if (p.cell !== undefined) kept.push({ person, cell: p.cell });
       this.items.push(person);
     }
     for (const p of this.layout.props) {
@@ -373,6 +389,7 @@ export class GameSim {
     for (const v of this.layout.vehicles) {
       this.pursuit.pursuers.push(createVehicle(this.pursuit.nextId++, this.world, this.terrain, v, v.yaw, v.def));
     }
+    return kept;
   }
 
   private addProp(id: number, prop: PropId, at: Vec3, yaw: number): PropEntity {
@@ -417,7 +434,7 @@ export class GameSim {
     if (item.kind === 'person') loseOfficer(this.pursuit, item);
     this.world.removeRigidBody(item.body);
     const kind = item.kind === 'person' && getArchetype(item.npc.archetype).species ? 'animal' : item.kind;
-    this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'prop' && { prop: item.prop }) });
+    this.cargo.push({ name: item.name, kind, massKg: item.massKg, value: item.value, ...(item.kind === 'person' && isEarthling(item.npc.archetype) && { earthling: true }), ...(item.kind === 'prop' && { prop: item.prop }) });
     this.emit({ type: 'captured', name: item.name });
     if (item.kind === 'prop' && item.prop === 'meteorite') this.emit({ type: 'found', name: item.name });
   }
@@ -434,13 +451,14 @@ export class GameSim {
     const metBefore = this.quotaMet;
     this.delivered.push(item);
     this.deliveredValue += item.value;
+    if (this.containment && item.earthling) this.containment.returned++;
     this.emit({ type: 'unloaded', name: item.name, value: item.value, kind: item.kind });
     const find = item.prop && propDef(item.prop).find;
     if (find) {
       this.finds.push(find);
       this.emit({ type: 'find-secured', name: item.name });
     }
-    if (!metBefore && this.quotaMet) this.emit({ type: 'quota-met' });
+    if (!metBefore && this.quotaMet) this.emit({ type: 'quota-met', aboard: this.containment !== null });
   }
 
   private end(): void {

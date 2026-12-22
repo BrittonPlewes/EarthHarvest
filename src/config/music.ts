@@ -303,6 +303,50 @@ export const CITY: Piece = {
   leadOctave: 1,
 };
 
+/** On board the mothership: something is loose. D minor with a flat second that never settles, over a ticking clock. */
+export const ABOARD: Piece = {
+  tempo: 126,
+  key: 50,
+  // Dm, E flat, Dm, B flat
+  chords: [
+    { root: 0, minor: true },
+    { root: 1, minor: false },
+    { root: 0, minor: true },
+    { root: -4, minor: false },
+  ],
+  parts: [
+    // Calm: pads, a slow pulse from the engines, and a few cold stars.
+    { instrument: 'pad', layer: 'calm', pattern: ['x---------------'], volume: 0.05 },
+    { instrument: 'bass', layer: 'calm', until: 'noticed', pattern: ['0-------0-------'], octave: -1, volume: 0.2 },
+    { instrument: 'star', layer: 'calm', until: 'chased', pattern: ['3.......2.......', '....1.......3...'], octave: 1, volume: 0.04 },
+    // Noticed: somebody is out, and time is running.
+    { instrument: 'hat', layer: 'noticed', pattern: ['x.o.x.o.x.o.x.o.'], volume: 0.045 },
+    { instrument: 'arp', layer: 'noticed', pattern: ['0.0.3.0.2.0.1.0.', '0.0.3.0.2.0.3.2.'], octave: -1, volume: 0.13 },
+    { instrument: 'kick', layer: 'noticed', until: 'chased', pattern: ['x.......x.......'], volume: 0.3 },
+    { instrument: 'pluck', layer: 'noticed', until: 'chased', pattern: ['a.....b.....a...', 'b.....a.........'], volume: 0.07 },
+    // Chased: an airlock is about to open.
+    { instrument: 'heavyBass', layer: 'chased', pattern: ['0-0-..0-0-..0-0-', '0-0-..0-0-0-0-0-'], octave: -1, volume: 0.16 },
+    { instrument: 'bigKick', layer: 'chased', pattern: ['x...x...x...x...'], volume: 0.34 },
+    { instrument: 'bigSnare', layer: 'chased', pattern: ['....x.......x...', '....x.......x.oo'], volume: 0.15 },
+    { instrument: 'stab', layer: 'chased', pattern: ['x..x....x..x....', 'x..x..x.x..x..x.'], volume: 0.055 },
+    { instrument: 'tom', layer: 'chased', pattern: ['................', '............0123'], volume: 0.26 },
+    { instrument: 'crash', layer: 'chased', pattern: ['x...............', '................', '................', '................'], volume: 0.07 },
+  ],
+  // The theremin of the desert's theme, but it keeps sliding off the note.
+  lead: [
+    [0, 0, 8],
+    [8, 1, 8],
+    [16, 7, 10],
+    [26, 5, 6],
+    [32, 3, 8],
+    [40, 1, 8],
+    [48, 0, 16],
+  ],
+  leadEvery: 2,
+  leadVolume: 0.05,
+  leadOctave: 1,
+};
+
 /** The desert's theremin tune at half speed: the game's main theme, which the opening plays. */
 const THEME_SLOW = DESERT.lead.map(([start, semis, length]) => [start * 2, semis, length * 2] as const);
 
@@ -397,6 +441,8 @@ export const MUSIC = {
   noticedRange: 70,
   /** Heat at which the music becomes `noticed` anyway. */
   noticedHeat: 0.1,
+  /** On board the mothership it is `chased` once only this many more may get away. */
+  fewToSpare: 5,
   /** The pluck's echo, in steps, and how much of it comes back. */
   echoSteps: 3,
   echoFeedback: 0.35,

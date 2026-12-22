@@ -15,6 +15,7 @@ import { placeCity } from './city';
 import { placeFestival } from './festival';
 import { placeRodeo, type RodeoLayout } from './rodeo';
 import type { ProtestLayout } from './protest';
+import { placeContainment, type ContainmentLayout } from './containment';
 import { planStreets, streetGap, type Streets } from './streets';
 import type { Flat, FormationSpot, MesaSpot } from './terrain';
 
@@ -32,6 +33,8 @@ export interface LevelLayout {
     route?: { stops: readonly Vec2[]; next: number; once?: boolean };
     /** Where they turn to face when standing about. */
     faces?: Vec2;
+    /** Which cell of the mothership they are kept in. */
+    cell?: number;
   })[];
   props: (Vec2 & { prop: PropId; yaw: number })[];
   scenery: SceneryItem[];
@@ -65,6 +68,8 @@ export interface LevelLayout {
   rodeo: RodeoLayout | null;
   /** A protest's stage and park. */
   protest: ProtestLayout | null;
+  /** The deck of the mothership. */
+  containment: ContainmentLayout | null;
 }
 
 const EDGE = 6;
@@ -210,6 +215,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
     playa: null,
     rodeo: null,
     protest: null,
+    containment: null,
   };
   /** Whether a spot of `r` would stand on the lakebed. */
   const onPlaya = (p: Vec2, r: number): boolean => layout.playa !== null && dist2d(layout.playa, p) < layout.playa.radius + r;
@@ -249,6 +255,7 @@ export function generateLevel(config: LevelConfig, seed: number, found: readonly
   const fillCountryside = site && config.countryside ? placeCountryside(site, config.countryside) : null;
   if (config.festival) placeFestival({ layout, rng, limit, findSpot, claim }, config.festival);
   if (config.rodeo) placeRodeo({ layout, rng, limit, findSpot, claim }, config.rodeo);
+  if (config.containment) layout.containment = placeContainment({ layout, rng }, config.containment);
   /** Everything up to here keeps its place. */
   const settled = taken.length;
   // Place whole camps first, so they keep their distance from each other...

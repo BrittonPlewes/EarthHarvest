@@ -2,11 +2,12 @@ import type { CountrysideConfig } from './countryside';
 import type { CityConfig } from './city';
 import type { FestivalConfig } from './festival';
 import type { RodeoConfig } from './rodeo';
+import type { ContainmentConfig } from './containment';
 import type { ResponseTier } from './heat';
 import type { JourneyConfig } from './journey';
 import type { PropId, SceneryKind } from './props';
 import type { RoadConfig } from './road';
-import { CITY_LAND, DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
+import { CITY_LAND, DECK_LAND, DESERT_LAND, VALLEY_LAND, type LandForm, type MesaKind } from './terrain';
 
 export type Roster = readonly { archetype: string; weight: number }[];
 
@@ -21,7 +22,7 @@ export interface CampKind {
 }
 
 /** What the land looks like. */
-export type Biome = 'desert' | 'rural' | 'urban';
+export type Biome = 'desert' | 'rural' | 'urban' | 'orbit';
 
 export interface LevelConfig {
   name: string;
@@ -45,6 +46,8 @@ export interface LevelConfig {
   festival?: FestivalConfig;
   /** A rodeo, with stands all round. */
   rodeo?: RodeoConfig;
+  /** On board the mothership, with its cells giving way. Such a night has no road, quota, clock or police. */
+  containment?: ContainmentConfig;
   strays: number;
   crates: { crate: number; cargoBox: number };
   specials: {
@@ -433,6 +436,44 @@ export const PROTEST_LEVEL: LevelConfig = {
   reinforcements: { pursuer: 'fbiCar', nights: [] },
 };
 
+/** Back on board: the cells give way one by one, and the earthlings run for the airlocks. */
+export const CONTAINMENT_LEVEL: LevelConfig = {
+  name: 'Containment leak',
+  biome: 'orbit',
+  land: DECK_LAND,
+  // Only a safeguard: the night is over once every earthling is back in the core or adrift.
+  durationSec: 300,
+  quota: 0,
+  halfSize: 80,
+  mothership: { x: 0, z: 0, dockRadius: 8, secPerUnload: 0.22 },
+  camps: [],
+  road: null,
+  // Everyone you may have met on the way here.
+  containment: {
+    cells: [
+      { people: [7, 7], roster: [{ archetype: 'commuter', weight: 3 }, { archetype: 'nightOwl', weight: 2 }] },
+      { people: [7, 7], roster: [{ archetype: 'reveler', weight: 3 }, { archetype: 'hippie', weight: 1 }] },
+      { people: [6, 6], roster: [{ archetype: 'rodeoFan', weight: 1 }], one: 'bullRider', animals: { archetype: 'horse', count: 1 } },
+      { people: [7, 7], roster: [{ archetype: 'protester', weight: 1 }], one: 'organizer' },
+      { people: [7, 7], roster: [{ archetype: 'camper', weight: 3 }, { archetype: 'hiker', weight: 1 }, { archetype: 'trucker', weight: 1 }] },
+      { people: [6, 6], roster: [{ archetype: 'townsperson', weight: 2 }, { archetype: 'nightWorker', weight: 1 }], animals: { archetype: 'cow', count: 2 } },
+    ],
+    firstSec: 3,
+    everySec: 20,
+    share: 0.5,
+  },
+  strays: 0,
+  crates: { crate: 0, cargoBox: 0 },
+  specials: { tanks: [], meteoriteChance: 0, onlookers: [], artifactChance: 0, seekers: { archetype: 'ufoHunter', together: 2, groups: 0 } },
+  scenery: {},
+  mesas: [],
+  rim: null,
+  clearRadius: 10,
+  roster: [{ archetype: 'commuter', weight: 1 }],
+  response: [],
+  reinforcements: { pursuer: 'patrolCar', nights: [] },
+};
+
 /** Which land each night is played in. The last one goes on forever. */
 export const LANDS: readonly {
   /** For `?land=`, when it isn't the biome. */
@@ -450,7 +491,8 @@ export const LANDS: readonly {
   { id: 'rodeo', fromNight: 6, level: RODEO_LEVEL, places: ['Bronco County Fairgrounds'] },
   { fromNight: 7, level: CITY_LEVEL, places: ['Neon Heights', 'Downtown Glimmer'] },
   { id: 'protest', fromNight: 9, level: PROTEST_LEVEL, places: ['Civic Center'] },
-  { fromNight: 10, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
+  { id: 'mothership', fromNight: 10, level: CONTAINMENT_LEVEL, places: ['The mothership'] },
+  { fromNight: 11, level: CITY_LEVEL, returns: true, places: ['Midtown', 'Bright Harbor', 'Skyline City', 'Gridlock', 'Uptown', 'Old Harbor', 'Neon Heights', 'Downtown Glimmer'] },
 ];
 
 /** Hours since midnight on the first day, so dawn is 5:30 AM the next morning. */
